@@ -17,3 +17,6 @@ captures/
 keystore.properties
 gradle.properties.local
 app/release/app/release/
+.gradle-home/
+.android/
+local.properties.local

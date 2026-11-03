@@ -1,190 +1,227 @@
-// ============================================================
-// ЗАГРУЗЧИК ВНЕШНИХ РЕСУРСОВ + КЭШИРОВАНИЕ + ОРИЕНТАЦИЯ
-// ============================================================
-(function() {
-    console.log('[Sollor] loader.js выполняется');
+// loader.js — загрузка внешних скриптов + ориентация в fullscreen
+(function () {
+    'use strict';
 
-    // Будим background.js, чтобы он поднял native-порт
-    try {
-        browser.runtime.sendMessage({ type: 'PING' });
-    } catch (e) {}
-
-    // ---- Конфигурация ----
-    const CSS_URL = 'https://storage.yandexcloud.net/sollor/injection/sollor.css';
+    const SOLLOR_VER = '9.21';
+    const BASE = 'https://storage.yandexcloud.net/sollor/injection';
+    const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
     const JS_URLS = [
-        'https://storage.yandexcloud.net/sollor/injection/sollor.js',
-        'https://storage.yandexcloud.net/sollor/injection/cutter.js',
-        'https://storage.yandexcloud.net/sollor/injection/cleaner.js'
+        BASE + '/sollor.js?v=' + SOLLOR_VER,
+        BASE + '/cutter.js?v=' + SOLLOR_VER,
+        BASE + '/plus.js?v=' + SOLLOR_VER,
+        BASE + '/cleaner.js?v=' + SOLLOR_VER
     ];
-    const CACHE_NAME = 'sollor-cache-v7'; // ⬅️ обновлено
+    const STORAGE_PREFIX = 'sollor_';
+    const REFRESH = new URLSearchParams(location.search).get('sollor') === 'refresh';
 
-    // ============================================================
-    // 1. ЗАГРУЗКА CSS/JS С КЭШИРОВАНИЕМ
-    // ============================================================
-    async function loadFromCacheOrNetwork(url, isCss) {
+    try { browser.runtime.sendMessage({ type: 'PING' }); } catch (e) {}
+
+    function key(url) { return STORAGE_PREFIX + url; }
+
+    async function read(url) {
+        try { const r = await browser.storage.local.get(key(url)); return r[key(url)] || null; }
+        catch (e) { return null; }
+    }
+    async function write(url, text) {
+        try { const o = {}; o[key(url)] = text; await browser.storage.local.set(o); } catch (e) {}
+    }
+    async function fromCloud(url) {
+        const res = await fetch(url);
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.text();
+    }
+
+    function insert(text, isCss) {
         try {
-            const cache = await caches.open(CACHE_NAME);
-            const cachedResponse = await cache.match(url);
-            if (cachedResponse) {
-                console.log('[Sollor] ✅ Загружено из кэша:', url);
-                const text = await cachedResponse.text();
-                insertCode(text, isCss);
-                return;
+            if (isCss) {
+                const s = document.createElement('style');
+                s.textContent = text;
+                (document.head || document.documentElement).appendChild(s);
+            } else {
+                const s = document.createElement('script');
+                s.textContent = text;
+                (document.head || document.documentElement).appendChild(s);
             }
-        } catch (e) {
-            console.warn('[Sollor] ⚠️ Ошибка чтения кэша:', e);
+        } catch (e) { console.warn('[Sollor] insert:', e); }
+    }
+
+    async function loadAndInject(url, isCss) {
+        if (!REFRESH) {
+            const cached = await read(url);
+            if (cached) { insert(cached, isCss); return; }
         }
-
-        console.log('[Sollor] 🌐 Загружаем из сети:', url);
         try {
-            const response = await fetch(url);
-            if (!response.ok) throw new Error('HTTP ' + response.status);
-            const text = await response.text();
-
-            try {
-                const cache = await caches.open(CACHE_NAME);
-                cache.put(url, new Response(text, {
-                    headers: { 'Content-Type': isCss ? 'text/css' : 'application/javascript' }
-                }));
-            } catch (e) {
-                console.warn('[Sollor] ⚠️ Не удалось сохранить в кэш:', e);
-            }
-
-            insertCode(text, isCss);
+            const text = await fromCloud(url);
+            await write(url, text);
+            insert(text, isCss);
         } catch (e) {
-            console.error('[Sollor] ❌ Ошибка загрузки:', url, e);
+            // Фолбэк: если версионированный URL ещё не залит — берём без ?v=
+            if (url.indexOf('?v=') > 0) {
+                try {
+                    const plain = url.split('?')[0];
+                    const text = await fromCloud(plain);
+                    await write(plain, text);
+                    insert(text, isCss);
+                    return;
+                } catch (e2) {}
+            }
+            const cached = await read(url);
+            if (cached) insert(cached, isCss);
+            else console.warn('[Sollor] не загрузилось:', url, e);
         }
     }
 
-    function insertCode(text, isCss) {
-        if (isCss) {
-            const style = document.createElement('style');
-            style.textContent = text;
-            document.head.appendChild(style);
-            console.log('[Sollor] 🎨 CSS вставлен');
-        } else {
-            try {
-                const script = document.createElement('script');
-                script.textContent = text;
-                document.head.appendChild(script);
-                console.log('[Sollor] 📜 JS выполнен');
-            } catch (e) {
-                console.error('[Sollor] ❌ Ошибка выполнения JS:', e);
+    // ================= FULLSCREEN + ОРИЕНТАЦИЯ =================
+    let exitTimer = null;
+    let lastOrientation = null;
+    let lastFullscreen = null;
+    let sizeWaitHooked = false;
+
+    function post(msg) {
+        try {
+            if (typeof browser !== 'undefined' && browser.runtime) {
+                browser.runtime.sendMessage(msg).catch(function () {});
+            } else {
+                window.postMessage(msg, '*');
             }
-        }
+        } catch (e) {}
     }
 
-    // ============================================================
-    // 2. УПРАВЛЕНИЕ ОРИЕНТАЦИЕЙ
-    // ============================================================
-    function setupOrientationControl() {
-        console.log('[Sollor] 🔄 setupOrientationControl запущен');
+    function uiLog(layer, msg) {
+        try {
+            const pw = window.wrappedJSObject || window;
+            if (pw.Sollor && typeof pw.Sollor.log === 'function') pw.Sollor.log(layer, msg);
+        } catch (e) {}
+    }
 
-        function sendOrientationToNative(action) {
-            // ⬅️ ДИАГНОСТИКА: видим, что функция вызвана
-            console.log('[Sollor] 📤 sendOrientationToNative вызвана с action=', action);
-            try {
-                if (typeof browser !== 'undefined' && browser.runtime) {
-                    browser.runtime.sendMessage({
-                        type: "SCREEN_ORIENTATION_CONTROL",
-                        action: action
-                    }).catch(function(err) {
-                        console.warn('[Sollor] ⚠️ Ошибка отправки сообщения:', err);
-                    });
-                } else {
-                    window.postMessage({
-                        type: "SCREEN_ORIENTATION_CONTROL",
-                        action: action
-                    }, '*');
-                }
-                console.log('[Sollor] 📤 Отправлена команда ориентации:', action);
-            } catch (e) {
-                console.warn('[Sollor] ⚠️ Не удалось отправить команду:', e);
-            }
-        }
+    function sendOrientation(action) {
+        if (action === lastOrientation) return;
+        lastOrientation = action;
+        uiLog('fs', 'orientation → ' + action);
+        post({ type: 'SCREEN_ORIENTATION_CONTROL', action: action });
+    }
 
-        function isVideoLandscape(video) {
-            if (!video) return false;
-            if (video.videoWidth && video.videoHeight) {
-                return video.videoWidth > video.videoHeight;
-            }
-            return video.clientWidth > video.clientHeight;
-        }
+    function sendFullscreen(fs) {
+        if (fs === lastFullscreen) return;
+        lastFullscreen = fs;
+        uiLog('fs', 'fullscreen=' + fs);
+        post({ type: 'FULLSCREEN_STATE', fullscreen: !!fs });
+    }
 
-        var fullscreenEvents = ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange'];
-        fullscreenEvents.forEach(function(eventName) {
-            document.addEventListener(eventName, function() {
-                var isFullscreen = !!(document.fullscreenElement ||
-                                       document.webkitFullscreenElement ||
-                                       document.mozFullScreenElement);
-
-                // ⬅️ ДИАГНОСТИКА: видим, что fullscreenchange сработал
-                console.log('[Sollor] 🖥️ fullscreenchange event:', eventName,
-                            'isFullscreen=', isFullscreen);
-
-                if (isFullscreen) {
-                    var fsElement = document.fullscreenElement || document.webkitFullscreenElement || document.body;
-                    var video = fsElement.querySelector('video') || document.querySelector('video');
-
-                    if (video) {
-                        // ⬅️ ДИАГНОСТИКА: какие размеры у видео
-                        console.log('[Sollor] 🎬 video: ' +
-                            'videoWidth=' + video.videoWidth +
-                            ' videoHeight=' + video.videoHeight +
-                            ' clientWidth=' + video.clientWidth +
-                            ' clientHeight=' + video.clientHeight +
-                            ' isLandscape=' + isVideoLandscape(video));
-
-                        if (isVideoLandscape(video)) {
-                            sendOrientationToNative('landscape');
-                        } else {
-                            console.log('[Sollor] 📱 Вертикальное видео, ориентация не меняется');
-                        }
-                    } else {
-                        console.log('[Sollor] ❌ Видео не найдено, ориентация не меняется');
-                    }
-                } else {
-                    sendOrientationToNative('unspecified');
-                }
+    // Рекурсивный поиск <video>, включая shadow DOM
+    function deepVideos(root, out) {
+        out = out || [];
+        if (!root || !root.querySelectorAll) return out;
+        try {
+            root.querySelectorAll('video').forEach(function (v) { out.push(v); });
+        } catch (e) {}
+        try {
+            root.querySelectorAll('*').forEach(function (n) {
+                if (n.shadowRoot) deepVideos(n.shadowRoot, out);
             });
-        });
+        } catch (e) {}
+        return out;
+    }
 
-        if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) {
-            var fsElement = document.fullscreenElement || document.webkitFullscreenElement || document.body;
-            var video = fsElement.querySelector('video') || document.querySelector('video');
-            if (video && isVideoLandscape(video)) {
-                sendOrientationToNative('landscape');
-            }
+    function area(v) {
+        try { const r = v.getBoundingClientRect(); return (r.width || 0) * (r.height || 0); }
+        catch (e) { return 0; }
+    }
+
+    function pickVideo() {
+        const all = deepVideos(document);
+        if (!all.length) return null;
+        // Скрытая реклама имеет нулевую площадь — её отбрасываем
+        const visible = all.filter(function (v) { return area(v) > 0; });
+        const pool = visible.length ? visible : all;
+        for (let i = 0; i < pool.length; i++) {
+            if (!pool[i].paused && pool[i].readyState >= 2) return pool[i];
+        }
+        for (let i = 0; i < pool.length; i++) {
+            if (isFinite(pool[i].duration) && pool[i].duration > 0) return pool[i];
+        }
+        return pool.sort(function (a, b) { return area(b) - area(a); })[0];
+    }
+
+    function sizeKnown(v) { return !!(v && v.videoWidth > 0 && v.videoHeight > 0); }
+
+    function inFullscreen() {
+        if (document.fullscreenElement || document.webkitFullscreenElement ||
+            document.mozFullScreenElement) return true;
+        // GeckoView не всегда выставляет fullscreenElement — смотрим классы плееров
+        try {
+            if (document.querySelector('.jwplayer.jw-flag-fullscreen')) return true;
+            if (document.querySelector('.video-js.vjs-fullscreen')) return true;
+            if (document.querySelector('.plyr--fullscreen')) return true;
+        } catch (e) {}
+        return false;
+    }
+
+    function waitForSize() {
+        if (sizeWaitHooked) return;
+        sizeWaitHooked = true;
+        const video = pickVideo();
+        if (!video) { sizeWaitHooked = false; return; }
+        const events = ['loadedmetadata', 'resize', 'playing', 'canplay'];
+        let done = false;
+        const finish = function () {
+            if (done) return;
+            done = true;
+            events.forEach(function (ev) { video.removeEventListener(ev, finish); });
+            sizeWaitHooked = false;
+            decide();
+        };
+        events.forEach(function (ev) { video.addEventListener(ev, finish); });
+        setTimeout(finish, 2000); // страховка
+    }
+
+    function decide() {
+        const fs = inFullscreen();
+        sendFullscreen(fs);
+
+        if (!fs) {
+            clearTimeout(exitTimer);
+            exitTimer = setTimeout(function () {
+                if (!inFullscreen()) sendOrientation('unspecified');
+            }, 300);
+            return;
         }
 
-        document.addEventListener('click', function(e) {
-            var target = e.target.closest('[data-plyr="fullscreen"], .plyr__control[data-plyr="fullscreen"]');
-            if (target) {
-                console.log('[Sollor] 🖱️ Клик по кнопке Plyr fullscreen');
-                setTimeout(function() {
-                    if (document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement) {
-                        var fsElement = document.fullscreenElement || document.webkitFullscreenElement || document.body;
-                        var video = fsElement.querySelector('video') || document.querySelector('video');
-                        if (video && isVideoLandscape(video)) {
-                            sendOrientationToNative('landscape');
-                        }
-                    }
-                }, 300);
-            }
-        });
+        const video = pickVideo();
+        if (!video) { uiLog('fs', 'видео не найдено'); return; }
+        if (!sizeKnown(video)) { uiLog('fs', 'ждём размеры видео'); waitForSize(); return; }
+
+        const wide = video.videoWidth > video.videoHeight;
+        uiLog('fs', 'видео ' + video.videoWidth + 'x' + video.videoHeight + ' → ' + (wide ? 'landscape' : 'portrait'));
+        sendOrientation(wide ? 'landscape' : 'portrait');
     }
 
-    // ============================================================
-    // 3. ЗАПУСК
-    // ============================================================
-    loadFromCacheOrNetwork(CSS_URL, true);
-    JS_URLS.forEach(url => loadFromCacheOrNetwork(url, false));
-
-    if (document.readyState === 'complete') {
-        setupOrientationControl();
-    } else {
-        window.addEventListener('load', setupOrientationControl);
+    function onFullscreenEvent() {
+        decide();
+        // Gecko может выставить состояние чуть позже — перепроверяем
+        setTimeout(decide, 200);
     }
 
-    console.log('[Sollor] 🚀 loader.js завершил инициализацию');
+    ['fullscreenchange', 'webkitfullscreenchange', 'mozfullscreenchange'].forEach(function (ev) {
+        document.addEventListener(ev, onFullscreenEvent);
+    });
+
+    // Клик по кнопке fullscreen у плеера — тоже сигнал
+    document.addEventListener('click', function (e) {
+        const t = e.target;
+        if (!t || !t.closest) return;
+        if (t.closest('[data-plyr="fullscreen"], .jw-icon-fullscreen, .vjs-fullscreen-control, .ytp-fullscreen-button')) {
+            setTimeout(onFullscreenEvent, 300);
+        }
+    }, true);
+
+    // ================= ЗАПУСК =================
+    loadAndInject(CSS_URL, true);
+    JS_URLS.forEach(function (u) { loadAndInject(u, false); });
+
+    if (document.readyState === 'loading') {
+        document.addEventListener('DOMContentLoaded', function () { if (inFullscreen()) decide(); });
+    } else if (inFullscreen()) {
+        decide();
+    }
 })();
