@@ -11,7 +11,6 @@ import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
 import android.widget.FrameLayout
-import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.core.graphics.toColorInt
 import androidx.core.view.WindowCompat
@@ -70,7 +69,7 @@ class MainFragment : Fragment() {
         super.onCreate(savedInstanceState)
         isBarsHidden = savedInstanceState?.getBoolean(KEY_HIDDEN, false) ?: false
         (activity as? MainActivity)?.onVideoError = { msg ->
-            view?.post { Toast.makeText(requireContext(), "Видео: $msg", Toast.LENGTH_SHORT).show() }
+            SLog.w(TAG, "видео: " + msg)   // без системных уведомлений
         }
     }
 
@@ -182,7 +181,7 @@ class MainFragment : Fragment() {
         }
         reloadButton?.setOnClickListener {
             if ((requireActivity() as? MainActivity)?.reloadScripts() != true)
-                Toast.makeText(requireContext(), "Расширение не готово", Toast.LENGTH_SHORT).show()
+                SLog.w(TAG, "расширение не готово")
         }
         barsToggleButton?.setOnClickListener { setBarsHidden(true) }
         barsRestoreButton?.setOnClickListener { setBarsHidden(false) }
@@ -676,7 +675,7 @@ class MainFragment : Fragment() {
     private fun sendVideo(action: String) {
         val ok = (requireActivity() as? MainActivity)
             ?.sendTabCommand(action, null, ownerTabId, ownerFrameId) ?: false
-        if (!ok) Toast.makeText(requireContext(), "Расширение не готово", Toast.LENGTH_SHORT).show()
+        if (!ok) SLog.w(TAG, "расширение не готово: " + action)
         when (action) {
             "play-pause" -> { videoPaused = (videoPaused ?: false).not(); renderIcons() }
             "mute" -> { videoMuted = (videoMuted ?: false).not(); renderIcons() }
