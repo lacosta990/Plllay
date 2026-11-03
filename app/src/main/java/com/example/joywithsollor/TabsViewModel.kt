@@ -37,7 +37,7 @@ class TabsViewModel : ViewModel() {
         list.add(tab)
         _tabs.value = list
         _activeIndex.value = list.size - 1
-        android.util.Log.d("Sollor", "TAB_CREATE id=" + tab.id + " url=" + target +
+        SLog.d("Sollor", "TAB_CREATE id=" + tab.id + " url=" + target +
                 " active=" + _activeIndex.value + " total=" + list.size)
         session.loadUri(target)
     }
@@ -49,7 +49,7 @@ class TabsViewModel : ViewModel() {
         list.add(tab)
         _tabs.value = list
         _activeIndex.value = list.size - 1
-        android.util.Log.d("Sollor", "TAB_CREATE id=" + tab.id + " url=" + url +
+        SLog.d("Sollor", "TAB_CREATE id=" + tab.id + " url=" + url +
                 " active=" + _activeIndex.value + " total=" + list.size + " (new session)")
     }
 

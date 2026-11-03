@@ -48,7 +48,6 @@ class MainFragment : Fragment() {
     private var fsOverlay: View? = null
     private var fsScrim: View? = null
     private var fsControlBar: View? = null
-    private var hideScrubberRunnable: Runnable? = null
 
     private lateinit var viewModel: TabsViewModel
     private var boundSession: GeckoSession? = null
@@ -143,8 +142,8 @@ class MainFragment : Fragment() {
         controlFit = content.findViewById(R.id.controlFit)
         scrubberView = content.findViewById(R.id.scrubberView)
         (content as? android.view.ViewGroup)?.clipChildren = false
-        (scrubberOverlay as? android.view.ViewGroup)?.clipChildren = false
         scrubberOverlay = content.findViewById(R.id.scrubberOverlay)
+        (scrubberOverlay as? android.view.ViewGroup)?.clipChildren = false
         fsOverlay = content.findViewById(R.id.fsOverlay)
         fsScrim = content.findViewById(R.id.fsScrim)
         fsControlBar = content.findViewById(R.id.fsControlBar)
@@ -210,14 +209,14 @@ class MainFragment : Fragment() {
             val dur = scrubberView?.duration ?: 0.0
             if (dur > 0.0) {
                 val frac = (time / dur).coerceIn(0.0, 1.0)
-                Log.d(TAG, "seek_frac=" + frac + " time=" + time + " dur=" + dur)
+                SLog.d(TAG, "seek_frac=" + frac + " time=" + time + " dur=" + dur)
                 (requireActivity() as? MainActivity)
                     ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId)
             } else {
-                Log.w(TAG, "seek пропущен: duration=0")
+                SLog.w(TAG, "seek пропущен: duration=0")
             }
         }
-        scrubberView?.onSeekEnd = { scheduleScrubberHide(600) }
+        scrubberView?.onSeekEnd = { }
 
         urlInput?.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO) { loadUrl(); true } else false
@@ -242,7 +241,7 @@ class MainFragment : Fragment() {
         override fun run() {
             val now = System.currentTimeMillis()
             if (lastInfoAt > 0 && now - lastInfoAt > 2500) {
-                Log.d(TAG, "scrubber STALE: нет данных " + (now - lastInfoAt) + " мс — скрываю")
+                SLog.d(TAG, "scrubber STALE: нет данных " + (now - lastInfoAt) + " мс — скрываю")
                 scrubberOverlay?.visibility = View.GONE
                 scrubberView?.duration = 0.0
                 lastInfoAt = 0L
@@ -304,7 +303,7 @@ class MainFragment : Fragment() {
         if (dur <= 1.0 && (scrubberView?.duration ?: 0.0) > 1.0) return
 
         val duration = json.optDouble("duration", 0.0)
-        Log.d(TAG, "VIDEO_INFO tab=" + tabId + " frame=" + frameId + " dur=" + duration + " pos=" + json.optDouble("position", 0.0) +
+        SLog.d(TAG, "VIDEO_INFO tab=" + tabId + " frame=" + frameId + " dur=" + duration + " pos=" + json.optDouble("position", 0.0) +
                 " paused=" + json.optBoolean("paused", false) + " scroll=" + json.optBoolean("scrolling", false))
         if (duration > 1.0 && !coverApplied && prefs.getBoolean("cover", false)) {
             coverApplied = true
@@ -354,7 +353,6 @@ class MainFragment : Fragment() {
         params.width = scrubberWidth
         val left = (rect.optDouble("x", 0.0) * sx).toInt()
         val right = left + (rect.optDouble("w", 0.0) * sx).toInt()
-        val strip = (56 * resources.displayMetrics.density).toInt()
         val floatBar = if (isLandscape && isPageFullscreen && isBarsHidden) (56 * d).toInt() else 0
         // 160-вью: полоса 56dp должна стоять у края видео
         params.leftMargin = if (sv.sideLeft)
@@ -365,7 +363,7 @@ class MainFragment : Fragment() {
 
         val vis = if (duration > 1.0) View.VISIBLE else View.GONE
         overlay.visibility = vis
-        Log.d(TAG, "scrubber overlay=" + if (vis == View.VISIBLE) "VISIBLE" else "GONE" +
+        SLog.d(TAG, "scrubber overlay=" + if (vis == View.VISIBLE) "VISIBLE" else "GONE" +
                 " dur=" + duration + " rectH=" + height + " tab=" + tabId + " frame=" + frameId)
     }
 
@@ -375,14 +373,6 @@ class MainFragment : Fragment() {
         else if ((scrubberView?.duration ?: 0.0) > 1.0) scrubberOverlay?.visibility = View.VISIBLE
     }
 
-    private fun scheduleScrubberHide(delayMs: Long) {
-        hideScrubberRunnable?.let { view?.removeCallbacks(it) }
-        val r = Runnable {
-            if (!isLandscape && !isPageFullscreen) scrubberOverlay?.visibility = View.GONE
-        }
-        hideScrubberRunnable = r
-        view?.postDelayed(r, delayMs)
-    }
 
     /** Полноэкранное состояние пришло со страницы (или от Gecko). */
     fun setPageFullscreen(fs: Boolean) {
@@ -464,7 +454,7 @@ class MainFragment : Fragment() {
         applyFsOverlay()
         applyControlTint()
         if (fs) placeScrubberInFullscreen()
-        Log.d(TAG, "bars hidden=$hidden fs=$fs land=$land")
+        SLog.d(TAG, "bars hidden=$hidden fs=$fs land=$land")
     }
 
     /**
@@ -547,7 +537,6 @@ class MainFragment : Fragment() {
         if (tab.id != lastActiveTabId) {
             pausePreviousTab()
             lastActiveTabId = tab.id
-            (requireActivity() as? MainActivity)?.activeMediaTabId = tab.id
             // Скреббер не должен показывать данные прошлой вкладки
             scrubberOverlay?.visibility = View.INVISIBLE
             scrubberView?.duration = 0.0
@@ -599,7 +588,7 @@ class MainFragment : Fragment() {
         val text = urlInput?.text?.toString()?.trim().orEmpty()
         if (text.isEmpty()) return
         val full = if (text.startsWith("http") || text.startsWith("about:")) text else "https://$text"
-        Log.d(TAG, "LOAD url=" + full + " tab=" + (viewModel.getActiveTab()?.id ?: -1))
+        SLog.d(TAG, "LOAD url=" + full + " tab=" + (viewModel.getActiveTab()?.id ?: -1))
         viewModel.getActiveTab()?.session?.loadUri(full)
         viewModel.updateTabInfo(viewModel.activeIndex.value ?: 0, null, full)
         urlInput?.clearFocus()
@@ -609,7 +598,7 @@ class MainFragment : Fragment() {
     private fun attachDelegates(session: GeckoSession, tabId: Long) {
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
             override fun onPageStart(s: GeckoSession, url: String) {
-                Log.d(TAG, "PAGE_START tab=" + tabId + " url=" + url)
+                SLog.d(TAG, "PAGE_START tab=" + tabId + " url=" + url)
                 if (isActive(tabId)) {
                     scrubberOverlay?.visibility = View.GONE
                     scrubberView?.duration = 0.0
@@ -623,7 +612,7 @@ class MainFragment : Fragment() {
 
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
             override fun onNewSession(s: GeckoSession, uri: String): GeckoResult<GeckoSession> {
-                Log.d(TAG, "NEW_SESSION uri=" + uri + " fromTab=" + tabId)
+                SLog.d(TAG, "NEW_SESSION uri=" + uri + " fromTab=" + tabId)
                 val activity = requireActivity() as? MainActivity
                 return if (activity == null) {
                     GeckoResult.fromValue(null)
@@ -713,30 +702,34 @@ class MainFragment : Fragment() {
         ).forEach { id -> (content.findViewById<ImageButton>(id))?.imageTintList = list }
     }
 
+    private data class IconState(
+        val paused: Boolean?, val muted: Boolean?, val cover: Boolean, val fullscreen: Boolean
+    )
+    private var lastIconState: IconState? = null
+
     private fun renderIcons() {
         val coverOn = prefs.getBoolean("cover", false)
-        controlFit?.setImageResource(
-            if (coverOn) R.drawable.ic_cover_on_24px else R.drawable.ic_cover_off_24px
-        )
-        controlFullscreen?.setImageResource(
-            if (isPageFullscreen) R.drawable.ic_fullscreen_exit_24px
-            else R.drawable.ic_fullscreen_24px
-        )
-        val playIcon = if (videoPaused == false) R.drawable.ic_pause_24px else R.drawable.ic_play_arrow_24px
-        val muteIcon = if (videoMuted == true) R.drawable.ic_volume_off_24px else R.drawable.ic_volume_up_24px
-        val fsIcon = if (isPageFullscreen) R.drawable.ic_fullscreen_exit_24px else R.drawable.ic_fullscreen_24px
-        val fitIcon = if (coverOn) R.drawable.ic_cover_on_24px else R.drawable.ic_cover_off_24px
-        view?.let { v ->
-            listOf(R.id.fsPlay).forEach { v.findViewById<ImageButton>(it)?.setImageResource(playIcon) }
-            listOf(R.id.fsMute).forEach { v.findViewById<ImageButton>(it)?.setImageResource(muteIcon) }
-            listOf(R.id.fsFullscreen).forEach { v.findViewById<ImageButton>(it)?.setImageResource(fsIcon) }
-            listOf(R.id.fsFit).forEach { v.findViewById<ImageButton>(it)?.setImageResource(fitIcon) }
+        val state = IconState(videoPaused, videoMuted, coverOn, isPageFullscreen)
+        if (state == lastIconState) return          // ничего не изменилось — не трогаем вью
+        lastIconState = state
+
+        val playIcon = if (state.paused == false) R.drawable.ic_pause_24px else R.drawable.ic_play_arrow_24px
+        val muteIcon = if (state.muted == true) R.drawable.ic_volume_off_24px else R.drawable.ic_volume_up_24px
+        val fsIcon = if (state.fullscreen) R.drawable.ic_fullscreen_exit_24px else R.drawable.ic_fullscreen_24px
+        val fitIcon = if (state.cover) R.drawable.ic_cover_on_24px else R.drawable.ic_cover_off_24px
+
+        controlPlay?.setImageResource(playIcon)
+        controlMute?.setImageResource(muteIcon)
+        controlFullscreen?.setImageResource(fsIcon)
+        controlFit?.setImageResource(fitIcon)
+
+        val v = view
+        if (v != null) {
+            v.findViewById<ImageButton>(R.id.fsPlay)?.setImageResource(playIcon)
+            v.findViewById<ImageButton>(R.id.fsMute)?.setImageResource(muteIcon)
+            v.findViewById<ImageButton>(R.id.fsFullscreen)?.setImageResource(fsIcon)
+            v.findViewById<ImageButton>(R.id.fsFit)?.setImageResource(fitIcon)
         }
-        controlPlay?.setImageResource(
-            if (videoPaused == false) R.drawable.ic_pause_24px else R.drawable.ic_play_arrow_24px
-        )
-        controlMute?.setImageResource(
-            if (videoMuted == true) R.drawable.ic_volume_off_24px else R.drawable.ic_volume_up_24px
-        )
     }
+
 }

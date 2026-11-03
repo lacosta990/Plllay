@@ -55,6 +55,10 @@ class ScrubberView @JvmOverloads constructor(
     }
     private val pillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xD9000000.toInt() }
     private val pillRect = RectF()
+
+    // Строка времени форматируется только при смене секунды
+    private var labelSec = -1
+    private var labelText = "0:00"
     private val markerRect = RectF()
 
     var duration: Double = 0.0
@@ -246,7 +250,11 @@ class ScrubberView @JvmOverloads constructor(
         // Таймкод показываем, только когда пользователь взаимодействует
         if (dragging || inertiaRunning) {
             val total = position.toInt().coerceAtLeast(0)
-            val label = String.format("%d:%02d", total / 60, total % 60)
+            if (total != labelSec) {
+                labelSec = total
+                labelText = (total / 60).toString() + ":" + (total % 60).toString().padStart(2, '0')
+            }
+            val label = labelText
             val tw = textPaint.measureText(label)
             val padH = dp(8f)
             val padV = dp(6f)
