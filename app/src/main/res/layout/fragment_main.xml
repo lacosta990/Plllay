@@ -97,11 +97,31 @@
         </LinearLayout>
     </LinearLayout>
 
-    <FrameLayout android:id="@+id/scrubberOverlay" android:layout_width="match_parent"
+
+    <FrameLayout android:id="@+id/progressOverlay" android:layout_width="match_parent"
         android:layout_height="match_parent" android:visibility="gone">
         <com.example.joywithsollor.VideoProgressView android:id="@+id/videoProgress"
             android:layout_width="4dp" android:layout_height="match_parent"
-            android:layout_gravity="start"/>
+            android:layout_gravity="end"/>
+    </FrameLayout>
+
+    <LinearLayout android:id="@+id/videoIsland" android:layout_width="wrap_content"
+        android:layout_height="56dp" android:layout_gravity="bottom|center_horizontal"
+        android:orientation="horizontal" android:gravity="center_vertical"
+        android:paddingStart="4dp" android:paddingEnd="4dp"
+        android:background="@drawable/bg_island" android:visibility="gone">
+        <ImageButton android:id="@+id/islandPlay" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_play_arrow_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside" android:contentDescription="Play"/>
+        <ImageButton android:id="@+id/islandFullscreen" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_fullscreen_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside" android:contentDescription="Fullscreen"/>
+    </LinearLayout>
+
+    <FrameLayout android:id="@+id/scrubberOverlay" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:visibility="gone">
         <com.example.joywithsollor.ScrubberView android:id="@+id/scrubberView"
             android:layout_width="56dp" android:layout_height="match_parent"
             android:layout_gravity="end"/>

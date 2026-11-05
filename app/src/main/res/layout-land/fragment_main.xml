@@ -122,11 +122,15 @@
         </LinearLayout>
     </FrameLayout>
 
-    <FrameLayout android:id="@+id/scrubberOverlay" android:layout_width="match_parent"
+    <FrameLayout android:id="@+id/progressOverlay" android:layout_width="match_parent"
         android:layout_height="match_parent" android:visibility="gone">
         <com.example.joywithsollor.VideoProgressView android:id="@+id/videoProgress"
             android:layout_width="4dp" android:layout_height="match_parent"
-            android:layout_gravity="start"/>
+            android:layout_gravity="end"/>
+    </FrameLayout>
+
+    <FrameLayout android:id="@+id/scrubberOverlay" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:visibility="gone">
         <com.example.joywithsollor.ScrubberView android:id="@+id/scrubberView"
             android:layout_width="64dp" android:layout_height="match_parent"
             android:layout_gravity="end"/>
