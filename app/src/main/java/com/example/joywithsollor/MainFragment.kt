@@ -43,6 +43,7 @@ class MainFragment : Fragment() {
     private var controlFullscreen: ImageButton? = null
     private var controlFit: ImageButton? = null
     private var scrubberView: ScrubberView? = null
+    private var videoProgress: VideoProgressView? = null
     private var scrubberOverlay: View? = null
     private var fsOverlay: View? = null
     private var fsScrim: View? = null
@@ -140,6 +141,7 @@ class MainFragment : Fragment() {
         controlFullscreen = content.findViewById(R.id.controlFullscreen)
         controlFit = content.findViewById(R.id.controlFit)
         scrubberView = content.findViewById(R.id.scrubberView)
+        videoProgress = content.findViewById(R.id.videoProgress)
         (content as? android.view.ViewGroup)?.clipChildren = false
         scrubberOverlay = content.findViewById(R.id.scrubberOverlay)
         (scrubberOverlay as? android.view.ViewGroup)?.clipChildren = false
@@ -256,10 +258,14 @@ class MainFragment : Fragment() {
         val containerW = if (overlay.width > 0) overlay.width else resources.displayMetrics.widthPixels
         val containerH = if (overlay.height > 0) overlay.height else resources.displayMetrics.heightPixels
 
-        var barsWidth = 0
-        if (controlBar?.visibility == View.VISIBLE) barsWidth += (56 * d).toInt()
-        if (navBar?.visibility == View.VISIBLE) barsWidth += (56 * d).toInt()
-        if (isLandscape && isBarsHidden) barsWidth += (56 * d).toInt()   // оверлейный бар
+        // Ширина колонок, которые реально видны справа
+        var barsRight = 0
+        if (controlBar?.visibility == View.VISIBLE) barsRight += (64 * d).toInt()
+        if (navBar?.visibility == View.VISIBLE) barsRight += (64 * d).toInt()
+
+        val fsBarOnLeft = isLandscape && isBarsHidden && sv.sideLeft
+        val fsBarOnRight = isLandscape && isBarsHidden && !sv.sideLeft
+        if (fsBarOnRight) barsRight += (64 * d).toInt()
 
         val p = sv.layoutParams as? FrameLayout.LayoutParams ?: return
         p.width = (160 * d).toInt()
@@ -267,11 +273,43 @@ class MainFragment : Fragment() {
             .coerceAtLeast((120 * d).toInt())
         p.topMargin = (8 * d).toInt()
         p.gravity = Gravity.START
-        p.leftMargin = if (sv.sideLeft) barsWidth
-            else (containerW - p.width - barsWidth).coerceAtLeast(0)
+        p.leftMargin = if (sv.sideLeft) {
+            // слева: 0, либо отступ за оверлейным баром, если он тоже слева
+            if (fsBarOnLeft) (64 * d).toInt() else 0
+        } else {
+            (containerW - p.width - barsRight).coerceAtLeast(0)
+        }
         sv.layoutParams = p
+
+        // индикатор прогресса — на противоположном краю, той же высоты
+        videoProgress?.progress = if (sv.duration > 0) sv.position / sv.duration else 0.0
+        videoProgress?.let { pv ->
+            val lp = pv.layoutParams as? FrameLayout.LayoutParams ?: return@let
+            lp.width = (4 * d).toInt()
+            lp.height = p.height
+            lp.topMargin = p.topMargin
+            lp.gravity = Gravity.START
+            lp.leftMargin = if (sv.sideLeft) (containerW - lp.width) else 0
+            pv.layoutParams = lp
+        }
+
         overlay.visibility = View.VISIBLE
         sv.resume()
+    }
+
+    /** Прогресс-индикатор в портрете: по краям прямоугольника видео. */
+    private fun placeProgressWithVideo(videoLeft: Int, videoRight: Int, top: Int, height: Int) {
+        val pv = videoProgress ?: return
+        val d = resources.displayMetrics.density
+        pv.progress = if ((scrubberView?.duration ?: 0.0) > 0)
+            (scrubberView!!.position / scrubberView!!.duration) else 0.0
+        val lp = pv.layoutParams as? FrameLayout.LayoutParams ?: return
+        lp.width = (4 * d).toInt()
+        lp.height = height
+        lp.topMargin = top
+        lp.gravity = Gravity.START
+        lp.leftMargin = if (scrubberView?.sideLeft == true) videoRight - lp.width else videoLeft
+        pv.layoutParams = lp
     }
 
     fun onVideoInfo(json: org.json.JSONObject, tabId: Long = -1L, frameId: Int = -1) {
@@ -352,7 +390,7 @@ class MainFragment : Fragment() {
         params.width = scrubberWidth
         val left = (rect.optDouble("x", 0.0) * sx).toInt()
         val right = left + (rect.optDouble("w", 0.0) * sx).toInt()
-        val floatBar = if (isLandscape && isPageFullscreen && isBarsHidden) (56 * d).toInt() else 0
+        val floatBar = if (isLandscape && isPageFullscreen && isBarsHidden) (64 * d).toInt() else 0
         // 160-вью: полоса 56dp должна стоять у края видео
         params.leftMargin = if (sv.sideLeft)
             (left + floatBar).coerceAtLeast(0)
@@ -360,6 +398,7 @@ class MainFragment : Fragment() {
             (right - scrubberWidth - floatBar).coerceAtLeast(0)
         sv.layoutParams = params
 
+        placeProgressWithVideo(left, right, top, height)
         val vis = if (duration > 1.0) View.VISIBLE else View.GONE
         overlay.visibility = vis
         SLog.d(TAG, "scrubber overlay=" + if (vis == View.VISIBLE) "VISIBLE" else "GONE" +
@@ -470,7 +509,7 @@ class MainFragment : Fragment() {
         if (!show) return
 
         val d = resources.displayMetrics.density
-        val barWidth = (56 * d).toInt()
+        val barWidth = (64 * d).toInt()
         val bar = fsControlBar ?: return
         val scrim = fsScrim ?: return
 
@@ -481,7 +520,7 @@ class MainFragment : Fragment() {
 
         val scrimLp = scrim.layoutParams as? FrameLayout.LayoutParams ?: return
         scrimLp.gravity = if (leftSide) Gravity.START else Gravity.END
-        scrimLp.width = barWidth + (56 * d).toInt()
+        scrimLp.width = barWidth + (64 * d).toInt()
         scrim.layoutParams = scrimLp
 
         // Подложка: полная прозрачность внутрь, 50% чёрного у края
