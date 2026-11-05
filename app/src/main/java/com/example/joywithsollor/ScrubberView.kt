@@ -223,7 +223,7 @@ class ScrubberView @JvmOverloads constructor(
         val lastSec = ((offsetPx + half) / pxPerSecond).toInt() + 1
         val tickW = dp(tickWidthDp)
         val tickH = dp(tickHeightDp)
-        val fadeBand = usableH * 0.12f
+        val fadeBand = usableH * 0.28f
 
         for (sec in firstSec..lastSec) {
             if (sec < 0 || sec > duration) continue
@@ -235,7 +235,9 @@ class ScrubberView @JvmOverloads constructor(
                 local > usableH - fadeBand -> ((usableH - local) / fadeBand).coerceIn(0f, 1f)
                 else -> 1f
             }
-            tickPaint.alpha = (191 * fade).toInt().coerceIn(0, 255)
+            // Затухание нелинейное: к концам прозрачность нарастает быстрее
+            val shaped = Math.pow(fade.toDouble(), 1.6).toFloat()
+            tickPaint.alpha = (191 * shaped).toInt().coerceIn(0, 255)
             val tickLeft = if (sideLeft) left else right - tickW
             canvas.drawRect(tickLeft, y - tickH / 2f, tickLeft + tickW, y + tickH / 2f, tickPaint)
         }
