@@ -326,14 +326,12 @@ class MainFragment : Fragment() {
 
         pv.progress = if ((sv?.duration ?: 0.0) > 0) sv!!.position / sv.duration else 0.0
 
-        val hidden = isLandscape && isBarsHidden
         val lp = pv.layoutParams as? FrameLayout.LayoutParams ?: return
         lp.width = (4 * d).toInt()
         lp.height = containerH
         lp.topMargin = 0
         lp.gravity = Gravity.START
-        lp.leftMargin = if (hidden) (containerW - lp.width)
-                        else (containerW - barsRight - lp.width).coerceAtLeast(0)
+        lp.leftMargin = containerW - lp.width   // вплотную к правому краю
         pv.layoutParams = lp
         overlay.visibility = View.VISIBLE
     }
@@ -351,7 +349,9 @@ class MainFragment : Fragment() {
         lp.height = height
         lp.topMargin = top
         lp.gravity = Gravity.START
-        lp.leftMargin = (videoRight - lp.width).coerceAtLeast(0)
+        val containerW = if ((progressOverlay?.width ?: 0) > 0) progressOverlay!!.width
+                         else resources.displayMetrics.widthPixels
+        lp.leftMargin = (containerW - lp.width).coerceAtLeast(0)
         pv.layoutParams = lp
         overlay.visibility = View.VISIBLE
     }
