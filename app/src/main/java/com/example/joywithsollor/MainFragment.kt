@@ -331,7 +331,12 @@ class MainFragment : Fragment() {
         lp.height = containerH
         lp.topMargin = 0
         lp.gravity = Gravity.START
-        lp.leftMargin = containerW - lp.width   // вплотную к правому краю
+        lp.leftMargin = if (isLandscape && isBarsHidden) {
+            containerW - lp.width                       // скрыто всё: у самого края
+        } else {
+            // левее контрол-бара, вплотную к нему
+            (containerW - barsRight - lp.width).coerceAtLeast(0)
+        }
         pv.layoutParams = lp
         overlay.visibility = View.VISIBLE
     }
@@ -443,6 +448,7 @@ class MainFragment : Fragment() {
         sv.layoutParams = params
 
         placeProgressPortrait(right, top, height)
+        applyIsland()
         val vis = if (duration > 1.0) View.VISIBLE else View.GONE
         overlay.visibility = vis
         SLog.d(TAG, "scrubber overlay=" + if (vis == View.VISIBLE) "VISIBLE" else "GONE" +
