@@ -407,6 +407,7 @@ class MainFragment : Fragment() {
         val buffering = json.optBoolean("buffering", false)
         val seekingFlag = json.optBoolean("seeking", false)
         sv.onPlayerFlags(paused == false, buffering, rate, seekingFlag)
+        applyIsland()   // не зависит от геометрии видео
 
         if (isPageFullscreen) {
             placeScrubberInFullscreen()
