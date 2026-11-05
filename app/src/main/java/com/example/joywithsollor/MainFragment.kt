@@ -276,13 +276,20 @@ class MainFragment : Fragment() {
         val containerH = if (overlay.height > 0) overlay.height else resources.displayMetrics.heightPixels
 
         // Ширина колонок, которые реально видны справа
+        // Берём фактические ширины: колонки могут отличаться (64 и ~56dp)
         var barsRight = 0
-        if (controlBar?.visibility == View.VISIBLE) barsRight += (64 * d).toInt()
-        if (navBar?.visibility == View.VISIBLE) barsRight += (64 * d).toInt()
+        if (controlBar?.visibility == View.VISIBLE) {
+            barsRight += (controlBar?.width ?: 0).takeIf { it > 0 } ?: (64 * d).toInt()
+        }
+        if (navBar?.visibility == View.VISIBLE) {
+            barsRight += (navBar?.width ?: 0).takeIf { it > 0 } ?: (56 * d).toInt()
+        }
 
         val fsBarOnLeft = isLandscape && isBarsHidden && sv.sideLeft
         val fsBarOnRight = isLandscape && isBarsHidden && !sv.sideLeft
-        if (fsBarOnRight) barsRight += (64 * d).toInt()
+        if (fsBarOnRight) {
+            barsRight += (fsControlBar?.width ?: 0).takeIf { it > 0 } ?: (64 * d).toInt()
+        }
 
         val p = sv.layoutParams as? FrameLayout.LayoutParams ?: return
         p.width = (160 * d).toInt()
