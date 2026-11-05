@@ -62,6 +62,12 @@ class MainFragment : Fragment() {
     private var videoPaused: Boolean? = null
     private var videoMuted: Boolean? = null
 
+    // Оптимистичное состояние: иконка меняется сразу, а подтверждение
+    // от плеера ждём до 1.2 с, чтобы не мигала на рассинхроне.
+    private var pendingPaused: Boolean? = null
+    private var pendingMuted: Boolean? = null
+    private var pendingUntil: Long = 0L
+
     private val isLandscape: Boolean
         get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
 
@@ -399,10 +405,33 @@ class MainFragment : Fragment() {
         sv.duration = if (duration.isFinite()) duration else 0.0
         if (position.isFinite()) sv.onPlayerPosition(position)
 
+        val nowMs = System.currentTimeMillis()
         val paused = if (json.has("paused")) json.optBoolean("paused") else null
-        if (paused != null) { videoPaused = paused; renderIcons() }
+        if (paused != null) {
+            val pend = pendingPaused
+            if (pend != null && paused == pend) {
+                pendingPaused = null
+                videoPaused = paused
+                renderIcons()
+            } else if (pend == null || nowMs > pendingUntil) {
+                pendingPaused = null
+                videoPaused = paused
+                renderIcons()
+            }
+        }
         val muted = if (json.has("muted")) json.optBoolean("muted") else null
-        if (muted != null) { videoMuted = muted; renderIcons() }
+        if (muted != null) {
+            val pend = pendingMuted
+            if (pend != null && muted == pend) {
+                pendingMuted = null
+                videoMuted = muted
+                renderIcons()
+            } else if (pend == null || nowMs > pendingUntil) {
+                pendingMuted = null
+                videoMuted = muted
+                renderIcons()
+            }
+        }
         val rate = json.optDouble("rate", 1.0).toFloat()
         val buffering = json.optBoolean("buffering", false)
         val seekingFlag = json.optBoolean("seeking", false)
@@ -770,6 +799,22 @@ class MainFragment : Fragment() {
     }
 
     private fun sendVideo(action: String) {
+        when (action) {
+            "play-pause" -> {
+                val next = (videoPaused ?: false).not()
+                videoPaused = next
+                pendingPaused = next
+                pendingUntil = System.currentTimeMillis() + 1200L
+                renderIcons()
+            }
+            "mute" -> {
+                val next = (videoMuted ?: false).not()
+                videoMuted = next
+                pendingMuted = next
+                pendingUntil = System.currentTimeMillis() + 1200L
+                renderIcons()
+            }
+        }
         val ok = (requireActivity() as? MainActivity)
             ?.sendTabCommand(action, null, ownerTabId, ownerFrameId) ?: false
         if (!ok) SLog.w(TAG, "расширение не готово: " + action)
