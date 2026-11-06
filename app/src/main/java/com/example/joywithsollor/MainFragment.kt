@@ -607,14 +607,14 @@ class MainFragment : Fragment() {
         val leftSide = scrubberView?.sideLeft == true
         val lp = bar.layoutParams as? FrameLayout.LayoutParams ?: return
         lp.gravity = if (leftSide) Gravity.START else Gravity.END
-        val shift = (4 * d).toInt()
-        lp.leftMargin = if (leftSide) shift else 0
-        lp.rightMargin = if (leftSide) 0 else shift
+        lp.leftMargin = 0
+        lp.rightMargin = 0
         bar.layoutParams = lp
 
         val scrimLp = scrim.layoutParams as? FrameLayout.LayoutParams ?: return
         scrimLp.gravity = if (leftSide) Gravity.START else Gravity.END
-        scrimLp.width = barWidth + (64 * d).toInt()
+        val measuredBar = bar.width.takeIf { it > 0 } ?: (56 * d).toInt()
+        scrimLp.width = measuredBar + (4 * d).toInt()
         scrim.layoutParams = scrimLp
 
         // Подложка: полная прозрачность внутрь, 50% чёрного у края
