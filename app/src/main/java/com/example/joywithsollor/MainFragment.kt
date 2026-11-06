@@ -45,9 +45,6 @@ class MainFragment : Fragment() {
     private var scrubberView: ScrubberView? = null
     private var videoProgress: VideoProgressView? = null
     private var progressOverlay: View? = null
-    private var videoIsland: View? = null
-    private var islandPlay: ImageButton? = null
-    private var islandFullscreen: ImageButton? = null
     private var scrubberOverlay: View? = null
     private var fsOverlay: View? = null
     private var fsScrim: View? = null
@@ -153,11 +150,6 @@ class MainFragment : Fragment() {
         scrubberView = content.findViewById(R.id.scrubberView)
         videoProgress = content.findViewById(R.id.videoProgress)
         progressOverlay = content.findViewById(R.id.progressOverlay)
-        videoIsland = content.findViewById(R.id.videoIsland)
-        islandPlay = content.findViewById(R.id.islandPlay)
-        islandFullscreen = content.findViewById(R.id.islandFullscreen)
-        islandPlay?.setOnClickListener { sendVideo("play-pause") }
-        islandFullscreen?.setOnClickListener { sendVideo("fullscreen") }
         (content as? android.view.ViewGroup)?.clipChildren = false
         scrubberOverlay = content.findViewById(R.id.scrubberOverlay)
         (scrubberOverlay as? android.view.ViewGroup)?.clipChildren = false
@@ -313,22 +305,6 @@ class MainFragment : Fragment() {
     }
 
 
-    /** «Остров» в портрете: над строкой адреса, с play/pause и фулскрином. */
-    private fun applyIsland() {
-        val island = videoIsland ?: return
-        val show = !isLandscape && !isBarsHidden && (scrubberView?.duration ?: 0.0) > 1.0
-        island.visibility = if (show) View.VISIBLE else View.GONE
-        if (!show) return
-
-        val root = view ?: return
-        val d = resources.displayMetrics.density
-        island.post {
-            val lp = island.layoutParams as? FrameLayout.LayoutParams ?: return@post
-            val barTop = urlBar?.top ?: 0
-            lp.bottomMargin = (root.height - barTop) + (8 * d).toInt()
-            island.layoutParams = lp
-        }
-    }
 
     /** Прогресс в фулскрине: справа, на всю высоту контейнера. */
     private fun placeProgressFullscreen(containerW: Int, containerH: Int, barsRight: Int) {
@@ -443,7 +419,6 @@ class MainFragment : Fragment() {
         val buffering = json.optBoolean("buffering", false)
         val seekingFlag = json.optBoolean("seeking", false)
         sv.onPlayerFlags(paused == false, buffering, rate, seekingFlag)
-        applyIsland()   // не зависит от геометрии видео
 
         if (isPageFullscreen) {
             placeScrubberInFullscreen()
@@ -485,7 +460,6 @@ class MainFragment : Fragment() {
         sv.layoutParams = params
 
         placeProgressPortrait(right, top, height)
-        applyIsland()
         val vis = if (duration > 1.0) View.VISIBLE else View.GONE
         overlay.visibility = vis
         SLog.d(TAG, "scrubber overlay=" + if (vis == View.VISIBLE) "VISIBLE" else "GONE" +
@@ -582,7 +556,6 @@ class MainFragment : Fragment() {
         applyFsOverlay()
         applyControlTint()
         if (fs) placeScrubberInFullscreen()
-        applyIsland()
         SLog.d(TAG, "bars hidden=$hidden fs=$fs land=$land")
     }
 
@@ -877,8 +850,6 @@ class MainFragment : Fragment() {
             v.findViewById<ImageButton>(R.id.fsMute)?.setImageResource(muteIcon)
             v.findViewById<ImageButton>(R.id.fsFullscreen)?.setImageResource(fsIcon)
             v.findViewById<ImageButton>(R.id.fsFit)?.setImageResource(fitIcon)
-            islandPlay?.setImageResource(playIcon)
-            islandFullscreen?.setImageResource(fsIcon)
         }
     }
 

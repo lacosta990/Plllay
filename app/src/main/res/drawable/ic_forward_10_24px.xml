@@ -2,11 +2,11 @@
     xmlns:aapt="http://schemas.android.com/aapt"
     android:width="24dp" android:height="24dp"
     android:viewportWidth="24" android:viewportHeight="24">
-    <path android:pathData="M5,8H19C21.2091,8 23,9.79086 23,12C23,14.2091 21.2091,16 19,16H5C2.79086,16 1,14.2091 1,12C1,9.79086 2.79086,8 5,8Z">
+    <path android:pathData="M4,8H20C22.2091,8 24,9.79086 24,12C24,14.2091 22.2091,16 20,16H4C1.79086,16 0,14.2091 0,12C0,9.79086 1.79086,8 4,8Z">
         <aapt:attr name="android:fillColor">
             <gradient android:type="linear"
-                android:startX="23" android:startY="12"
-                android:endX="1" android:endY="12">
+                android:startX="24" android:startY="12"
+                android:endX="0" android:endY="12">
                 <item android:offset="0" android:color="#E6FFFFFF"/>
                 <item android:offset="1" android:color="#45FFFFFF"/>
             </gradient>
