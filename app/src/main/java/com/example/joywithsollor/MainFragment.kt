@@ -639,6 +639,12 @@ class MainFragment : Fragment() {
 
     private fun bind(index: Int, force: Boolean) {
         val tab = viewModel.tabs.value?.getOrNull(index) ?: return
+        // Гессion неактивной вкладки усыпляем: она не декодирует видео
+        // и не присылает состояние, из-за которого мигали иконки.
+        if (tab.session != boundSession) {
+            boundSession?.setActive(false)
+            tab.session.setActive(true)
+        }
         if (tab.id != lastActiveTabId) {
             pausePreviousTab()
             lastActiveTabId = tab.id
@@ -785,6 +791,7 @@ class MainFragment : Fragment() {
                 videoPaused = next
                 pendingPaused = next
                 pendingUntil = System.currentTimeMillis() + 1200L
+                if (next) scrubberView?.onPlayerFlags(false, false, 1f, false)  // пауза: стоп сразу
                 renderIcons()
             }
             "mute" -> {
