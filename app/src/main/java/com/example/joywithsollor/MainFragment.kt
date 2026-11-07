@@ -511,20 +511,19 @@ class MainFragment : Fragment() {
         applyBars()
         // После смены баров размер вью меняется — просим пересчитать разметку,
         // иначе на первом входе контейнер остаётся смещённым.
-        // Первый проход — сразу, второй — после того как Gecko закончит
-        // переход в фулскрин. Иначе страница остаётся с прежним размером
-        // вьюпорта, и видео выглядит смещённым под контролбаром.
+        // Даём Gecko событие изменения размера: 1px вниз и обратно.
+        // Без этого страница не пересчитывает фулскрин-элемент, и видео
+        // выглядит смещённым, пока не переключишь скрытый режим.
         view?.post {
-            (view as? android.view.ViewGroup)?.requestLayout()
+            geckoView?.setPadding(0, 0, 0, 1)
             geckoView?.requestLayout()
             placeScrubberInFullscreen()
+            view?.post {
+                geckoView?.setPadding(0, 0, 0, 0)
+                geckoView?.requestLayout()
+                placeScrubberInFullscreen()
+            }
         }
-        view?.postDelayed({
-            (view as? android.view.ViewGroup)?.requestLayout()
-            geckoView?.requestLayout()
-            geckoView?.invalidate()
-            placeScrubberInFullscreen()
-        }, 120)
     }
 
     private fun setBarsHidden(hidden: Boolean) {
@@ -741,6 +740,8 @@ class MainFragment : Fragment() {
         backCallback?.remove()
         val cb = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                // В фулскрине первый «назад» возвращает интерфейс с адресной строкой
+                if (isPageFullscreen) { sendVideo("fullscreen"); return }
                 val s = viewModel.getActiveTab()?.session
                 if (s != null && GeckoSessionHelper.canGoBack(s)) s.goBack()
                 else { isEnabled = false; activity?.onBackPressedDispatcher?.onBackPressed() }
