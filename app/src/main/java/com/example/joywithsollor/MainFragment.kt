@@ -297,11 +297,17 @@ class MainFragment : Fragment() {
             barsRight += (fsControlBar?.width ?: 0).takeIf { it > 0 } ?: (64 * d).toInt()
         }
 
+        // Область видео — это сам GeckoView, а не весь экран:
+        // иначе скраббер заезжает на нижние бары.
+        val gv = geckoView
+        val videoTop = gv?.top ?: 0
+        val videoH = (gv?.height ?: 0).takeIf { it > 0 } ?: (containerH - (2 * (64 * d).toInt()))
+
         val p = sv.layoutParams as? FrameLayout.LayoutParams ?: return
         p.width = (160 * d).toInt()
-        p.height = (containerH - (8 * d).toInt() - (72 * d).toInt())
+        p.height = (videoH - (8 * d).toInt() - (72 * d).toInt())
             .coerceAtLeast((120 * d).toInt())
-        p.topMargin = (8 * d).toInt()
+        p.topMargin = videoTop + (8 * d).toInt()
         p.gravity = Gravity.START
         p.leftMargin = if (sv.sideLeft) {
             // слева: 0, либо отступ за оверлейным баром, если он тоже слева
@@ -312,7 +318,7 @@ class MainFragment : Fragment() {
         sv.layoutParams = p
 
         // индикатор прогресса — отдельный оверлей, всегда справа, на всю высоту
-        placeProgressFullscreen(containerW, containerH, barsRight)
+        placeProgressFullscreen(containerW, videoH, barsRight, videoTop)
 
         overlay.visibility = View.VISIBLE
         sv.resume()
@@ -321,7 +327,7 @@ class MainFragment : Fragment() {
 
 
     /** Прогресс в фулскрине: справа, на всю высоту контейнера. */
-    private fun placeProgressFullscreen(containerW: Int, containerH: Int, barsRight: Int) {
+    private fun placeProgressFullscreen(containerW: Int, containerH: Int, barsRight: Int, top: Int = 0) {
         val pv = videoProgress ?: return
         val overlay = progressOverlay ?: return
         val d = resources.displayMetrics.density
@@ -331,10 +337,8 @@ class MainFragment : Fragment() {
 
         val lp = pv.layoutParams as? FrameLayout.LayoutParams ?: return
         lp.width = (4 * d).toInt()
-        // В портрете снизу есть бары — прогресс не должен их накрывать
-        lp.height = if (!isLandscape && geckoView != null && (geckoView?.height ?: 0) > 0)
-            geckoView!!.height else containerH
-        lp.topMargin = 0
+        lp.height = containerH
+        lp.topMargin = top
         lp.gravity = Gravity.START
         lp.leftMargin = if (isLandscape && isBarsHidden) {
             containerW - lp.width                       // скрыто всё: у самого края
