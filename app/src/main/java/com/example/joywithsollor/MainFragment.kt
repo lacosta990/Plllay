@@ -639,11 +639,11 @@ class MainFragment : Fragment() {
 
     private fun bind(index: Int, force: Boolean) {
         val tab = viewModel.tabs.value?.getOrNull(index) ?: return
-        // Гессion неактивной вкладки усыпляем: она не декодирует видео
-        // и не присылает состояние, из-за которого мигали иконки.
-        if (tab.session != boundSession) {
-            boundSession?.setActive(false)
-            tab.session.setActive(true)
+        // Активна ровно одна сессия: текущая. Остальные спят, чтобы не
+        // декодировать видео и не слать состояние. Делаем это на каждом
+        // bind, иначе после смены вкладки можно остаться с «белой» сессией.
+        viewModel.tabs.value.orEmpty().forEach { t ->
+            t.session.setActive(t.session === tab.session)
         }
         if (tab.id != lastActiveTabId) {
             pausePreviousTab()
@@ -700,7 +700,9 @@ class MainFragment : Fragment() {
         if (text.isEmpty()) return
         val full = if (text.startsWith("http") || text.startsWith("about:")) text else "https://$text"
         SLog.d(TAG, "LOAD url=" + full + " tab=" + (viewModel.getActiveTab()?.id ?: -1))
-        viewModel.getActiveTab()?.session?.loadUri(full)
+        val session = viewModel.getActiveTab()?.session
+        session?.setActive(true)
+        session?.loadUri(full)
         viewModel.updateTabInfo(viewModel.activeIndex.value ?: 0, null, full)
         urlInput?.clearFocus()
         hideKeyboard()
