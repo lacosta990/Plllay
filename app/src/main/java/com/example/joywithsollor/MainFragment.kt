@@ -317,7 +317,9 @@ class MainFragment : Fragment() {
 
         val lp = pv.layoutParams as? FrameLayout.LayoutParams ?: return
         lp.width = (4 * d).toInt()
-        lp.height = containerH
+        // В портрете снизу есть бары — прогресс не должен их накрывать
+        lp.height = if (!isLandscape && geckoView != null && (geckoView?.height ?: 0) > 0)
+            geckoView!!.height else containerH
         lp.topMargin = 0
         lp.gravity = Gravity.START
         lp.leftMargin = if (isLandscape && isBarsHidden) {
@@ -370,6 +372,27 @@ class MainFragment : Fragment() {
         }
         if (tabId >= 0 && ownerTabId >= 0 && tabId != ownerTabId) return
         if (frameId >= 0 && ownerFrameId >= 0 && frameId != ownerFrameId) return
+
+        // Внутри одного фрейма тоже может быть несколько <video>:
+        // держимся одного элемента, иначе позиция и флаги скачут.
+        val videoId = json.optString("videoId", "")
+        if (videoId.isNotEmpty()) {
+            val incomingPaused = json.optBoolean("paused", true)
+            if (ownerVideoId.isEmpty() || ownerStale) {
+                ownerVideoId = videoId
+                ownerPaused = incomingPaused
+            } else if (videoId != ownerVideoId) {
+                // Переключаемся, только если наш элемент стоит, а этот играет
+                if (!incomingPaused && ownerPaused) {
+                    ownerVideoId = videoId
+                    ownerPaused = incomingPaused
+                } else {
+                    return
+                }
+            } else {
+                ownerPaused = incomingPaused
+            }
+        }
         ownerSeenAt = now
         lastInfoAt = now
 
@@ -480,7 +503,11 @@ class MainFragment : Fragment() {
     fun setPageFullscreen(fs: Boolean) {
         if (isPageFullscreen == fs) return
         isPageFullscreen = fs
+        onFullscreenChanged(fs)
         applyBars()
+        // После смены баров размер вью меняется — просим пересчитать разметку,
+        // иначе на первом входе контейнер остаётся смещённым.
+        view?.post { geckoView?.requestLayout(); placeScrubberInFullscreen() }
     }
 
     private fun setBarsHidden(hidden: Boolean) {
@@ -509,6 +536,29 @@ class MainFragment : Fragment() {
      *  Ландскейп fullscr : controlBar + navBar, статус-бара нет
      *  Скрытые бары      : всё скрыто, остаётся только круглая кнопка
      */
+    private var coverBeforeFullscreen: Boolean? = null
+
+    /** Вход/выход из фулскрина: включаем cover, на выходе возвращаем как было. */
+    private fun onFullscreenChanged(fs: Boolean) {
+        if (fs) {
+            if (coverBeforeFullscreen == null) {
+                coverBeforeFullscreen = prefs.getBoolean("cover", false)
+                prefs.edit().putBoolean("cover", true).apply()
+                coverApplied = true
+                sendVideo("cover_on")
+            }
+        } else {
+            val prev = coverBeforeFullscreen
+            coverBeforeFullscreen = null
+            if (prev != null) {
+                prefs.edit().putBoolean("cover", prev).apply()
+                coverApplied = prev
+                sendVideo(if (prev) "cover_on" else "cover_off")
+            }
+        }
+        renderIcons()
+    }
+
     private fun applyBars() {
         val hidden = isBarsHidden
         val fs = isPageFullscreen
@@ -555,6 +605,7 @@ class MainFragment : Fragment() {
         applyStatusBar()
         applyFsOverlay()
         applyControlTint()
+        renderIcons()
         if (fs) placeScrubberInFullscreen()
         SLog.d(TAG, "bars hidden=$hidden fs=$fs land=$land")
     }
@@ -630,6 +681,8 @@ class MainFragment : Fragment() {
     private var ownerFrameId: Int = -1
     private var ownerArea: Double = 0.0
     private var ownerSeenAt: Long = 0L
+    private var ownerVideoId: String = ""
+    private var ownerPaused: Boolean = true
     private var lastInfoAt: Long = 0L
 
     private fun pausePreviousTab() {
@@ -654,6 +707,7 @@ class MainFragment : Fragment() {
             ownerTabId = -1L
             ownerFrameId = -1
             ownerArea = 0.0
+            ownerVideoId = ""
         }
         if (force || boundSession !== tab.session) {
             geckoView?.setSession(tab.session)

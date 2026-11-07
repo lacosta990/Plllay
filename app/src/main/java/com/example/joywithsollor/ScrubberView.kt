@@ -29,7 +29,7 @@ class ScrubberView @JvmOverloads constructor(
 
     // Геометрия
     private val visualWidthDp = 24f
-    private val visualInsetDp = 8f
+    private val visualInsetDp = 0f  // полоса вплотную к краю
     private val tickWidthDp = 24f
     private val tickHeightDp = 2f
     private val markerWidthDp = 24f
