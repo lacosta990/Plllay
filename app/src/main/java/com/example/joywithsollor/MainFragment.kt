@@ -511,7 +511,20 @@ class MainFragment : Fragment() {
         applyBars()
         // После смены баров размер вью меняется — просим пересчитать разметку,
         // иначе на первом входе контейнер остаётся смещённым.
-        view?.post { geckoView?.requestLayout(); placeScrubberInFullscreen() }
+        // Первый проход — сразу, второй — после того как Gecko закончит
+        // переход в фулскрин. Иначе страница остаётся с прежним размером
+        // вьюпорта, и видео выглядит смещённым под контролбаром.
+        view?.post {
+            (view as? android.view.ViewGroup)?.requestLayout()
+            geckoView?.requestLayout()
+            placeScrubberInFullscreen()
+        }
+        view?.postDelayed({
+            (view as? android.view.ViewGroup)?.requestLayout()
+            geckoView?.requestLayout()
+            geckoView?.invalidate()
+            placeScrubberInFullscreen()
+        }, 120)
     }
 
     private fun setBarsHidden(hidden: Boolean) {
