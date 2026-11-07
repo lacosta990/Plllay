@@ -269,12 +269,16 @@ class MainFragment : Fragment() {
 
         // Ширина колонок, которые реально видны справа
         // Берём фактические ширины: колонки могут отличаться (64 и ~56dp)
+        // Колонки справа есть только в ландскейпе; в портрете бары
+        // горизонтальные и занимают всю ширину — их вычитать нельзя.
         var barsRight = 0
-        if (controlBar?.visibility == View.VISIBLE) {
-            barsRight += (controlBar?.width ?: 0).takeIf { it > 0 } ?: (64 * d).toInt()
-        }
-        if (navBar?.visibility == View.VISIBLE) {
-            barsRight += (navBar?.width ?: 0).takeIf { it > 0 } ?: (56 * d).toInt()
+        if (isLandscape) {
+            if (controlBar?.visibility == View.VISIBLE) {
+                barsRight += (controlBar?.width ?: 0).takeIf { it > 0 } ?: (64 * d).toInt()
+            }
+            if (navBar?.visibility == View.VISIBLE) {
+                barsRight += (navBar?.width ?: 0).takeIf { it > 0 } ?: (56 * d).toInt()
+            }
         }
 
         val fsBarOnLeft = isLandscape && isBarsHidden && sv.sideLeft
