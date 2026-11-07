@@ -55,6 +55,7 @@ class MainFragment : Fragment() {
     private var backCallback: OnBackPressedCallback? = null
 
     private var isPageFullscreen = false
+    private var fsEnteredAt: Long = 0L
     private var isBarsHidden = false
     private var videoPaused: Boolean? = null
     private var videoMuted: Boolean? = null
@@ -249,6 +250,15 @@ class MainFragment : Fragment() {
     private val scrubberWatchdog = object : Runnable {
         override fun run() {
             val now = System.currentTimeMillis()
+            // Страница в фулскрине молчит — принудительно возвращаем интерфейс,
+            // иначе адресную строку не вызвать.
+            if (isPageFullscreen && fsEnteredAt > 0 && now - fsEnteredAt > 6000 &&
+                (lastInfoAt == 0L || now - lastInfoAt > 6000)
+            ) {
+                SLog.w(TAG, "фулскрин завис — выходим принудительно")
+                fsEnteredAt = 0L
+                setPageFullscreen(false)
+            }
             if (lastInfoAt > 0 && now - lastInfoAt > 2500) {
                 SLog.d(TAG, "scrubber STALE: нет данных " + (now - lastInfoAt) + " мс — скрываю")
                 scrubberOverlay?.visibility = View.GONE
@@ -507,6 +517,7 @@ class MainFragment : Fragment() {
     fun setPageFullscreen(fs: Boolean) {
         if (isPageFullscreen == fs) return
         isPageFullscreen = fs
+        fsEnteredAt = if (fs) System.currentTimeMillis() else 0L
         onFullscreenChanged(fs)
         applyBars()
         // После смены баров размер вью меняется — просим пересчитать разметку,
@@ -716,6 +727,9 @@ class MainFragment : Fragment() {
         }
         if (tab.id != lastActiveTabId) {
             pausePreviousTab()
+            // Фулскрин принадлежит конкретной странице: при уходе на другую
+            // вкладку сбрасываем его, иначе остаёмся без адресной строки.
+            if (isPageFullscreen) setPageFullscreen(false)
             lastActiveTabId = tab.id
             // Скреббер не должен показывать данные прошлой вкладки
             scrubberOverlay?.visibility = View.INVISIBLE
