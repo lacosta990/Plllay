@@ -208,6 +208,7 @@ class MainFragment : Fragment() {
             coverApplied = now
             sendVideo(if (now) "cover_on" else "cover_off")
             renderIcons()
+            pulseGeckoResize()
         }
 
         scrubberView?.sideLeft = prefs.getBoolean("scrubber_left", false)
@@ -526,9 +527,9 @@ class MainFragment : Fragment() {
         applyBars()
         // После смены баров размер вью меняется — просим пересчитать разметку,
         // иначе на первом входе контейнер остаётся смещённым.
-        // Размер контейнера не меняем: в фулскрине те же два бара,
-        // что и в обычном режиме. Только пересчитываем оверлеи.
-        view?.post { placeScrubberInFullscreen() }
+        // Размер контейнера не меняем, но даём странице событие resize,
+        // иначе она не пересчитывает фулскрин-элемент.
+        view?.post { pulseGeckoResize() }
     }
 
     private fun setBarsHidden(hidden: Boolean) {
@@ -559,6 +560,21 @@ class MainFragment : Fragment() {
      */
     private var coverBeforeFullscreen: Boolean? = null
 
+
+    /** Толчок размеру GeckoView: страница пересчитывает фулскрин-элемент. */
+    private fun pulseGeckoResize() {
+        val gv = geckoView ?: return
+        gv.setPadding(0, 0, 0, 1)
+        gv.requestLayout()
+        gv.post {
+            gv.setPadding(0, 0, 0, 0)
+            gv.requestLayout()
+            placeScrubberInFullscreen()
+            SLog.d(TAG, "geo h=" + gv.height + " top=" + gv.top +
+                    " root=" + (view?.height ?: 0) + " fs=" + isPageFullscreen)
+        }
+    }
+
     /** Вход/выход из фулскрина: включаем cover, на выходе возвращаем как было. */
     private fun onFullscreenChanged(fs: Boolean) {
         if (fs) {
@@ -578,6 +594,7 @@ class MainFragment : Fragment() {
             }
         }
         renderIcons()
+        pulseGeckoResize()
     }
 
     private fun applyBars() {
