@@ -526,19 +526,9 @@ class MainFragment : Fragment() {
         applyBars()
         // После смены баров размер вью меняется — просим пересчитать разметку,
         // иначе на первом входе контейнер остаётся смещённым.
-        // Даём Gecko событие изменения размера: 1px вниз и обратно.
-        // Без этого страница не пересчитывает фулскрин-элемент, и видео
-        // выглядит смещённым, пока не переключишь скрытый режим.
-        view?.post {
-            geckoView?.setPadding(0, 0, 0, 1)
-            geckoView?.requestLayout()
-            placeScrubberInFullscreen()
-            view?.post {
-                geckoView?.setPadding(0, 0, 0, 0)
-                geckoView?.requestLayout()
-                placeScrubberInFullscreen()
-            }
-        }
+        // Размер контейнера не меняем: в фулскрине те же два бара,
+        // что и в обычном режиме. Только пересчитываем оверлеи.
+        view?.post { placeScrubberInFullscreen() }
     }
 
     private fun setBarsHidden(hidden: Boolean) {
