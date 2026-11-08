@@ -190,6 +190,11 @@ class MainFragment : Fragment() {
             // сообщаем странице, чтобы её скраббер (если включён) тоже переехал
             (requireActivity() as? MainActivity)?.toggleScrubberSide()
         }
+        reloadButton?.setOnLongClickListener {
+            viewModel.getActiveTab()?.session?.reload()
+            SLog.d(TAG, "жёсткая перезагрузка вкладки")
+            true
+        }
         reloadButton?.setOnClickListener {
             if ((requireActivity() as? MainActivity)?.reloadScripts() != true)
                 SLog.w(TAG, "расширение не готово")
@@ -724,8 +729,14 @@ class MainFragment : Fragment() {
     private var lastInfoAt: Long = 0L
 
     private fun pausePreviousTab() {
-        val prev = lastActiveTabId
-        if (prev >= 0) (requireActivity() as? MainActivity)?.sendTabCommand("pause", null, prev)
+        if (lastActiveTabId >= 0) sendTabCommandToOwner("pause")
+    }
+
+    /** Команда той вкладке, чьё видео мы сейчас показываем (по id Gecko). */
+    private fun sendTabCommandToOwner(action: String) {
+        val activity = requireActivity() as? MainActivity ?: return
+        if (ownerTabId >= 0) activity.sendTabCommand(action, null, ownerTabId)
+        else activity.sendVideoCommand(action)
     }
 
     private fun bind(index: Int, force: Boolean) {
@@ -737,10 +748,13 @@ class MainFragment : Fragment() {
             t.session.setActive(t.session === tab.session)
         }
         if (tab.id != lastActiveTabId) {
+            // Выводим страницу из фулскрина ДО переключения, иначе при
+            // возврате плеер будет в фулскрине, а интерфейс — с адресной строкой.
+            if (isPageFullscreen) {
+                sendTabCommandToOwner("fullscreen")
+                setPageFullscreen(false)
+            }
             pausePreviousTab()
-            // Фулскрин принадлежит конкретной странице: при уходе на другую
-            // вкладку сбрасываем его, иначе остаёмся без адресной строки.
-            if (isPageFullscreen) setPageFullscreen(false)
             lastActiveTabId = tab.id
             // Скреббер не должен показывать данные прошлой вкладки
             scrubberOverlay?.visibility = View.INVISIBLE
