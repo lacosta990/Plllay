@@ -256,15 +256,6 @@ class MainFragment : Fragment() {
     private val scrubberWatchdog = object : Runnable {
         override fun run() {
             val now = System.currentTimeMillis()
-            // Страница в фулскрине молчит — принудительно возвращаем интерфейс,
-            // иначе адресную строку не вызвать.
-            if (isPageFullscreen && fsEnteredAt > 0 && now - fsEnteredAt > 6000 &&
-                (lastInfoAt == 0L || now - lastInfoAt > 6000)
-            ) {
-                SLog.w(TAG, "фулскрин завис — выходим принудительно")
-                fsEnteredAt = 0L
-                setPageFullscreen(false)
-            }
             if (lastInfoAt > 0 && now - lastInfoAt > 2500) {
                 SLog.d(TAG, "scrubber STALE: нет данных " + (now - lastInfoAt) + " мс — скрываю")
                 scrubberOverlay?.visibility = View.GONE
@@ -751,8 +742,8 @@ class MainFragment : Fragment() {
             // Выводим страницу из фулскрина ДО переключения, иначе при
             // возврате плеер будет в фулскрине, а интерфейс — с адресной строкой.
             if (isPageFullscreen) {
+                // Просим страницу выйти из фулскрина; флаг обновит она сама
                 sendTabCommandToOwner("fullscreen")
-                setPageFullscreen(false)
             }
             pausePreviousTab()
             lastActiveTabId = tab.id
