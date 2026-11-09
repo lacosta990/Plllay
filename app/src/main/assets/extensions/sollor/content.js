@@ -18,7 +18,7 @@ const VIDEO_ACTIONS = {
     'seek_frac': 'seek_frac'
 };
 
-const SOLLOR_VER = '9.26';
+const SOLLOR_VER = '9.27';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
