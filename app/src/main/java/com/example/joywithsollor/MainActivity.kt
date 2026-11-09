@@ -45,6 +45,16 @@ class MainActivity : AppCompatActivity() {
         private const val EXTENSION_URI = "resource://android/assets/extensions/sollor/"
     }
 
+    override fun onResume() {
+        super.onResume()
+        // После возврата из фона порт расширения мог отвалиться:
+        // без него не работают ни кнопки, ни состояние видео.
+        if (sollorPort == null) {
+            SLog.d(TAG, "порт расширения потерян — переподключаю")
+            registerSollorExtension()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         SLog.d(TAG, "ACTIVITY_CREATE savedInstanceState=" + (savedInstanceState != null))

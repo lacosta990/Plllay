@@ -191,8 +191,13 @@ class MainFragment : Fragment() {
             (requireActivity() as? MainActivity)?.toggleScrubberSide()
         }
         reloadButton?.setOnLongClickListener {
-            viewModel.getActiveTab()?.session?.reload()
-            SLog.d(TAG, "жёсткая перезагрузка вкладки")
+            val activity = requireActivity() as? MainActivity
+            val idx = viewModel.activeIndex.value ?: 0
+            if (activity != null && viewModel.recreateTab(idx, activity.runtime)) {
+                boundSession = null
+                bind(idx, true)
+                SLog.d(TAG, "вкладка пересоздана принудительно")
+            }
             true
         }
         reloadButton?.setOnClickListener {
@@ -823,6 +828,13 @@ class MainFragment : Fragment() {
                 if (isActive(tabId)) { setUrl(tabId, url); updateField(url) }
             }
             override fun onPageStop(s: GeckoSession, success: Boolean) { updateBack() }
+        }
+
+        session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onCrash(s: GeckoSession) {
+                SLog.w(TAG, "контент-процесс упал, перезагружаю вкладку")
+                s.reload()
+            }
         }
 
         session.navigationDelegate = object : GeckoSession.NavigationDelegate {
