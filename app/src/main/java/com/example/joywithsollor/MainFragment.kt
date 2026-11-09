@@ -402,8 +402,10 @@ class MainFragment : Fragment() {
                 ownerVideoId = videoId
                 ownerPaused = incomingPaused
             } else if (videoId != ownerVideoId) {
-                // Переключаемся, только если наш элемент стоит, а этот играет
-                if (!incomingPaused && ownerPaused) {
+                val incomingDur = json.optDouble("duration", 0.0)
+                // Переключаемся, если наш элемент пустой (без длительности),
+                // а этот — настоящее видео, либо если этот играет, а наш стоит
+                if ((incomingDur > 1.0 && ownerDuration <= 1.0) || (!incomingPaused && ownerPaused)) {
                     ownerVideoId = videoId
                     ownerPaused = incomingPaused
                 } else {
@@ -411,6 +413,7 @@ class MainFragment : Fragment() {
                 }
             } else {
                 ownerPaused = incomingPaused
+                ownerDuration = json.optDouble("duration", 0.0)
             }
         }
         ownerSeenAt = now
@@ -722,6 +725,7 @@ class MainFragment : Fragment() {
     private var ownerSeenAt: Long = 0L
     private var ownerVideoId: String = ""
     private var ownerPaused: Boolean = true
+    private var ownerDuration: Double = 0.0
     private var lastInfoAt: Long = 0L
 
     private fun pausePreviousTab() {
@@ -825,6 +829,7 @@ class MainFragment : Fragment() {
                     scrubberView?.duration = 0.0
                     lastInfoAt = 0L
                     // новая страница — новый видеоэлемент
+                    ownerDuration = 0.0
                     ownerVideoId = ""
                     ownerPaused = true
                     ownerSeenAt = 0L
