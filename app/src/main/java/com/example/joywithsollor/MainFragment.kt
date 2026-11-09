@@ -821,8 +821,13 @@ class MainFragment : Fragment() {
                 SLog.d(TAG, "PAGE_START tab=" + tabId + " url=" + url)
                 if (isActive(tabId)) {
                     scrubberOverlay?.visibility = View.GONE
+                    progressOverlay?.visibility = View.GONE
                     scrubberView?.duration = 0.0
                     lastInfoAt = 0L
+                    // новая страница — новый видеоэлемент
+                    ownerVideoId = ""
+                    ownerPaused = true
+                    ownerSeenAt = 0L
                 }
                 if (url == "about:blank") return
                 if (isActive(tabId)) { setUrl(tabId, url); updateField(url) }
