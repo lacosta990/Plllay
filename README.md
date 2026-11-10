@@ -1,129 +1,127 @@
 # Plllay
 
-**Браузер для Android на GeckoView с полноценным управлением видео.**
+**A GeckoView-based Android browser with real video control.**
 
-Plllay — это не просто обёртка над веб-вью. Внутри — собственный нативный скраббер,
-оверлейные бары для фулскрина, управление воспроизведением через движок на стороне
-страницы и аккуратная работа с плеерами, которые не любят вмешательства.
+Plllay is not a thin wrapper around a web view. It ships a native scrubber drawn on a
+Canvas, overlay control bars for fullscreen, and a page-side engine that drives video
+playback — including players that do not like being touched.
 
 <p align="center">
-  <img src="docs/screen-portrait.png" width="30%" alt="Портрет">
-  <img src="docs/screen-fullscreen.png" width="30%" alt="Фулскрин">
-  <img src="docs/screen-landscape.png" width="30%" alt="Ландскейп">
+  <img src="docs/screen-portrait.png" width="30%" alt="Portrait">
+  <img src="docs/screen-fullscreen.png" width="30%" alt="Fullscreen">
+  <img src="docs/screen-landscape.png" width="30%" alt="Landscape">
 </p>
 
 ---
 
-## Возможности
+## Features
 
-### Нативный скраббер
+### Native scrubber
 
-Вертикальная лента с секундными тиками и маркером, нарисованная на `Canvas` — никаких
-DOM-элементов поверх плеера.
+A vertical tape with one-second ticks and a marker, drawn on a `Canvas` — no DOM
+elements layered over the player.
 
-- 60 fps: позиция интерполируется между редкими обновлениями состояния.
-- Один запрос на жест, а не поток: во время движения перемотка не отправляется вовсе.
-- Перемотка передаётся **долей длительности**, поэтому не зависит от того, какую
-  длительность видит приложение и какую знает плеер.
-- Инерция с затуханием, как в жестах системы: свайп вверх двигает вперёд, скорость
-  гасится, финальная перемотка — одна.
-- Ожидание догона: после перемотки маркер не отпрыгивает, пока плеер не перейдёт
-  на новое место — включая непробуференный участок.
-- Таймкод с плашкой появляется только во время взаимодействия.
-- Положение — слева или справа, переключается кнопкой в навбаре.
+- 60 fps: position is interpolated between sparse state updates.
+- One seek per gesture, not a stream: nothing is sent while the finger is moving.
+- Seeks are expressed as a **fraction of duration**, so they never depend on which
+  duration the app or the player reports.
+- Fling inertia with decay: swipe up moves forward, velocity fades, a single final seek.
+- Catch-up window: the marker does not snap back while the player is still seeking —
+  including unbuffered ranges.
+- A timecode pill appears only while interacting.
+- The tape can sit on either edge; a nav-bar button flips it.
 
-### Бары и оверлеи
+### Bars and overlays
 
-| Режим | Снизу |
+| Mode | Bottom area |
 |---|---|
-| Портрет, обычный | строка адреса + навигация |
-| Портрет, фулскрин | контрол-бар + навигация |
-| Ландскейп, обычный | колонка навигации |
-| Ландскейп, фулскрин | колонка контролов + колонка навигации |
-| «Скрыть всё» | только видео, бары возвращаются кнопкой |
+| Portrait, normal | address bar + navigation |
+| Portrait, fullscreen | control bar + navigation |
+| Landscape, normal | navigation column |
+| Landscape, fullscreen | control column + navigation column |
+| "Hide everything" | video only; bars return via a floating button |
 
-В ландскейп-фулскрине контрол-бар становится оверлеем поверх видео: под ним
-градиентная подложка от прозрачного к 50% чёрного, кнопки прижаты к верху,
-а кнопка возврата стоит на месте кнопки «скрыть».
+In landscape fullscreen the control bar becomes an overlay above the video: a gradient
+scrim runs from transparent to 50% black, buttons are pinned to the top, and the restore
+button sits exactly where the "hide" button was.
 
-### Управление видео
+### Video control
 
-- play / pause, ±10 секунд, звук, фулскрин, cover.
-- Иконки меняются мгновенно: нажатие применяется сразу, а подтверждение от плеера
-  ждётся до 1.2 с — мигания нет.
-- Cover (`object-fit: cover`) включается при входе в фулскрин и в скрытый режим;
-  при выходе возвращается прежнее состояние.
-- Вертикальный индикатор прогресса — отдельный слой 4 dp у правого края видео.
+- play / pause, ±10 seconds, mute, fullscreen, cover.
+- Icons react instantly: the press is applied optimistically, and the player's
+  confirmation is awaited for up to 1.2 s — no flicker.
+- Cover (`object-fit: cover`) turns on when entering fullscreen or hidden mode, and the
+  previous state is restored on exit.
+- A 4 dp vertical progress indicator lives in its own layer at the right edge of the video.
 
-### Работа с реальными сайтами
+### Working with real sites
 
-- Состояние привязывается к **одному** видеоэлементу: страницы с несколькими `<video>`
-  больше не дают скачущую позицию и «мигающие» флаги.
-- Поиск видео заходит в **shadow DOM** — плееры в кастомных элементах находятся.
-- Если строгий отбор никого не пропустил, берётся крупнейшее видимое видео, а владелец
-  меняется, когда появляется элемент с настоящей длительностью.
-- Три уровня команд: прямой вызов на `<video>`, синтетические клавиши, API плееров
+- State is locked to a **single** video element: pages with several `<video>` tags no
+  longer produce jumping positions or flapping flags.
+- Video lookup walks **shadow DOM**, so players inside custom elements are found.
+- If strict matching finds nothing, the largest visible video is used as a fallback, and
+  ownership switches once an element reports a real duration.
+- Three command levels: direct `<video>` calls, synthetic key events, and player APIs
   (JW Player, video.js, Plyr).
-- Неактивные вкладки приостанавливаются, чтобы не декодировать видео в фоне.
+- Inactive tabs are suspended so they do not decode video in the background.
 
-### Устойчивость
+### Resilience
 
-- Падение контент-процесса — автоматическая перезагрузка вкладки.
-- Долгое нажатие на иконку обновления скриптов **пересоздаёт сессию вкладки**:
-  помогает там, где обычная перезагрузка уже не проходит.
-- Порт расширения переподключается при возврате из фона.
-- При переключении вкладки страница выводится из фулскрина — интерфейс и плеер
-  не расходятся.
-- Кнопка «назад» в фулскрине сначала выходит из фулскрина.
-
----
-
-## Как это устроено
-
-```
-Android-приложение
-  MainActivity   GeckoRuntime, WebExtensionController, порт расширения
-  MainFragment   разметка, бары, оверлеи, ScrubberView, TabsViewModel
-        ▲ JSON через WebExtension.Port
-        ▼
-Встроенное расширение (assets)
-  background.js  роутинг сообщений по вкладке и фрейму
-  content.js     пересылка состояния и команд, без привязки к DOM
-  loader.js      загрузка внешних файлов с сервера и кэш
-        ▲ CustomEvent / window API
-        ▼
-Страница (sollor.js с сервера)
-  движок команд L1/L2/L3
-  насос состояния
-```
-
-Приложение не пытается управлять страницей напрямую: оно общается с расширением,
-расширение — с инжектируемым скриптом, скрипт — с плеером. Такая схема позволяет
-работать там, где видеоплеер спрятан в shadow DOM или в iframe.
+- A content-process crash triggers an automatic reload.
+- Long-pressing the reload-scripts icon **recreates the tab session** — this recovers
+  tabs that no longer respond to a plain reload.
+- The extension port reconnects when the app returns from the background.
+- Switching tabs asks the page to leave fullscreen first, so UI and player never disagree.
+- Back in fullscreen exits fullscreen before navigating.
 
 ---
 
-## Жесты и кнопки
+## Architecture
 
-| Действие | Что делает |
+```
+Android app
+  MainActivity   GeckoRuntime, WebExtensionController, extension port
+  MainFragment   layout, bars, overlays, ScrubberView, TabsViewModel
+        ^ JSON over WebExtension.Port
+        v
+Bundled WebExtension (assets)
+  background.js  routes messages by tab and frame
+  content.js     forwards state and commands
+  loader.js      downloads external files and caches them
+        ^ CustomEvent / window API
+        v
+Page (sollor.js served from the server)
+  command engine L1/L2/L3
+  state pump
+```
+
+The app never drives the page directly: it talks to the extension, the extension talks to
+the injected script, and the script talks to the player. That layering is what makes
+players inside shadow DOM or iframes reachable at all.
+
+---
+
+## Gestures and buttons
+
+| Action | Result |
 |---|---|
-| Ведение по полосе скраббера | перемотка; перемотка применяется, когда палец замер |
-| Резкий флик | инерция, одна перемотка в конце |
-| Тап по полосе | касание принимается только в полосе 56 dp, остальное уходит странице |
-| Кнопка «сторона скраббера» | переносит ленту влево/вправо |
-| Кнопка «скрыть всё» | убирает бары, включает cover |
-| Долгое нажатие на «обновить» | пересоздаёт вкладку с тем же адресом |
-| «Назад» в фулскрине | выходит из фулскрина |
+| Drag along the scrubber strip | seek; the seek is applied when the finger settles |
+| Quick fling | inertia, one seek at the end |
+| Tap outside the strip | passes through to the page; only a 56 dp strip takes touches |
+| Scrubber-side button | moves the tape to the other edge |
+| "Hide everything" | hides bars and enables cover |
+| Long-press "reload scripts" | recreates the tab with the same URL |
+| Back while in fullscreen | leaves fullscreen |
 
 ---
 
-## Требования
+## Requirements
 
-- Android 7.0 (API 24) и выше
+- Android 7.0 (API 24) or newer
 - arm64-v8a
-- для сборки: JDK 17, Android SDK 34
+- Building: JDK 17, Android SDK 34
 
-## Сборка
+## Building
 
 ```bash
 git clone git@github.com:lacosta990/PLLLAY.git
@@ -131,8 +129,8 @@ cd PLLLAY
 ./gradlew :app:assembleDebug
 ```
 
-Релиз подписывается ключом `sollor.keystore`; пароли берутся из переменных окружения
-`KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`:
+Release builds are signed with `sollor.keystore`; passwords come from environment
+variables `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`:
 
 ```bash
 export KEYSTORE_PASSWORD='…'
@@ -141,22 +139,22 @@ export KEY_PASSWORD='…'
 ./gradlew :app:assembleRelease
 ```
 
-## Версии
+## Versioning
 
-- `versionCode` — целое, строго возрастает при каждом релизе.
-- `versionName` — отображаемая версия.
-- Встроенное расширение имеет собственную версию (`assets/extensions/sollor/manifest.json`).
-- Инжектируемый `sollor.js` версионируется отдельно и раздаётся с сервера; кэш на
-  устройстве привязан к адресу файла.
+- `versionCode` — an integer that must strictly increase with every release.
+- `versionName` — the version shown to users.
+- The bundled extension has its own version (`assets/extensions/sollor/manifest.json`).
+- The injected `sollor.js` is versioned and served separately; the on-device cache is
+  keyed by its URL.
 
-## Ограничения
+## Limitations
 
-- Управление зависит от страницы: закрытый shadow DOM или DRM могут ограничить
-  доступ к элементу видео.
-- Фулскрин инициируется страницей; приложение отражает её состояние и не навязывает своё.
-- Некоторые прошивки агрессивно останавливают фоновые процессы — воспроизведение
-  в фоне зависит от системных ограничений.
+- Control depends on the page: a closed shadow root or DRM can limit access to the video
+  element.
+- Fullscreen is initiated by the page; the app mirrors that state rather than forcing its own.
+- Some vendor ROMs stop background processes aggressively, so background playback depends
+  on system restrictions.
 
-## Лицензия
+## License
 
-Проект распространяется по лицензии MIT. См. [LICENSE](LICENSE).
+Released under the MIT License. See [LICENSE](LICENSE).
