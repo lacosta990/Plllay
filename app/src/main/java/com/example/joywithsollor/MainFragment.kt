@@ -699,9 +699,12 @@ class MainFragment : Fragment() {
             urlBar?.visibility = if (fs) View.GONE else View.VISIBLE
         }
         val barsAlpha = if (ghost) 0f else 1f
-        urlBar?.alpha = barsAlpha
+        // В ландскейпе urlBar — это контейнер с GeckoView: его альфа не трогаем,
+        // иначе пропадает само видео.
+        urlBar?.alpha = if (land) 1f else barsAlpha
         navBar?.alpha = barsAlpha
         controlBar?.alpha = barsAlpha
+        geckoView?.alpha = 1f
         barsToggleButton?.alpha = if (ghost) 0.9f else 1f
 
         barsToggleButton?.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
