@@ -63,7 +63,7 @@ class MainFragment : Fragment() {
     private var isPageFullscreen = false
     private var fsEnteredAt: Long = 0L
     private var isBarsHidden = false
-    private var isBarsGhost = false
+    private var controlsFaded = false
     private var videoPaused: Boolean? = null
     private var videoMuted: Boolean? = null
 
@@ -223,12 +223,8 @@ class MainFragment : Fragment() {
             if ((requireActivity() as? MainActivity)?.reloadScripts() != true)
                 SLog.w(TAG, "extension not ready")
         }
-        barsToggleButton?.setOnClickListener {
-            if (isBarsGhost) setBarsStage(0) else setBarsStage(1)
-        }
-        barsRestoreButton?.setOnClickListener {
-            if (isBarsGhost) setBarsStage(0) else setBarsStage(2)
-        }
+        barsToggleButton?.setOnClickListener { setBarsStage(1) }
+        barsRestoreButton?.setOnClickListener { setBarsStage(0) }
 
         controlPlay?.setOnClickListener { sendVideo("play-pause") }
         controlRewind?.setOnClickListener { sendVideo("rewind") }
@@ -280,6 +276,40 @@ class MainFragment : Fragment() {
 
     /** Данные о видео из страницы: позиция, длительность, прямоугольник. */
 
+    // ===== Автозатухание контролов в фулскрине =====
+    private val fadeControlsRunnable = Runnable { applyControlsAlpha(0.15f, faded = true) }
+
+    private fun controlTargets(): List<View?> = listOf(
+        scrubberOverlay, progressOverlay, controlBar, navBar, fsOverlay, seekBar
+    )
+
+    private fun applyControlsAlpha(alpha: Float, faded: Boolean) {
+        if (!isPageFullscreen || isBarsHidden) return
+        controlsFaded = faded
+        controlTargets().forEach { it?.alpha = alpha }
+    }
+
+    /** Показываем контролы полностью и (если играет) снова запускаем таймер. */
+    private fun revealControls(playing: Boolean) {
+        view?.removeCallbacks(fadeControlsRunnable)
+        applyControlsAlpha(1f, faded = false)
+        if (playing && isPageFullscreen && !isBarsHidden) {
+            view?.postDelayed(fadeControlsRunnable, 3000)
+        }
+    }
+
+    private fun updateControlsFade(paused: Boolean?, buffering: Boolean) {
+        if (!isPageFullscreen) { view?.removeCallbacks(fadeControlsRunnable); applyControlsAlpha(1f, false); return }
+        if (paused == true || buffering) {
+            // пауза и буферизация — контролы всегда видны
+            view?.removeCallbacks(fadeControlsRunnable)
+            applyControlsAlpha(1f, faded = false)
+        } else if (!controlsFaded) {
+            view?.removeCallbacks(fadeControlsRunnable)
+            view?.postDelayed(fadeControlsRunnable, 3000)
+        }
+    }
+
     // ===== Горизонтальный прогресс в фулскрине =====
     private val hideSeekBarRunnable = Runnable {
         if (!isPageFullscreen) return@Runnable
@@ -304,7 +334,8 @@ class MainFragment : Fragment() {
     /** Тап по видео: показываем или прячем только прогресс. */
     fun onVideoTap() {
         if (!isPageFullscreen) return
-        if (seekBarVisible) hideSeekBarNow() else showSeekBar(temporarily = true)
+        val playing = videoPaused == false
+        revealControls(playing)
     }
 
     private fun updateSeekBar(duration: Double, position: Double, paused: Boolean?, buffering: Boolean) {
@@ -518,6 +549,7 @@ class MainFragment : Fragment() {
         val seekingFlag = json.optBoolean("seeking", false)
         sv.onPlayerFlags(paused == false, buffering, rate, seekingFlag)
         updateSeekBar(duration, position, paused, buffering)
+        updateControlsFade(paused, buffering)
 
         if (isPageFullscreen) {
             placeScrubberInFullscreen()
@@ -613,23 +645,17 @@ class MainFragment : Fragment() {
         urlInput?.layoutDirection = View.LAYOUT_DIRECTION_LTR
     }
 
-    /** 0 — обычный, 1 — скрыто всё, 2 — бары прозрачные, кроме кнопки скрытия. */
+    /** 0 — обычный вид, 1 — скрыто всё. */
     private fun setBarsStage(stage: Int) {
-        var target = stage
-        // Вне фулскрина промежуточной стадии нет: только обычный и скрытый
-        if (target == 2 && !isPageFullscreen) target = 0
-        val prev = when {
-            isBarsHidden -> 1
-            isBarsGhost -> 2
-            else -> 0
-        }
+        val target = if (stage == 1) 1 else 0
+        val prev = if (isBarsHidden) 1 else 0
         if (prev == target) return
 
-        if (stage == 0) {
+        if (target == 0) {
             prefs.edit().putBoolean("cover", coverBeforeHide).apply()
             coverApplied = coverBeforeHide
             sendVideo(if (coverBeforeHide) "cover_on" else "cover_off")
-        } else if (prev == 0) {
+        } else {
             coverBeforeHide = prefs.getBoolean("cover", false)
             prefs.edit().putBoolean("cover", true).apply()
             coverApplied = true
@@ -637,7 +663,6 @@ class MainFragment : Fragment() {
         }
 
         isBarsHidden = target == 1
-        isBarsGhost = target == 2
         applyBars()
         renderIcons()
     }
@@ -679,7 +704,6 @@ class MainFragment : Fragment() {
 
     private fun applyBars() {
         val hidden = isBarsHidden
-        val ghost = isBarsGhost
         val fs = isPageFullscreen
         val land = isLandscape
 
@@ -692,27 +716,20 @@ class MainFragment : Fragment() {
             urlBar?.visibility = if (hidden || fs) View.GONE else View.VISIBLE
         }
 
-        val hideBars = hidden || ghost
+        val hideBars = hidden
         navBar?.visibility = if (hideBars) View.GONE else View.VISIBLE
-        controlBar?.visibility = if (!hideBars && (fs || ghost)) View.VISIBLE else View.GONE
-        if (ghost && !(fs && isLandscape)) {
-            urlBar?.visibility = if (fs) View.GONE else View.VISIBLE
-        }
+        controlBar?.visibility = if (!hideBars && fs) View.VISIBLE else View.GONE
         // Прозрачными становятся только скраббер, вертикальный прогресс и подложка.
         // Бары и их расположение не меняются.
-        val barsAlpha = if (ghost) 0f else 1f
-        scrubberOverlay?.alpha = barsAlpha
-        progressOverlay?.alpha = barsAlpha
-        // urlBar в ландскейпе — контейнер видео, его не гасим
-        urlBar?.alpha = if (land) 1f else barsAlpha
-        navBar?.alpha = barsAlpha
-        controlBar?.alpha = barsAlpha
+        urlBar?.alpha = 1f
+        navBar?.alpha = 1f
+        controlBar?.alpha = 1f
         geckoView?.alpha = 1f
 
         barsToggleButton?.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
         barsRestoreButton?.let { btn ->
-            btn.visibility = if (hidden || ghost) View.VISIBLE else View.GONE
-            btn.alpha = if (ghost) 0.1f else 1f
+            btn.visibility = if (hidden) View.VISIBLE else View.GONE
+            btn.alpha = 1f
             (btn.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
                 val d = resources.displayMetrics.density
                 val sideLeft = scrubberView?.sideLeft == true
@@ -759,11 +776,9 @@ class MainFragment : Fragment() {
      */
     /** Оверлей контрол-бара в фулскрине-ландскейпе при скрытых барах. */
     private fun applyFsOverlay() {
-        val ghost = isBarsGhost
-        val show = isLandscape && isPageFullscreen && (isBarsHidden || ghost)
+        val show = isLandscape && isPageFullscreen && isBarsHidden
         fsOverlay?.visibility = if (show) View.VISIBLE else View.GONE
         fsOverlay?.alpha = 1f
-        fsControlBar?.alpha = if (ghost) 0f else 1f
         if (!show) return
 
         val d = resources.displayMetrics.density
@@ -789,7 +804,6 @@ class MainFragment : Fragment() {
             intArrayOf(0x80000000.toInt(), 0x00000000)
         else
             intArrayOf(0x00000000, 0x80000000.toInt())
-        scrim.alpha = if (ghost) 0f else 1f
         scrim.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, colors
         )
@@ -856,7 +870,7 @@ class MainFragment : Fragment() {
                 // Просим страницу выйти из фулскрина; флаг обновит она сама
                 sendTabCommandToOwner("fullscreen")
             }
-            if (isBarsHidden || isBarsGhost) setBarsStage(0)
+            if (isBarsHidden) setBarsStage(0)
             pausePreviousTab()
             lastActiveTabId = tab.id
             // Скреббер не должен показывать данные прошлой вкладки
