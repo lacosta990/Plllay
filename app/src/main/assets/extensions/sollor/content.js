@@ -12,13 +12,15 @@ const VIDEO_ACTIONS = {
     'fullscreen': 'fullscreen',
     'cover': 'cover',
     'cover_on': 'cover_on',
+    'hide_player_ui': 'hide_player_ui',
+    'show_player_ui': 'show_player_ui',
     'cover_off': 'cover_off',
     'pause': 'pause',
     'seek_to': 'seek_frac',
     'seek_frac': 'seek_frac'
 };
 
-const SOLLOR_VER = '9.27';
+const SOLLOR_VER = '9.28';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
@@ -104,6 +106,11 @@ document.addEventListener('sollor-state', (e) => {
         if (!(data.duration > 1) && !data.topFrame) return;
         browser.runtime.sendMessage({ type: 'VIDEO_INFO', data: data }).catch(() => {});
     } catch (err) {}
+});
+
+// Тап по видео в фулскрине — отдаём в натив
+document.addEventListener('sollor-tap', () => {
+    browser.runtime.sendMessage({ type: 'VIDEO_TAP' }).catch(() => {});
 });
 
 // Состояние скролла — отдельным типом сообщения, чтобы не смешивать с данными видео

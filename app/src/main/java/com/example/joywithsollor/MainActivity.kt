@@ -170,7 +170,7 @@ class MainActivity : AppCompatActivity() {
                 SLog.d(TAG, "[DIAG] page orientation: $action")
                 runOnUiThread {
                     when (action) {
-                        "landscape" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        "landscape" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
                         "portrait" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                         "unspecified" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                     }
@@ -183,6 +183,12 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment)
                         ?.setPageFullscreen(fs)
+                }
+            }
+            "VIDEO_TAP" -> {
+                runOnUiThread {
+                    (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment)
+                        ?.onVideoTap()
                 }
             }
             "VIDEO_SCROLL" -> {

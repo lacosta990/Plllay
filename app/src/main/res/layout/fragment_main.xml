@@ -5,8 +5,8 @@
     android:background="#17171A">
 
     <!-- Контейнер, внутри которого лежит GeckoView: градиент чёрный → #202020 -->
-    <LinearLayout android:layout_width="match_parent" android:layout_height="match_parent"
-        android:orientation="vertical"
+    <LinearLayout android:id="@+id/mainRow" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:orientation="vertical"
         android:background="@drawable/bg_video_gradient">
 
         <org.mozilla.geckoview.GeckoView android:id="@+id/geckoView"
@@ -100,6 +100,9 @@
 
     <FrameLayout android:id="@+id/progressOverlay" android:layout_width="match_parent"
         android:layout_height="match_parent" android:visibility="gone">
+        <com.example.joywithsollor.SeekBarView android:id="@+id/seekBar"
+            android:layout_width="match_parent" android:layout_height="4dp"
+            android:layout_gravity="top"/>
         <com.example.joywithsollor.VideoProgressView android:id="@+id/videoProgress"
             android:layout_width="4dp" android:layout_height="match_parent"
             android:layout_gravity="end"/>

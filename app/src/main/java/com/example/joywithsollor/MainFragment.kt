@@ -44,6 +44,11 @@ class MainFragment : Fragment() {
     private var controlFit: ImageButton? = null
     private var scrubberView: ScrubberView? = null
     private var videoProgress: VideoProgressView? = null
+    private var seekBar: SeekBarView? = null
+    private var mainRow: android.widget.LinearLayout? = null
+    private var seekBarVisible: Boolean = false
+    private var seekBarLastPlaying: Boolean? = null
+    private var crashed: Boolean = false
     private var progressOverlay: View? = null
     private var scrubberOverlay: View? = null
     private var fsOverlay: View? = null
@@ -57,6 +62,7 @@ class MainFragment : Fragment() {
     private var isPageFullscreen = false
     private var fsEnteredAt: Long = 0L
     private var isBarsHidden = false
+    private var isBarsGhost = false
     private var videoPaused: Boolean? = null
     private var videoMuted: Boolean? = null
 
@@ -150,6 +156,8 @@ class MainFragment : Fragment() {
         controlFit = content.findViewById(R.id.controlFit)
         scrubberView = content.findViewById(R.id.scrubberView)
         videoProgress = content.findViewById(R.id.videoProgress)
+        seekBar = content.findViewById(R.id.seekBar)
+        mainRow = content.findViewById(R.id.mainRow)
         progressOverlay = content.findViewById(R.id.progressOverlay)
         (content as? android.view.ViewGroup)?.clipChildren = false
         scrubberOverlay = content.findViewById(R.id.scrubberOverlay)
@@ -201,11 +209,22 @@ class MainFragment : Fragment() {
             true
         }
         reloadButton?.setOnClickListener {
+            if (crashed) {
+                val activity = requireActivity() as? MainActivity
+                val idx = viewModel.activeIndex.value ?: 0
+                if (activity != null && viewModel.recreateTab(idx, activity.runtime)) {
+                    boundSession = null
+                    bind(idx, true)
+                }
+                return@setOnClickListener
+            }
             if ((requireActivity() as? MainActivity)?.reloadScripts() != true)
                 SLog.w(TAG, "extension not ready")
         }
-        barsToggleButton?.setOnClickListener { setBarsHidden(true) }
-        barsRestoreButton?.setOnClickListener { setBarsHidden(false) }
+        barsToggleButton?.setOnClickListener {
+            if (isBarsGhost) setBarsStage(0) else setBarsStage(1)
+        }
+        barsRestoreButton?.setOnClickListener { setBarsStage(2) }
 
         controlPlay?.setOnClickListener { sendVideo("play-pause") }
         controlRewind?.setOnClickListener { sendVideo("rewind") }
@@ -253,8 +272,53 @@ class MainFragment : Fragment() {
     }
     private var coverApplied = false
     private var coverBeforeHide = false
+    private var coverBeforeFullscreen: Boolean? = null
 
     /** Данные о видео из страницы: позиция, длительность, прямоугольник. */
+
+    // ===== Горизонтальный прогресс в фулскрине =====
+    private val hideSeekBarRunnable = Runnable {
+        if (!isPageFullscreen) return@Runnable
+        seekBarVisible = false
+        seekBar?.visibility = View.GONE
+    }
+
+    private fun showSeekBar(temporarily: Boolean = false) {
+        val sb = seekBar ?: return
+        seekBarVisible = true
+        sb.visibility = if (isPageFullscreen) View.VISIBLE else View.GONE
+        view?.removeCallbacks(hideSeekBarRunnable)
+        if (temporarily) view?.postDelayed(hideSeekBarRunnable, 3000)
+    }
+
+    private fun hideSeekBarNow() {
+        view?.removeCallbacks(hideSeekBarRunnable)
+        seekBarVisible = false
+        seekBar?.visibility = View.GONE
+    }
+
+    /** Тап по видео: показываем или прячем только прогресс. */
+    fun onVideoTap() {
+        if (!isPageFullscreen) return
+        if (seekBarVisible) hideSeekBarNow() else showSeekBar(temporarily = true)
+    }
+
+    private fun updateSeekBar(duration: Double, position: Double, paused: Boolean?, buffering: Boolean) {
+        val sb = seekBar ?: return
+        sb.progress = if (duration > 0) position / duration else 0.0
+        if (!isPageFullscreen) { hideSeekBarNow(); return }
+
+        val playingNow = paused == false && !buffering
+        val prev = seekBarLastPlaying
+        seekBarLastPlaying = playingNow
+
+        if (!playingNow) {
+            if (!seekBarVisible) showSeekBar()
+            view?.removeCallbacks(hideSeekBarRunnable)
+        } else if (prev != true) {
+            showSeekBar(temporarily = true)
+        }
+    }
 
     /** Скраббер в фулскрине: учитываем ширину видимых колонок (бар/навбар). */
 
@@ -322,6 +386,18 @@ class MainFragment : Fragment() {
         // индикатор прогресса — отдельный оверлей, всегда справа, на всю высоту
         placeProgressFullscreen(containerW, videoH, barsRight, videoTop)
 
+        seekBar?.let { sb ->
+            val lp = sb.layoutParams as? FrameLayout.LayoutParams
+            if (lp != null) {
+                lp.width = (containerW - barsRight).coerceAtLeast(0)
+                lp.height = (4 * d).toInt()
+                lp.topMargin = (videoTop + videoH - (4 * d).toInt()).coerceAtLeast(0)
+                lp.leftMargin = 0
+                lp.gravity = Gravity.START
+                sb.layoutParams = lp
+            }
+        }
+
         overlay.visibility = View.VISIBLE
         sv.resume()
     }
@@ -330,6 +406,7 @@ class MainFragment : Fragment() {
 
     /** Прогресс в фулскрине: справа, на всю высоту контейнера. */
     private fun placeProgressFullscreen(containerW: Int, containerH: Int, barsRight: Int, top: Int = 0) {
+        if (!isPageFullscreen) { progressOverlay?.visibility = View.GONE; return }
         val pv = videoProgress ?: return
         val overlay = progressOverlay ?: return
         val d = resources.displayMetrics.density
@@ -354,6 +431,7 @@ class MainFragment : Fragment() {
 
     /** Прогресс в портрете: справа от видео, на всю высоту видео. */
     private fun placeProgressPortrait(videoRight: Int, top: Int, height: Int) {
+        if (!isPageFullscreen) { progressOverlay?.visibility = View.GONE; return }
         val pv = videoProgress ?: return
         val overlay = progressOverlay ?: return
         val d = resources.displayMetrics.density
@@ -465,6 +543,7 @@ class MainFragment : Fragment() {
         val buffering = json.optBoolean("buffering", false)
         val seekingFlag = json.optBoolean("seeking", false)
         sv.onPlayerFlags(paused == false, buffering, rate, seekingFlag)
+        updateSeekBar(duration, position, paused, buffering)
 
         if (isPageFullscreen) {
             placeScrubberInFullscreen()
@@ -506,7 +585,7 @@ class MainFragment : Fragment() {
         sv.layoutParams = params
 
         placeProgressPortrait(right, top, height)
-        val vis = if (duration > 1.0) View.VISIBLE else View.GONE
+        val vis = if (isPageFullscreen && duration > 1.0) View.VISIBLE else View.GONE
         overlay.visibility = vis
         SLog.d(TAG, "scrubber overlay=" + if (vis == View.VISIBLE) "VISIBLE" else "GONE" +
                 " dur=" + duration + " rectH=" + height + " tab=" + tabId + " frame=" + frameId)
@@ -526,6 +605,7 @@ class MainFragment : Fragment() {
     fun setPageFullscreen(fs: Boolean) {
         if (isPageFullscreen == fs) return
         isPageFullscreen = fs
+        sendVideo(if (fs) "hide_player_ui" else "show_player_ui")
         fsEnteredAt = if (fs) System.currentTimeMillis() else 0L
         onFullscreenChanged(fs)
         applyBars()
@@ -536,36 +616,51 @@ class MainFragment : Fragment() {
         view?.post { pulseGeckoResize() }
     }
 
-    private fun setBarsHidden(hidden: Boolean) {
-        if (isBarsHidden == hidden) return
-        if (hidden) {
-            coverBeforeHide = prefs.getBoolean("cover", false)
-            isBarsHidden = true
-            prefs.edit().putBoolean("cover", true).apply()
-            coverApplied = true
-            sendVideo("cover_on")
-        } else {
-            isBarsHidden = false
+    /** Ландскейп вверх ногами: зеркалим колонки, чтобы бары были под другую руку. */
+    private fun applyLandscapeMirror() {
+        val row = mainRow ?: return
+        val rotation = try {
+            if (android.os.Build.VERSION.SDK_INT >= 30) {
+                requireActivity().display?.rotation ?: android.view.Surface.ROTATION_0
+            } else {
+                @Suppress("DEPRECATION")
+                (requireActivity().windowManager.defaultDisplay).rotation
+            }
+        } catch (e: Throwable) { android.view.Surface.ROTATION_0 }
+
+        val flipped = isLandscape && rotation == android.view.Surface.ROTATION_180
+        row.layoutDirection = if (flipped) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        // страница и поле адреса остаются слева-направо независимо от зеркала
+        geckoView?.layoutDirection = View.LAYOUT_DIRECTION_LTR
+        urlInput?.layoutDirection = View.LAYOUT_DIRECTION_LTR
+    }
+
+    /** 0 — обычный, 1 — скрыто всё, 2 — бары прозрачные, кроме кнопки скрытия. */
+    private fun setBarsStage(stage: Int) {
+        val prev = when {
+            isBarsHidden -> 1
+            isBarsGhost -> 2
+            else -> 0
+        }
+        if (prev == stage) return
+
+        if (stage == 0) {
             prefs.edit().putBoolean("cover", coverBeforeHide).apply()
             coverApplied = coverBeforeHide
             sendVideo(if (coverBeforeHide) "cover_on" else "cover_off")
+        } else if (prev == 0) {
+            coverBeforeHide = prefs.getBoolean("cover", false)
+            prefs.edit().putBoolean("cover", true).apply()
+            coverApplied = true
+            sendVideo("cover_on")
         }
+
+        isBarsHidden = stage == 1
+        isBarsGhost = stage == 2
         applyBars()
         renderIcons()
     }
 
-    /**
-     * Матрица (зафиксирована):
-     *  Портрет обычный   : urlBar + navBar
-     *  Портрет fullscreen: controlBar + navBar
-     *  Ландскейп обычный : urlBar сверху + navBar
-     *  Ландскейп fullscr : controlBar + navBar, статус-бара нет
-     *  Скрытые бары      : всё скрыто, остаётся только круглая кнопка
-     */
-    private var coverBeforeFullscreen: Boolean? = null
-
-
-    /** Толчок размеру GeckoView: страница пересчитывает фулскрин-элемент. */
     private fun pulseGeckoResize() {
         val gv = geckoView ?: return
         gv.setPadding(0, 0, 0, 1)
@@ -603,6 +698,7 @@ class MainFragment : Fragment() {
 
     private fun applyBars() {
         val hidden = isBarsHidden
+        val ghost = isBarsGhost
         val fs = isPageFullscreen
         val land = isLandscape
 
@@ -616,7 +712,15 @@ class MainFragment : Fragment() {
         }
 
         navBar?.visibility = if (hidden) View.GONE else View.VISIBLE
-        controlBar?.visibility = if (!hidden && fs) View.VISIBLE else View.GONE
+        controlBar?.visibility = if (!hidden && (fs || ghost)) View.VISIBLE else View.GONE
+        if (ghost) {
+            urlBar?.visibility = if (fs) View.GONE else View.VISIBLE
+        }
+        val barsAlpha = if (ghost) 0.2f else 1f
+        urlBar?.alpha = barsAlpha
+        navBar?.alpha = barsAlpha
+        controlBar?.alpha = barsAlpha
+        barsToggleButton?.alpha = if (ghost) 0.9f else 1f
 
         barsToggleButton?.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
         barsRestoreButton?.let { btn ->
@@ -646,6 +750,12 @@ class MainFragment : Fragment() {
 
         applyStatusBar()
         applyFsOverlay()
+        if (!fs) {
+            scrubberOverlay?.visibility = View.GONE
+            progressOverlay?.visibility = View.GONE
+            hideSeekBarNow()
+        }
+        applyLandscapeMirror()
         applyControlTint()
         renderIcons()
         if (fs) placeScrubberInFullscreen()
@@ -754,6 +864,7 @@ class MainFragment : Fragment() {
                 // Просим страницу выйти из фулскрина; флаг обновит она сама
                 sendTabCommandToOwner("fullscreen")
             }
+            if (isBarsHidden || isBarsGhost) setBarsStage(0)
             pausePreviousTab()
             lastActiveTabId = tab.id
             // Скреббер не должен показывать данные прошлой вкладки
@@ -834,6 +945,10 @@ class MainFragment : Fragment() {
                     ownerPaused = true
                     ownerSeenAt = 0L
                 }
+                if (url != "about:blank") {
+                    crashed = false
+                    view?.post { reloadButton?.setImageResource(R.drawable.ic_download_24px) }
+                }
                 if (url == "about:blank") return
                 if (isActive(tabId)) { setUrl(tabId, url); updateField(url) }
             }
@@ -843,6 +958,8 @@ class MainFragment : Fragment() {
         session.contentDelegate = object : GeckoSession.ContentDelegate {
             override fun onCrash(s: GeckoSession) {
                 SLog.w(TAG, "content process crashed, reloading tab")
+                crashed = true
+                view?.post { reloadButton?.setImageResource(R.drawable.ic_refresh_24px) }
                 s.reload()
             }
         }
