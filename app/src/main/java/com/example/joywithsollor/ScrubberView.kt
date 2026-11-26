@@ -34,8 +34,8 @@ class ScrubberView @JvmOverloads constructor(
     private val tickHeightDp = 2f
     private val markerWidthDp = 24f
     private val markerHeightDp = 3f
-    private val padTopDp = 8f
-    private val padBottomDp = 8f
+    private val padTopDp = 0f
+    private val padBottomDp = 0f
 
     // Время
     private val syncIntervalMs = 1000L

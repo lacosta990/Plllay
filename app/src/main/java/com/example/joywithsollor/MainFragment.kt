@@ -343,56 +343,58 @@ class MainFragment : Fragment() {
         val containerW = if (overlay.width > 0) overlay.width else resources.displayMetrics.widthPixels
         val containerH = if (overlay.height > 0) overlay.height else resources.displayMetrics.heightPixels
 
-        // Ширина колонок, которые реально видны справа
-        // Берём фактические ширины: колонки могут отличаться (64 и ~56dp)
-        // Колонки справа есть только в ландскейпе; в портрете бары
-        // горизонтальные и занимают всю ширину — их вычитать нельзя.
-        var barsRight = 0
+        // Ширина всех видимых колонок (с той стороны, куда их увели)
+        var barsTotal = 0
         if (isLandscape) {
             if (controlBar?.visibility == View.VISIBLE) {
-                barsRight += (controlBar?.width ?: 0).takeIf { it > 0 } ?: (64 * d).toInt()
+                barsTotal += (controlBar?.width ?: 0).takeIf { it > 0 } ?: (64 * d).toInt()
             }
             if (navBar?.visibility == View.VISIBLE) {
-                barsRight += (navBar?.width ?: 0).takeIf { it > 0 } ?: (56 * d).toInt()
+                barsTotal += (navBar?.width ?: 0).takeIf { it > 0 } ?: (56 * d).toInt()
             }
+            if (isBarsHidden) {
+                barsTotal += (fsControlBar?.width ?: 0).takeIf { it > 0 } ?: (56 * d).toInt()
+            }
+        } else if (isBarsHidden) {
+            barsTotal = 0
         }
 
-        val fsBarOnLeft = isLandscape && isBarsHidden && sv.sideLeft
-        val fsBarOnRight = isLandscape && isBarsHidden && !sv.sideLeft
-        if (fsBarOnRight) {
-            barsRight += (fsControlBar?.width ?: 0).takeIf { it > 0 } ?: (64 * d).toInt()
-        }
+        val mirrored = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val videoLeft = if (mirrored) barsTotal else 0
+        val videoWidth = (containerW - barsTotal).coerceAtLeast((120 * d).toInt())
 
-        // Область видео — это сам GeckoView, а не весь экран:
-        // иначе скраббер заезжает на нижние бары.
         val gv = geckoView
         val videoTop = gv?.top ?: 0
-        val videoH = (gv?.height ?: 0).takeIf { it > 0 } ?: (containerH - (2 * (64 * d).toInt()))
+        val videoH = (gv?.height ?: 0).takeIf { it > 0 } ?: containerH
 
         val p = sv.layoutParams as? FrameLayout.LayoutParams ?: return
         p.width = (160 * d).toInt()
-        p.height = (videoH - (8 * d).toInt() - (72 * d).toInt())
-            .coerceAtLeast((120 * d).toInt())
-        p.topMargin = videoTop + (8 * d).toInt()
+        p.height = videoH
+        p.topMargin = videoTop
         p.gravity = Gravity.START
-        p.leftMargin = if (sv.sideLeft) {
-            // слева: 0, либо отступ за оверлейным баром, если он тоже слева
-            if (fsBarOnLeft) (64 * d).toInt() else 0
-        } else {
-            (containerW - p.width - barsRight).coerceAtLeast(0)
-        }
+        p.leftMargin = if (sv.sideLeft) videoLeft else (videoLeft + videoWidth - p.width).coerceAtLeast(0)
         sv.layoutParams = p
 
-        // индикатор прогресса — отдельный оверлей, всегда справа, на всю высоту
-        placeProgressFullscreen(containerW, videoH, barsRight, videoTop)
+        // вертикальный прогресс — у правого края видео
+        videoProgress?.progress = if (sv.duration > 0) sv.position / sv.duration else 0.0
+        videoProgress?.let { pv ->
+            val lp = pv.layoutParams as? FrameLayout.LayoutParams ?: return@let
+            lp.width = (4 * d).toInt()
+            lp.height = videoH
+            lp.topMargin = videoTop
+            lp.gravity = Gravity.START
+            lp.leftMargin = (videoLeft + videoWidth - lp.width).coerceAtLeast(0)
+            pv.layoutParams = lp
+        }
 
+        // горизонтальный прогресс — во всю ширину видео у его низа
         seekBar?.let { sb ->
             val lp = sb.layoutParams as? FrameLayout.LayoutParams
             if (lp != null) {
-                lp.width = (containerW - barsRight).coerceAtLeast(0)
+                lp.width = videoWidth
                 lp.height = (4 * d).toInt()
                 lp.topMargin = (videoTop + videoH - (4 * d).toInt()).coerceAtLeast(0)
-                lp.leftMargin = 0
+                lp.leftMargin = videoLeft
                 lp.gravity = Gravity.START
                 sb.layoutParams = lp
             }
@@ -400,54 +402,6 @@ class MainFragment : Fragment() {
 
         overlay.visibility = View.VISIBLE
         sv.resume()
-    }
-
-
-
-    /** Прогресс в фулскрине: справа, на всю высоту контейнера. */
-    private fun placeProgressFullscreen(containerW: Int, containerH: Int, barsRight: Int, top: Int = 0) {
-        if (!isPageFullscreen) { progressOverlay?.visibility = View.GONE; return }
-        val pv = videoProgress ?: return
-        val overlay = progressOverlay ?: return
-        val d = resources.displayMetrics.density
-        val sv = scrubberView
-
-        pv.progress = if ((sv?.duration ?: 0.0) > 0) sv!!.position / sv.duration else 0.0
-
-        val lp = pv.layoutParams as? FrameLayout.LayoutParams ?: return
-        lp.width = (4 * d).toInt()
-        lp.height = containerH
-        lp.topMargin = top
-        lp.gravity = Gravity.START
-        lp.leftMargin = if (isLandscape && isBarsHidden) {
-            containerW - lp.width                       // скрыто всё: у самого края
-        } else {
-            // левее контрол-бара, вплотную к нему
-            (containerW - barsRight - lp.width).coerceAtLeast(0)
-        }
-        pv.layoutParams = lp
-        overlay.visibility = View.VISIBLE
-    }
-
-    /** Прогресс в портрете: справа от видео, на всю высоту видео. */
-    private fun placeProgressPortrait(videoRight: Int, top: Int, height: Int) {
-        if (!isPageFullscreen) { progressOverlay?.visibility = View.GONE; return }
-        val pv = videoProgress ?: return
-        val overlay = progressOverlay ?: return
-        val d = resources.displayMetrics.density
-        val sv = scrubberView
-        pv.progress = if ((sv?.duration ?: 0.0) > 0) sv!!.position / sv.duration else 0.0
-
-        val lp = pv.layoutParams as? FrameLayout.LayoutParams ?: return
-        lp.width = (4 * d).toInt()
-        lp.height = height
-        lp.topMargin = top
-        lp.gravity = Gravity.START
-        val containerW = if ((progressOverlay?.width ?: 0) > 0) progressOverlay!!.width
-                         else resources.displayMetrics.widthPixels
-        lp.leftMargin = (containerW - lp.width).coerceAtLeast(0)
-        pv.layoutParams = lp
-        overlay.visibility = View.VISIBLE
     }
 
     fun onVideoInfo(json: org.json.JSONObject, tabId: Long = -1L, frameId: Int = -1) {
@@ -584,7 +538,7 @@ class MainFragment : Fragment() {
             (right - scrubberWidth - floatBar).coerceAtLeast(0)
         sv.layoutParams = params
 
-        placeProgressPortrait(right, top, height)
+        progressOverlay?.visibility = View.GONE
         val vis = if (isPageFullscreen && duration > 1.0) View.VISIBLE else View.GONE
         overlay.visibility = vis
         SLog.d(TAG, "scrubber overlay=" + if (vis == View.VISIBLE) "VISIBLE" else "GONE" +
@@ -628,8 +582,10 @@ class MainFragment : Fragment() {
             }
         } catch (e: Throwable) { android.view.Surface.ROTATION_0 }
 
-        val flipped = isLandscape && rotation == android.view.Surface.ROTATION_180
-        row.layoutDirection = if (flipped) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        val flipped180 = isLandscape && rotation == android.view.Surface.ROTATION_180
+        // Бары уходят на сторону скраббера; переворот на 180 меняет сторону
+        val mirror = isLandscape && (flipped180 != (scrubberView?.sideLeft == true))
+        row.layoutDirection = if (mirror) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         // страница и поле адреса остаются слева-направо независимо от зеркала
         geckoView?.layoutDirection = View.LAYOUT_DIRECTION_LTR
         urlInput?.layoutDirection = View.LAYOUT_DIRECTION_LTR
