@@ -288,7 +288,13 @@ class MainFragment : Fragment() {
     )
 
     private fun applyControlsAlpha(alpha: Float, faded: Boolean) {
-        if (!isPageFullscreen || isBarsHidden) return
+        if (!isPageFullscreen) return
+        // затухание только в режиме «скрыть всё»
+        if (!isBarsHidden) {
+            controlsFaded = false
+            controlTargets().forEach { it?.alpha = 1f }
+            return
+        }
         controlsFaded = faded
         controlTargets().forEach { it?.alpha = alpha }
     }
@@ -298,7 +304,7 @@ class MainFragment : Fragment() {
         view?.removeCallbacks(fadeControlsRunnable)
         fadeScheduled = false
         applyControlsAlpha(1f, faded = false)
-        if (playing && isPageFullscreen && !isBarsHidden) {
+        if (playing && isPageFullscreen && isBarsHidden) {
             fadeScheduled = true
             view?.postDelayed(fadeControlsRunnable, 3000)
         }
@@ -673,6 +679,7 @@ class MainFragment : Fragment() {
         isBarsHidden = target == 1
         applyBars()
         renderIcons()
+        if (target == 1) revealControls(videoPaused == false) else revealControls(false)
     }
 
     private fun pulseGeckoResize() {
