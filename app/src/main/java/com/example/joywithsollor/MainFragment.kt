@@ -700,11 +700,13 @@ class MainFragment : Fragment() {
         }
         // Прозрачными становятся только скраббер, вертикальный прогресс и подложка.
         // Бары и их расположение не меняются.
-        scrubberOverlay?.alpha = if (ghost) 0f else 1f
-        progressOverlay?.alpha = if (ghost) 0f else 1f
-        urlBar?.alpha = 1f
-        navBar?.alpha = 1f
-        controlBar?.alpha = 1f
+        val barsAlpha = if (ghost) 0f else 1f
+        scrubberOverlay?.alpha = barsAlpha
+        progressOverlay?.alpha = barsAlpha
+        // urlBar в ландскейпе — контейнер видео, его не гасим
+        urlBar?.alpha = if (land) 1f else barsAlpha
+        navBar?.alpha = barsAlpha
+        controlBar?.alpha = barsAlpha
         geckoView?.alpha = 1f
 
         barsToggleButton?.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
@@ -761,6 +763,7 @@ class MainFragment : Fragment() {
         val show = isLandscape && isPageFullscreen && (isBarsHidden || ghost)
         fsOverlay?.visibility = if (show) View.VISIBLE else View.GONE
         fsOverlay?.alpha = 1f
+        fsControlBar?.alpha = if (ghost) 0f else 1f
         if (!show) return
 
         val d = resources.displayMetrics.density
