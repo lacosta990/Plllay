@@ -49,6 +49,7 @@ class MainFragment : Fragment() {
     private var seekBarVisible: Boolean = false
     private var seekBarLastPlaying: Boolean? = null
     private var crashed: Boolean = false
+    private var overlaysSuppressedUntil: Long = 0L
     private var progressOverlay: View? = null
     private var scrubberOverlay: View? = null
     private var fsOverlay: View? = null
@@ -192,6 +193,7 @@ class MainFragment : Fragment() {
             val newSideLeft = !sv.sideLeft
             sv.sideLeft = newSideLeft
             prefs.edit().putBoolean("scrubber_left", newSideLeft).apply()
+            suppressOverlays(220)
             applyBars()
             applyFsOverlay()
         applyControlTint()
@@ -224,7 +226,9 @@ class MainFragment : Fragment() {
         barsToggleButton?.setOnClickListener {
             if (isBarsGhost) setBarsStage(0) else setBarsStage(1)
         }
-        barsRestoreButton?.setOnClickListener { setBarsStage(2) }
+        barsRestoreButton?.setOnClickListener {
+            if (isBarsGhost) setBarsStage(0) else setBarsStage(2)
+        }
 
         controlPlay?.setOnClickListener { sendVideo("play-pause") }
         controlRewind?.setOnClickListener { sendVideo("rewind") }
@@ -320,6 +324,20 @@ class MainFragment : Fragment() {
         }
     }
 
+    /** Прячем оверлеи на время смены режима, чтобы не было мигания. */
+    private fun suppressOverlays(ms: Long) {
+        overlaysSuppressedUntil = System.currentTimeMillis() + ms
+        scrubberOverlay?.visibility = View.GONE
+        progressOverlay?.visibility = View.GONE
+        seekBar?.visibility = View.GONE
+        view?.postDelayed({
+            if (isPageFullscreen) {
+                placeScrubberInFullscreen()
+                if (seekBarVisible) seekBar?.visibility = View.VISIBLE
+            }
+        }, ms + 20)
+    }
+
     /** Скраббер в фулскрине: учитываем ширину видимых колонок (бар/навбар). */
 
     private val scrubberWatchdog = object : Runnable {
@@ -400,7 +418,9 @@ class MainFragment : Fragment() {
             }
         }
 
-        overlay.visibility = View.VISIBLE
+        if (System.currentTimeMillis() >= overlaysSuppressedUntil) {
+            overlay.visibility = View.VISIBLE
+        }
         sv.resume()
     }
 
@@ -539,7 +559,8 @@ class MainFragment : Fragment() {
         sv.layoutParams = params
 
         progressOverlay?.visibility = View.GONE
-        val vis = if (isPageFullscreen && duration > 1.0) View.VISIBLE else View.GONE
+        val vis = if (isPageFullscreen && duration > 1.0 &&
+            System.currentTimeMillis() >= overlaysSuppressedUntil) View.VISIBLE else View.GONE
         overlay.visibility = vis
         SLog.d(TAG, "scrubber overlay=" + if (vis == View.VISIBLE) "VISIBLE" else "GONE" +
                 " dur=" + duration + " rectH=" + height + " tab=" + tabId + " frame=" + frameId)
@@ -567,6 +588,7 @@ class MainFragment : Fragment() {
         // иначе на первом входе контейнер остаётся смещённым.
         // Размер контейнера не меняем, но даём странице событие resize,
         // иначе она не пересчитывает фулскрин-элемент.
+        suppressOverlays(250)
         view?.post { pulseGeckoResize() }
     }
 
@@ -667,9 +689,10 @@ class MainFragment : Fragment() {
             urlBar?.visibility = if (hidden || fs) View.GONE else View.VISIBLE
         }
 
-        navBar?.visibility = if (hidden) View.GONE else View.VISIBLE
-        controlBar?.visibility = if (!hidden && (fs || ghost)) View.VISIBLE else View.GONE
-        if (ghost) {
+        val hideBars = hidden || (ghost && fs && isLandscape)
+        navBar?.visibility = if (hideBars) View.GONE else View.VISIBLE
+        controlBar?.visibility = if (!hideBars && (fs || ghost)) View.VISIBLE else View.GONE
+        if (ghost && !(fs && isLandscape)) {
             urlBar?.visibility = if (fs) View.GONE else View.VISIBLE
         }
         val barsAlpha = if (ghost) 0.2f else 1f
@@ -680,7 +703,8 @@ class MainFragment : Fragment() {
 
         barsToggleButton?.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
         barsRestoreButton?.let { btn ->
-            btn.visibility = if (hidden) View.VISIBLE else View.GONE
+            btn.visibility = if (hidden || ghost) View.VISIBLE else View.GONE
+            btn.alpha = if (ghost) 0.9f else 1f
             (btn.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
                 val d = resources.displayMetrics.density
                 val sideLeft = scrubberView?.sideLeft == true
@@ -727,8 +751,10 @@ class MainFragment : Fragment() {
      */
     /** Оверлей контрол-бара в фулскрине-ландскейпе при скрытых барах. */
     private fun applyFsOverlay() {
-        val show = isLandscape && isPageFullscreen && isBarsHidden
+        val ghost = isBarsGhost
+        val show = isLandscape && isPageFullscreen && (isBarsHidden || ghost)
         fsOverlay?.visibility = if (show) View.VISIBLE else View.GONE
+        fsOverlay?.alpha = if (ghost) 0.2f else 1f
         if (!show) return
 
         val d = resources.displayMetrics.density
