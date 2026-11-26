@@ -692,20 +692,20 @@ class MainFragment : Fragment() {
             urlBar?.visibility = if (hidden || fs) View.GONE else View.VISIBLE
         }
 
-        val hideBars = hidden
+        val hideBars = hidden || ghost
         navBar?.visibility = if (hideBars) View.GONE else View.VISIBLE
         controlBar?.visibility = if (!hideBars && (fs || ghost)) View.VISIBLE else View.GONE
         if (ghost && !(fs && isLandscape)) {
             urlBar?.visibility = if (fs) View.GONE else View.VISIBLE
         }
-        val barsAlpha = if (ghost) 0f else 1f
-        // В ландскейпе urlBar — это контейнер с GeckoView: его альфа не трогаем,
-        // иначе пропадает само видео.
-        urlBar?.alpha = if (land) 1f else barsAlpha
-        navBar?.alpha = barsAlpha
-        controlBar?.alpha = barsAlpha
+        // Прозрачными становятся только скраббер, вертикальный прогресс и подложка.
+        // Бары и их расположение не меняются.
+        scrubberOverlay?.alpha = if (ghost) 0f else 1f
+        progressOverlay?.alpha = if (ghost) 0f else 1f
+        urlBar?.alpha = 1f
+        navBar?.alpha = 1f
+        controlBar?.alpha = 1f
         geckoView?.alpha = 1f
-        barsToggleButton?.alpha = if (ghost) 0.9f else 1f
 
         barsToggleButton?.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
         barsRestoreButton?.let { btn ->
@@ -758,7 +758,7 @@ class MainFragment : Fragment() {
     /** Оверлей контрол-бара в фулскрине-ландскейпе при скрытых барах. */
     private fun applyFsOverlay() {
         val ghost = isBarsGhost
-        val show = isLandscape && isPageFullscreen && isBarsHidden
+        val show = isLandscape && isPageFullscreen && (isBarsHidden || ghost)
         fsOverlay?.visibility = if (show) View.VISIBLE else View.GONE
         fsOverlay?.alpha = 1f
         if (!show) return
@@ -786,6 +786,7 @@ class MainFragment : Fragment() {
             intArrayOf(0x80000000.toInt(), 0x00000000)
         else
             intArrayOf(0x00000000, 0x80000000.toInt())
+        scrim.alpha = if (ghost) 0f else 1f
         scrim.background = android.graphics.drawable.GradientDrawable(
             android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, colors
         )
