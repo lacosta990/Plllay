@@ -692,7 +692,7 @@ class MainFragment : Fragment() {
             urlBar?.visibility = if (hidden || fs) View.GONE else View.VISIBLE
         }
 
-        val hideBars = hidden
+        val hideBars = hidden || (ghost && fs && isLandscape)
         navBar?.visibility = if (hideBars) View.GONE else View.VISIBLE
         controlBar?.visibility = if (!hideBars && (fs || ghost)) View.VISIBLE else View.GONE
         if (ghost && !(fs && isLandscape)) {
@@ -755,9 +755,9 @@ class MainFragment : Fragment() {
     /** Оверлей контрол-бара в фулскрине-ландскейпе при скрытых барах. */
     private fun applyFsOverlay() {
         val ghost = isBarsGhost
-        val show = isLandscape && isPageFullscreen && isBarsHidden
+        val show = isLandscape && isPageFullscreen && (isBarsHidden || ghost)
         fsOverlay?.visibility = if (show) View.VISIBLE else View.GONE
-        fsOverlay?.alpha = 1f
+        fsOverlay?.alpha = if (ghost) 0f else 1f
         if (!show) return
 
         val d = resources.displayMetrics.density
