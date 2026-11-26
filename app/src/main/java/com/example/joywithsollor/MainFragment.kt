@@ -277,7 +277,11 @@ class MainFragment : Fragment() {
     /** Данные о видео из страницы: позиция, длительность, прямоугольник. */
 
     // ===== Автозатухание контролов в фулскрине =====
-    private val fadeControlsRunnable = Runnable { applyControlsAlpha(0.15f, faded = true) }
+    private var fadeScheduled = false
+    private val fadeControlsRunnable = Runnable {
+        fadeScheduled = false
+        applyControlsAlpha(0.15f, faded = true)
+    }
 
     private fun controlTargets(): List<View?> = listOf(
         scrubberOverlay, progressOverlay, controlBar, navBar, fsOverlay, seekBar
@@ -292,8 +296,10 @@ class MainFragment : Fragment() {
     /** Показываем контролы полностью и (если играет) снова запускаем таймер. */
     private fun revealControls(playing: Boolean) {
         view?.removeCallbacks(fadeControlsRunnable)
+        fadeScheduled = false
         applyControlsAlpha(1f, faded = false)
         if (playing && isPageFullscreen && !isBarsHidden) {
+            fadeScheduled = true
             view?.postDelayed(fadeControlsRunnable, 3000)
         }
     }
@@ -303,9 +309,11 @@ class MainFragment : Fragment() {
         if (paused == true || buffering) {
             // пауза и буферизация — контролы всегда видны
             view?.removeCallbacks(fadeControlsRunnable)
+            fadeScheduled = false
             applyControlsAlpha(1f, faded = false)
-        } else if (!controlsFaded) {
-            view?.removeCallbacks(fadeControlsRunnable)
+        } else if (!controlsFaded && !fadeScheduled) {
+            // таймер ставим один раз, иначе каждое сообщение его сбрасывает
+            fadeScheduled = true
             view?.postDelayed(fadeControlsRunnable, 3000)
         }
     }
