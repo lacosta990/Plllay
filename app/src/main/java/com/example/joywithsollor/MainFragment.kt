@@ -615,12 +615,15 @@ class MainFragment : Fragment() {
 
     /** 0 — обычный, 1 — скрыто всё, 2 — бары прозрачные, кроме кнопки скрытия. */
     private fun setBarsStage(stage: Int) {
+        var target = stage
+        // Вне фулскрина промежуточной стадии нет: только обычный и скрытый
+        if (target == 2 && !isPageFullscreen) target = 0
         val prev = when {
             isBarsHidden -> 1
             isBarsGhost -> 2
             else -> 0
         }
-        if (prev == stage) return
+        if (prev == target) return
 
         if (stage == 0) {
             prefs.edit().putBoolean("cover", coverBeforeHide).apply()
@@ -633,8 +636,8 @@ class MainFragment : Fragment() {
             sendVideo("cover_on")
         }
 
-        isBarsHidden = stage == 1
-        isBarsGhost = stage == 2
+        isBarsHidden = target == 1
+        isBarsGhost = target == 2
         applyBars()
         renderIcons()
     }
@@ -704,7 +707,7 @@ class MainFragment : Fragment() {
         barsToggleButton?.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
         barsRestoreButton?.let { btn ->
             btn.visibility = if (hidden || ghost) View.VISIBLE else View.GONE
-            btn.alpha = if (ghost) 0.9f else 1f
+            btn.alpha = if (ghost) 0.1f else 1f
             (btn.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
                 val d = resources.displayMetrics.density
                 val sideLeft = scrubberView?.sideLeft == true
@@ -754,7 +757,7 @@ class MainFragment : Fragment() {
         val ghost = isBarsGhost
         val show = isLandscape && isPageFullscreen && (isBarsHidden || ghost)
         fsOverlay?.visibility = if (show) View.VISIBLE else View.GONE
-        fsOverlay?.alpha = if (ghost) 0.2f else 1f
+        fsOverlay?.alpha = if (ghost) 0f else 1f
         if (!show) return
 
         val d = resources.displayMetrics.density
@@ -927,14 +930,18 @@ class MainFragment : Fragment() {
                     ownerPaused = true
                     ownerSeenAt = 0L
                 }
-                if (url != "about:blank") {
-                    crashed = false
-                    view?.post { reloadButton?.setImageResource(R.drawable.ic_download_24px) }
-                }
                 if (url == "about:blank") return
                 if (isActive(tabId)) { setUrl(tabId, url); updateField(url) }
             }
-            override fun onPageStop(s: GeckoSession, success: Boolean) { updateBack() }
+            override fun onPageStop(s: GeckoSession, success: Boolean) {
+                crashed = !success
+                view?.post {
+                    reloadButton?.setImageResource(
+                        if (success) R.drawable.ic_download_24px else R.drawable.ic_refresh_24px
+                    )
+                }
+                updateBack()
+            }
         }
 
         session.contentDelegate = object : GeckoSession.ContentDelegate {
