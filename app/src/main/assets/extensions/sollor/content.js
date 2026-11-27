@@ -20,7 +20,7 @@ const VIDEO_ACTIONS = {
     'seek_frac': 'seek_frac'
 };
 
-const SOLLOR_VER = '9.39';
+const SOLLOR_VER = '9.40';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
@@ -105,6 +105,14 @@ document.addEventListener('sollor-state', (e) => {
         // Нулевая длительность от невидимых превью — не шлём вообще
         if (!(data.duration > 1) && !data.topFrame) return;
         browser.runtime.sendMessage({ type: 'VIDEO_INFO', data: data }).catch(() => {});
+    } catch (err) {}
+});
+
+// Страница сама вышла из фулскрина — сообщаем в натив
+document.addEventListener('sollor-fullscreen', (e) => {
+    try {
+        const fs = !!(e && e.detail && e.detail.fullscreen);
+        browser.runtime.sendMessage({ type: 'FULLSCREEN_STATE', fullscreen: fs }).catch(() => {});
     } catch (err) {}
 });
 
