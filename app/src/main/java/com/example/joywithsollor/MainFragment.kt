@@ -208,6 +208,8 @@ class MainFragment : Fragment() {
             }
         }
         mainRow = content.findViewById(R.id.mainRow)
+        // разметка новая — прошлый кэш иконок недействителен
+        lastIconState = null
         progressOverlay = content.findViewById(R.id.progressOverlay)
         (content as? android.view.ViewGroup)?.clipChildren = false
         scrubberOverlay = content.findViewById(R.id.scrubberOverlay)
@@ -290,6 +292,7 @@ class MainFragment : Fragment() {
         }
 
         scrubberView?.sideLeft = prefs.getBoolean("scrubber_left", false)
+        renderIcons()
 
         scrubberView?.onSeekStart = {
             scrubberOverlay?.visibility = View.VISIBLE
@@ -596,6 +599,7 @@ class MainFragment : Fragment() {
         SLog.d(TAG, "VIDEO_INFO tab=" + tabId + " frame=" + frameId + " vid=" + videoId +
                 " dur=" + duration + " pos=" + json.optDouble("position", 0.0) +
                 " paused=" + json.optBoolean("paused", false) +
+                " muted=" + json.optBoolean("muted", false) +
                 " owner=" + ownerVideoId + "/" + ownerPaused)
         if (duration > 1.0 && !coverApplied && prefs.getBoolean("cover", false)) {
             coverApplied = true
