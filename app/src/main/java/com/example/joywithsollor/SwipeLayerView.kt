@@ -17,6 +17,8 @@ class SwipeLayerView @JvmOverloads constructor(
     var onSwipeStart: (() -> Unit)? = null
     var onSwipeMove: ((Float) -> Unit)? = null
     var onSwipeEnd: ((Float) -> Unit)? = null
+    /** Короткий тап по видео — возвращаем контролы из прозрачности. */
+    var onTap: (() -> Unit)? = null
 
     private var startX = 0f
     private var lastX = 0f
@@ -49,8 +51,9 @@ class SwipeLayerView @JvmOverloads constructor(
                     onSwipeEnd?.invoke(total)
                     active = false
                 } else {
-                    // короткий тап — пропускаем дальше, чтобы работал тап по видео
+                    // короткий тап: сообщаем приложению, страница его уже не получит
                     performClick()
+                    onTap?.invoke()
                 }
                 return true
             }

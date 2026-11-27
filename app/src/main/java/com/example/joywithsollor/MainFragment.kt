@@ -168,6 +168,7 @@ class MainFragment : Fragment() {
         videoProgress = content.findViewById(R.id.videoProgress)
         seekBar = content.findViewById(R.id.seekBar)
         swipeLayer = content.findViewById(R.id.swipeLayer)
+        swipeLayer?.onTap = { onVideoTap() }
         swipeLayer?.onSwipeStart = {
             swipeAccum = 0.0
             SLog.d(TAG, "swipe start")
