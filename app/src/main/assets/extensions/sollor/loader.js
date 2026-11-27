@@ -2,11 +2,12 @@
 (function () {
     'use strict';
 
-    const SOLLOR_VER = '9.43';
+    const SOLLOR_VER = '9.44';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
     const JS_URLS = [
         BASE + '/sollor.js?v=' + SOLLOR_VER,
+        BASE + '/gestures.js?v=' + SOLLOR_VER,
         BASE + '/cutter.js?v=' + SOLLOR_VER,
         BASE + '/plus.js?v=' + SOLLOR_VER,
         BASE + '/cleaner.js?v=' + SOLLOR_VER

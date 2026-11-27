@@ -46,6 +46,8 @@ class MainFragment : Fragment() {
     private var videoProgress: VideoProgressView? = null
     private var seekBar: SeekBarView? = null
     private var mainRow: android.widget.LinearLayout? = null
+    private var swipeLayer: SwipeLayerView? = null
+    private var swipeAccum: Double = 0.0
     private var seekBarVisible: Boolean = false
     private var seekBarLastPlaying: Boolean? = null
     private var crashed: Boolean = false
@@ -165,6 +167,32 @@ class MainFragment : Fragment() {
         scrubberView = content.findViewById(R.id.scrubberView)
         videoProgress = content.findViewById(R.id.videoProgress)
         seekBar = content.findViewById(R.id.seekBar)
+        swipeLayer = content.findViewById(R.id.swipeLayer)
+        swipeLayer?.onSwipeStart = {
+            swipeAccum = 0.0
+            SLog.d(TAG, "swipe start")
+        }
+        swipeLayer?.onSwipeMove = { dxFrac ->
+            val dur = scrubberView?.duration ?: 0.0
+            if (dur > 1.0) {
+                swipeAccum = (swipeAccum + dxFrac * 0.8).coerceIn(-1.0, 1.0)
+                val base = (scrubberView?.position ?: 0.0) / dur
+                val target = (base + swipeAccum).coerceIn(0.0, 1.0)
+                (requireActivity() as? MainActivity)
+                    ?.sendTabCommand("swipe_move", target.toFloat(), ownerTabId, ownerFrameId)
+            }
+        }
+        swipeLayer?.onSwipeEnd = { totalFrac ->
+            val dur = scrubberView?.duration ?: 0.0
+            if (dur > 1.0) {
+                val base = (scrubberView?.position ?: 0.0) / dur
+                val target = (base + totalFrac * 0.8).coerceIn(0.0, 1.0)
+                SLog.d(TAG, "swipe end frac=$target")
+                (requireActivity() as? MainActivity)
+                    ?.sendTabCommand("seek_frac", target.toFloat(), ownerTabId, ownerFrameId)
+            }
+            swipeAccum = 0.0
+        }
         seekBar?.onSeek = { frac ->
             logUi("seekBar frac=$frac")
             (requireActivity() as? MainActivity)
@@ -470,6 +498,19 @@ class MainFragment : Fragment() {
         }
 
         // горизонтальный прогресс — во всю ширину видео у его низа
+        swipeLayer?.let { sl ->
+            val lp = sl.layoutParams as? FrameLayout.LayoutParams
+            if (lp != null) {
+                lp.width = videoWidth
+                lp.height = videoH
+                lp.topMargin = videoTop
+                lp.leftMargin = videoLeft
+                lp.gravity = Gravity.START
+                sl.layoutParams = lp
+            }
+            sl.visibility = if (isPageFullscreen) View.VISIBLE else View.GONE
+        }
+
         seekBar?.let { sb ->
             sb.visibility = if (isPageFullscreen) View.VISIBLE else View.GONE
             val lp = sb.layoutParams as? FrameLayout.LayoutParams
