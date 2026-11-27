@@ -73,7 +73,10 @@ class MainFragment : Fragment() {
     // от плеера ждём до 1.2 с, чтобы не мигала на рассинхроне.
     private var pendingPaused: Boolean? = null
     private var pendingMuted: Boolean? = null
-    private var pendingUntil: Long = 0L
+    private var pendingPausedUntil: Long = 0L
+    private var pendingMutedUntil: Long = 0L
+    private var mismatchPaused: Boolean? = null
+    private var mismatchMuted: Boolean? = null
 
     private val isLandscape: Boolean
         get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -560,6 +563,10 @@ class MainFragment : Fragment() {
             if (ownerVideoId.isEmpty() || ownerStale) {
                 ownerVideoId = videoId
                 ownerPaused = incomingPaused
+                pendingPaused = null
+                pendingMuted = null
+                mismatchPaused = null
+                mismatchMuted = null
             } else if (videoId != ownerVideoId) {
                 val incomingDur = json.optDouble("duration", 0.0)
                 // Переключаемся, если наш элемент пустой (без длительности),
@@ -567,6 +574,10 @@ class MainFragment : Fragment() {
                 if ((incomingDur > 1.0 && ownerDuration <= 1.0) || (!incomingPaused && ownerPaused)) {
                     ownerVideoId = videoId
                     ownerPaused = incomingPaused
+                    pendingPaused = null
+                    pendingMuted = null
+                    mismatchPaused = null
+                    mismatchMuted = null
                 } else {
                     return
                 }
@@ -601,10 +612,14 @@ class MainFragment : Fragment() {
                 pendingPaused = null
                 videoPaused = paused
                 renderIcons()
-            } else if (pend == null || nowMs > pendingUntil) {
+            } else if (pend == null || nowMs > pendingPausedUntil || mismatchPaused == paused) {
+                // Несовпавшее состояние приняли дважды — значит страница права
                 pendingPaused = null
+                mismatchPaused = null
                 videoPaused = paused
                 renderIcons()
+            } else {
+                mismatchPaused = paused
             }
         }
         val muted = if (json.has("muted")) json.optBoolean("muted") else null
@@ -614,10 +629,13 @@ class MainFragment : Fragment() {
                 pendingMuted = null
                 videoMuted = muted
                 renderIcons()
-            } else if (pend == null || nowMs > pendingUntil) {
+            } else if (pend == null || nowMs > pendingMutedUntil || mismatchMuted == muted) {
                 pendingMuted = null
+                mismatchMuted = null
                 videoMuted = muted
                 renderIcons()
+            } else {
+                mismatchMuted = muted
             }
         }
         val rate = json.optDouble("rate", 1.0).toFloat()
@@ -691,6 +709,11 @@ class MainFragment : Fragment() {
     fun setPageFullscreen(fs: Boolean) {
         if (isPageFullscreen == fs) return
         isPageFullscreen = fs
+        // На входе в фулскрин доверяем странице: оптимистичные ожидания стары
+        pendingPaused = null
+        pendingMuted = null
+        mismatchPaused = null
+        mismatchMuted = null
         logUi("fullscreen=$fs")
         sendVideo(if (fs) "hide_player_ui" else "show_player_ui")
         fsEnteredAt = if (fs) System.currentTimeMillis() else 0L
@@ -998,6 +1021,10 @@ class MainFragment : Fragment() {
                 sendTabCommandToOwner("fullscreen")
             }
             if (isBarsHidden) setBarsStage(0)
+            pendingPaused = null
+            pendingMuted = null
+            mismatchPaused = null
+            mismatchMuted = null
             pausePreviousTab()
             lastActiveTabId = tab.id
             // Скреббер не должен показывать данные прошлой вкладки
@@ -1170,7 +1197,7 @@ class MainFragment : Fragment() {
                 val next = (videoPaused ?: false).not()
                 videoPaused = next
                 pendingPaused = next
-                pendingUntil = System.currentTimeMillis() + 1200L
+                pendingPausedUntil = System.currentTimeMillis() + 400L
                 if (next) scrubberView?.onPlayerFlags(false, false, 1f, false)  // пауза: стоп сразу
                 renderIcons()
             }
@@ -1178,7 +1205,7 @@ class MainFragment : Fragment() {
                 val next = (videoMuted ?: false).not()
                 videoMuted = next
                 pendingMuted = next
-                pendingUntil = System.currentTimeMillis() + 1200L
+                pendingMutedUntil = System.currentTimeMillis() + 400L
                 renderIcons()
             }
         }
