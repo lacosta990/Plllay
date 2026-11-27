@@ -752,25 +752,27 @@ class MainFragment : Fragment() {
             bar.animate().translationX(dx).alpha(0f).setDuration(160L).start()
         }
 
-        // предкомпенсация: видео визуально остаётся на месте до перестройки
-        if (isLandscape && video != null && barsWidthGuess > 0) {
-            val willMoveRight = !barsOnLeft
-            video.translationX = if (willMoveRight) -barsWidthGuess.toFloat() else barsWidthGuess.toFloat()
-        }
-
         root.postDelayed({
             applyBars()
 
-            root.post {
-                // 2. видео плавно переезжает на новую позицию
-                if (isLandscape && video != null && oldVideoX != null) {
-                    val shift = oldVideoX - video.x
-                    if (shift != 0f) {
-                        video.translationX = shift
-                        video.animate().translationX(0f).setDuration(280L)
-                            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            // 2. видео плавно переезжает: сдвиг ставим до первого кадра новой разметки
+            if (isLandscape && video != null && oldVideoX != null) {
+                val vto = root.viewTreeObserver
+                vto.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        vto.removeOnPreDrawListener(this)
+                        val shift = oldVideoX - video.x
+                        if (shift != 0f) {
+                            video.translationX = shift
+                            video.animate().translationX(0f).setDuration(300L)
+                                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                        }
+                        return true
                     }
-                }
+                })
+            }
+
+            root.post {
 
                 // 3. бары выезжают с той стороны, где теперь стоят
                 val nowLeft = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
