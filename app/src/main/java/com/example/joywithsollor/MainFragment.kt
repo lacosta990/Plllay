@@ -1095,10 +1095,7 @@ class MainFragment : Fragment() {
         val ok = (requireActivity() as? MainActivity)
             ?.sendTabCommand(action, null, ownerTabId, ownerFrameId) ?: false
         if (!ok) SLog.w(TAG, "extension not ready: " + action)
-        when (action) {
-            "play-pause" -> { videoPaused = (videoPaused ?: false).not(); renderIcons() }
-            "mute" -> { videoMuted = (videoMuted ?: false).not(); renderIcons() }
-        }
+        logUi("sendVideo $action")
     }
 
     fun onVideoState(paused: Boolean?, muted: Boolean?) {
