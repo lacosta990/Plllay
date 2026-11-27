@@ -275,7 +275,7 @@ class MainFragment : Fragment() {
         barsToggleButton?.setOnClickListener { setBarsStage(1) }
         barsRestoreButton?.setOnClickListener { setBarsStage(0) }
 
-        controlPlay?.setOnClickListener { SLog.d(TAG, "tap controlPlay"); sendVideo("play-pause") }
+        controlPlay?.setOnClickListener { traceTap("controlPlay"); sendVideo("play-pause") }
         controlRewind?.setOnClickListener { SLog.d(TAG, "tap rewind"); sendVideo("rewind") }
         controlForward?.setOnClickListener { SLog.d(TAG, "tap forward"); sendVideo("forward") }
         controlMute?.setOnClickListener { SLog.d(TAG, "tap mute"); sendVideo("mute") }
@@ -398,6 +398,9 @@ class MainFragment : Fragment() {
     fun onVideoTap() {
         if (!isPageFullscreen) return
         val playing = videoPaused == false
+        traceTap("video")
+        // тап всегда показывает горизонтальную полосу
+        seekBar?.visibility = View.VISIBLE
         logUi("tap")
         revealControls(playing)
     }
@@ -774,7 +777,8 @@ class MainFragment : Fragment() {
                     val shift = oldVideoX - video.x
                     if (shift != 0f) {
                         video.translationX = shift
-                        video.animate().translationX(0f).setDuration(220L).start()
+                        video.animate().translationX(0f).setDuration(280L)
+                            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
                     }
                 }
 
@@ -882,6 +886,18 @@ class MainFragment : Fragment() {
 
 
     /** Единая строка состояния интерфейса — для отслеживания. */
+
+    /** Трассировка сценария нажатия: что видим до и после действия. */
+    private fun traceTap(action: String) {
+        SLog.d(TAG, "TRACE tap=$action fs=$isPageFullscreen hidden=$isBarsHidden " +
+                "paused=$videoPaused muted=$videoMuted " +
+                "pendingPaused=$pendingPaused pendingMuted=$pendingMuted " +
+                "seek=${seekBar?.visibility}/a${seekBar?.alpha} " +
+                "scr=${scrubberOverlay?.visibility}/a${scrubberOverlay?.alpha} " +
+                "ctrl=${controlBar?.visibility}/a${controlBar?.alpha} " +
+                "faded=$controlsFaded scheduled=$fadeScheduled")
+    }
+
     private fun logUi(where: String) {
         SLog.d(TAG, "UI[$where] fs=$isPageFullscreen hidden=$isBarsHidden land=$isLandscape " +
                 "gv=${geckoView?.width}x${geckoView?.height} " +
@@ -1237,6 +1253,7 @@ class MainFragment : Fragment() {
     }
 
     private fun sendVideo(action: String) {
+        traceTap("send:$action")
         when (action) {
             "play-pause" -> {
                 val next = (videoPaused ?: false).not()
@@ -1266,6 +1283,17 @@ class MainFragment : Fragment() {
         renderIcons()
     }
 
+    private var lastLoggedPaused: Boolean? = null
+    private var lastLoggedMuted: Boolean? = null
+
+    private fun logIconState() {
+        if (lastLoggedPaused != videoPaused || lastLoggedMuted != videoMuted) {
+            lastLoggedPaused = videoPaused
+            lastLoggedMuted = videoMuted
+            SLog.d(TAG, "ICON paused=$videoPaused muted=$videoMuted")
+        }
+    }
+
     private fun applyControlTint() {
         val tint = if (isBarsHidden) 0xBFFFFFFF.toInt()
                    else requireContext().getColor(R.color.icon_tint)
@@ -1290,6 +1318,7 @@ class MainFragment : Fragment() {
         if (state == lastIconState) return          // ничего не изменилось — не трогаем вью
         lastIconState = state
 
+        SLog.d(TAG, "ICON render paused=${state.paused} muted=${state.muted} fs=${state.fullscreen}")
         val playIcon = if (state.paused == false) R.drawable.ic_pause_24px else R.drawable.ic_play_arrow_24px
         val muteIcon = if (state.muted == true) R.drawable.ic_volume_off_24px else R.drawable.ic_volume_up_24px
         val fsIcon = if (state.fullscreen) R.drawable.ic_fullscreen_exit_24px else R.drawable.ic_fullscreen_24px
