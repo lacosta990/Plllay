@@ -593,8 +593,10 @@ class MainFragment : Fragment() {
         if (dur <= 1.0 && (scrubberView?.duration ?: 0.0) > 1.0) return
 
         val duration = json.optDouble("duration", 0.0)
-        SLog.d(TAG, "VIDEO_INFO tab=" + tabId + " frame=" + frameId + " dur=" + duration + " pos=" + json.optDouble("position", 0.0) +
-                " paused=" + json.optBoolean("paused", false) + " scroll=" + json.optBoolean("scrolling", false))
+        SLog.d(TAG, "VIDEO_INFO tab=" + tabId + " frame=" + frameId + " vid=" + videoId +
+                " dur=" + duration + " pos=" + json.optDouble("position", 0.0) +
+                " paused=" + json.optBoolean("paused", false) +
+                " owner=" + ownerVideoId + "/" + ownerPaused)
         if (duration > 1.0 && !coverApplied && prefs.getBoolean("cover", false)) {
             coverApplied = true
             (requireActivity() as? MainActivity)?.sendVideoCommand("cover")
