@@ -439,12 +439,18 @@ class MainFragment : Fragment() {
         val videoH = (gv?.height ?: 0).takeIf { it > 0 } ?: containerH
 
         val p = sv.layoutParams as? FrameLayout.LayoutParams ?: return
-        p.width = (160 * d).toInt()
-        p.height = videoH
-        p.topMargin = videoTop
-        p.gravity = Gravity.START
-        p.leftMargin = if (sv.sideLeft) videoLeft else (videoLeft + videoWidth - p.width).coerceAtLeast(0)
-        sv.layoutParams = p
+        val newWidth = (160 * d).toInt()
+        val newLeft = if (sv.sideLeft) videoLeft else (videoLeft + videoWidth - newWidth).coerceAtLeast(0)
+        val changed = p.width != newWidth || p.height != videoH ||
+            p.topMargin != videoTop || p.leftMargin != newLeft
+        if (changed) {
+            p.width = newWidth
+            p.height = videoH
+            p.topMargin = videoTop
+            p.gravity = Gravity.START
+            p.leftMargin = newLeft
+            sv.layoutParams = p
+        }
 
         // вертикальный прогресс — у правого края видео
         videoProgress?.progress = if (sv.duration > 0) sv.position / sv.duration else 0.0
@@ -574,7 +580,10 @@ class MainFragment : Fragment() {
         updateControlsFade(paused, buffering)
 
         if (isPageFullscreen) {
-            placeScrubberInFullscreen()
+            // Геометрию не трогаем: она считается при входе в фулскрин и при
+            // смене баров. Иначе разметка пересобирается на каждом пакете.
+            val showOverlay = System.currentTimeMillis() >= overlaysSuppressedUntil && duration > 1.0
+            overlay.visibility = if (showOverlay) View.VISIBLE else View.GONE
             return
         }
 
