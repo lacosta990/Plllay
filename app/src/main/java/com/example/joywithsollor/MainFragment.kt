@@ -489,6 +489,9 @@ class MainFragment : Fragment() {
             sv.layoutParams = p
         }
 
+        progressOverlay?.visibility = if (System.currentTimeMillis() >= overlaysSuppressedUntil)
+            View.VISIBLE else View.GONE
+
         // вертикальный прогресс — у правого края видео
         videoProgress?.progress = if (sv.duration > 0) sv.position / sv.duration else 0.0
         videoProgress?.let { pv ->
@@ -740,6 +743,7 @@ class MainFragment : Fragment() {
         val video = urlBar
         val oldVideoX = if (isLandscape) video?.x else null
         val bars = listOfNotNull(controlBar, navBar)
+        val barsWidthGuess = bars.sumOf { it.width.coerceAtLeast(0) }
         val distance = (bars.firstOrNull()?.width ?: (root.width / 6)).toFloat().coerceAtLeast(80f)
 
         sideAnimating = true
@@ -748,6 +752,12 @@ class MainFragment : Fragment() {
         bars.forEach { bar ->
             val dx = if (barsOnLeft) -distance else distance
             bar.animate().translationX(dx).alpha(0f).setDuration(160L).start()
+        }
+
+        // предкомпенсация: видео визуально остаётся на месте до перестройки
+        if (isLandscape && video != null && barsWidthGuess > 0) {
+            val willMoveRight = !barsOnLeft
+            video.translationX = if (willMoveRight) -barsWidthGuess.toFloat() else barsWidthGuess.toFloat()
         }
 
         root.postDelayed({
