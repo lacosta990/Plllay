@@ -121,6 +121,13 @@ class MainFragment : Fragment() {
         val root = view as? FrameLayout ?: return
         inflateContent(root)
         bind(viewModel.activeIndex.value ?: 0, true)
+        logUi("configChanged")
+        view?.postDelayed({
+            geckoView?.requestLayout()
+            geckoView?.invalidate()
+            pulseGeckoResize()
+            logUi("configRelayout gv=${geckoView?.width}x${geckoView?.height}")
+        }, 120)
     }
 
     private fun inflateContent(root: FrameLayout) {
