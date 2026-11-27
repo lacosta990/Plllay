@@ -50,6 +50,7 @@ class MainFragment : Fragment() {
     private var swipeAccum: Double = 0.0
     private var seekBarVisible: Boolean = false
     private var seekBarLastPlaying: Boolean? = null
+    private var lastSeekBarSentAt: Long = 0L
     private var crashed: Boolean = false
     private var overlaysSuppressedUntil: Long = 0L
     private var progressOverlay: View? = null
@@ -198,9 +199,13 @@ class MainFragment : Fragment() {
             swipeAccum = 0.0
         }
         seekBar?.onSeek = { frac ->
-            logUi("seekBar frac=$frac")
-            (requireActivity() as? MainActivity)
-                ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId, ownerFrameId)
+            // не чаще, чем раз в 120 мс — иначе заваливаем страницу перемотками
+            val now = System.currentTimeMillis()
+            if (now - lastSeekBarSentAt >= 120L) {
+                lastSeekBarSentAt = now
+                (requireActivity() as? MainActivity)
+                    ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId, ownerFrameId)
+            }
         }
         mainRow = content.findViewById(R.id.mainRow)
         progressOverlay = content.findViewById(R.id.progressOverlay)
@@ -783,7 +788,15 @@ class MainFragment : Fragment() {
                     bar.animate().translationX(0f).alpha(targetAlpha).setDuration(200L).start()
                 }
 
-                root.postDelayed({ sideAnimating = false }, 240)
+                root.postDelayed({
+                    controlBar?.translationX = 0f
+                    navBar?.translationX = 0f
+                    urlBar?.translationX = 0f
+                    controlBar?.alpha = if (controlsFaded) 0.15f else 1f
+                    navBar?.alpha = if (controlsFaded) 0.15f else 1f
+                    sideAnimating = false
+                    applyBars()
+                }, 240)
             }
         }, 170)
     }
@@ -936,6 +949,11 @@ class MainFragment : Fragment() {
             scrubberOverlay?.visibility = View.GONE
             progressOverlay?.visibility = View.GONE
             hideSeekBarNow()
+        }
+        if (!sideAnimating) {
+            controlBar?.translationX = 0f
+            navBar?.translationX = 0f
+            urlBar?.translationX = 0f
         }
         applyLandscapeMirror()
         applyControlTint()
