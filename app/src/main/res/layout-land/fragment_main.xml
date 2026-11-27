@@ -53,6 +53,9 @@
                 android:src="@drawable/ic_fullscreen_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside"/>
         </LinearLayout>
+    <com.example.joywithsollor.SwipeLayerView android:id="@+id/swipeLayer"
+        android:layout_width="1dp" android:layout_height="1dp"
+        android:background="@android:color/transparent"/>
 
         <FrameLayout android:id="@+id/navBar" android:layout_width="wrap_content"
             android:layout_height="match_parent" android:background="#17171A">
@@ -124,9 +127,6 @@
 
     <FrameLayout android:id="@+id/progressOverlay" android:layout_width="match_parent"
         android:layout_height="match_parent" android:visibility="gone">
-        <com.example.joywithsollor.SwipeLayerView android:id="@+id/swipeLayer"
-            android:layout_width="match_parent" android:layout_height="match_parent"
-            android:background="@android:color/transparent"/>
         <com.example.joywithsollor.SeekBarView android:id="@+id/seekBar"
             android:layout_width="match_parent" android:layout_height="4dp"
             android:layout_gravity="top"/>
