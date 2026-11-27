@@ -226,11 +226,11 @@ class MainFragment : Fragment() {
         barsToggleButton?.setOnClickListener { setBarsStage(1) }
         barsRestoreButton?.setOnClickListener { setBarsStage(0) }
 
-        controlPlay?.setOnClickListener { sendVideo("play-pause") }
-        controlRewind?.setOnClickListener { sendVideo("rewind") }
-        controlForward?.setOnClickListener { sendVideo("forward") }
-        controlMute?.setOnClickListener { sendVideo("mute") }
-        controlFullscreen?.setOnClickListener { sendVideo("fullscreen") }
+        controlPlay?.setOnClickListener { SLog.d(TAG, "tap controlPlay"); sendVideo("play-pause") }
+        controlRewind?.setOnClickListener { SLog.d(TAG, "tap rewind"); sendVideo("rewind") }
+        controlForward?.setOnClickListener { SLog.d(TAG, "tap forward"); sendVideo("forward") }
+        controlMute?.setOnClickListener { SLog.d(TAG, "tap mute"); sendVideo("mute") }
+        controlFullscreen?.setOnClickListener { SLog.d(TAG, "tap fullscreen"); sendVideo("fullscreen") }
         controlFit?.setOnClickListener {
             val now = !prefs.getBoolean("cover", false)
             prefs.edit().putBoolean("cover", now).apply()
@@ -349,6 +349,7 @@ class MainFragment : Fragment() {
     fun onVideoTap() {
         if (!isPageFullscreen) return
         val playing = videoPaused == false
+        logUi("tap")
         revealControls(playing)
     }
 
@@ -626,6 +627,7 @@ class MainFragment : Fragment() {
     fun setPageFullscreen(fs: Boolean) {
         if (isPageFullscreen == fs) return
         isPageFullscreen = fs
+        logUi("fullscreen=$fs")
         sendVideo(if (fs) "hide_player_ui" else "show_player_ui")
         fsEnteredAt = if (fs) System.currentTimeMillis() else 0L
         onFullscreenChanged(fs)
@@ -677,6 +679,7 @@ class MainFragment : Fragment() {
         }
 
         isBarsHidden = target == 1
+        logUi("stage=$target")
         applyBars()
         renderIcons()
         if (target == 1) revealControls(videoPaused == false) else revealControls(false)
@@ -715,6 +718,18 @@ class MainFragment : Fragment() {
         }
         renderIcons()
         pulseGeckoResize()
+    }
+
+
+    /** Единая строка состояния интерфейса — для отслеживания. */
+    private fun logUi(where: String) {
+        SLog.d(TAG, "UI[$where] fs=$isPageFullscreen hidden=$isBarsHidden land=$isLandscape " +
+                "gv=${geckoView?.width}x${geckoView?.height} " +
+                "scr=${scrubberOverlay?.visibility}/a${scrubberOverlay?.alpha} " +
+                "prog=${progressOverlay?.visibility} seek=${seekBar?.visibility} vis=$seekBarVisible " +
+                "ctrl=${controlBar?.visibility} nav=${navBar?.visibility} url=${urlBar?.visibility} " +
+                "dur=${scrubberView?.duration} pos=${scrubberView?.position} " +
+                "paused=$videoPaused muted=$videoMuted")
     }
 
     private fun applyBars() {
@@ -779,7 +794,7 @@ class MainFragment : Fragment() {
         applyControlTint()
         renderIcons()
         if (fs) placeScrubberInFullscreen()
-        SLog.d(TAG, "bars hidden=$hidden fs=$fs land=$land")
+        logUi("applyBars")
     }
 
     /**
