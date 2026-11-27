@@ -734,30 +734,47 @@ class MainFragment : Fragment() {
     /** Бары уезжают за край и выезжают с другой стороны. */
     private fun animateBarsToSide(newSideLeft: Boolean) {
         val root = view ?: return
+        if (sideAnimating) return
+
+        val barsOnLeft = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val video = urlBar
+        val oldVideoX = if (isLandscape) video?.x else null
         val bars = listOfNotNull(controlBar, navBar)
-        if (bars.isEmpty() || sideAnimating) return
+        val distance = (bars.firstOrNull()?.width ?: (root.width / 6)).toFloat().coerceAtLeast(80f)
+
         sideAnimating = true
 
-        val outToRight = !newSideLeft   // бары уходят вправо
+        // 1. бары уезжают в свою текущую сторону
         bars.forEach { bar ->
-            val dist = if (outToRight) (bar.width.takeIf { it > 0 } ?: root.width / 3).toFloat()
-                       else -(bar.width.takeIf { it > 0 } ?: root.width / 3).toFloat()
-            bar.animate().translationX(dist).alpha(0f).setDuration(160L).start()
+            val dx = if (barsOnLeft) -distance else distance
+            bar.animate().translationX(dx).alpha(0f).setDuration(160L).start()
         }
 
         root.postDelayed({
             applyBars()
-            val inFromRight = outToRight
-            val bars2 = listOfNotNull(controlBar, navBar)
-            bars2.forEach { bar ->
-                val dist = if (inFromRight) (bar.width.takeIf { it > 0 } ?: root.width / 3).toFloat()
-                           else -(bar.width.takeIf { it > 0 } ?: root.width / 3).toFloat()
-                bar.translationX = dist
-                bar.alpha = 0f
-                val targetAlpha = if (controlsFaded) 0.15f else 1f
-                bar.animate().translationX(0f).alpha(targetAlpha).setDuration(200L).start()
+
+            root.post {
+                // 2. видео плавно переезжает на новую позицию
+                if (isLandscape && video != null && oldVideoX != null) {
+                    val shift = oldVideoX - video.x
+                    if (shift != 0f) {
+                        video.translationX = shift
+                        video.animate().translationX(0f).setDuration(220L).start()
+                    }
+                }
+
+                // 3. бары выезжают с той стороны, где теперь стоят
+                val nowLeft = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                val bars2 = listOfNotNull(controlBar, navBar)
+                bars2.forEach { bar ->
+                    bar.translationX = if (nowLeft) -distance else distance
+                    bar.alpha = 0f
+                    val targetAlpha = if (controlsFaded) 0.15f else 1f
+                    bar.animate().translationX(0f).alpha(targetAlpha).setDuration(200L).start()
+                }
+
+                root.postDelayed({ sideAnimating = false }, 240)
             }
-            root.postDelayed({ sideAnimating = false }, 220)
         }, 170)
     }
 
