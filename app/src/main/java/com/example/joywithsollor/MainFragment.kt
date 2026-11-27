@@ -374,18 +374,13 @@ class MainFragment : Fragment() {
     }
 
     // ===== Горизонтальный прогресс в фулскрине =====
-    private val hideSeekBarRunnable = Runnable {
-        if (!isPageFullscreen) return@Runnable
-        seekBarVisible = false
-        seekBar?.visibility = View.GONE
-    }
+    private val hideSeekBarRunnable = Runnable { /* полосу прячет только режим */ }
 
     private fun showSeekBar(temporarily: Boolean = false) {
         val sb = seekBar ?: return
         seekBarVisible = true
         sb.visibility = if (isPageFullscreen) View.VISIBLE else View.GONE
         view?.removeCallbacks(hideSeekBarRunnable)
-        if (temporarily) view?.postDelayed(hideSeekBarRunnable, 3000)
     }
 
     private fun hideSeekBarNow() {
@@ -409,17 +404,10 @@ class MainFragment : Fragment() {
         val sb = seekBar ?: return
         sb.progress = if (duration > 0) position / duration else 0.0
         if (!isPageFullscreen) { hideSeekBarNow(); return }
+        seekBarVisible = true
+        sb.visibility = View.VISIBLE
 
-        val playingNow = paused == false && !buffering
-        val prev = seekBarLastPlaying
-        seekBarLastPlaying = playingNow
-
-        if (!playingNow) {
-            if (!seekBarVisible) showSeekBar()
-            view?.removeCallbacks(hideSeekBarRunnable)
-        } else if (prev != true) {
-            showSeekBar(temporarily = true)
-        }
+        // прозрачностью и видимостью полосы управляет режим и общее затухание
     }
 
     /** Прячем оверлеи на время смены режима, чтобы не было мигания. */
