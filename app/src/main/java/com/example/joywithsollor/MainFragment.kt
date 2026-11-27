@@ -200,8 +200,8 @@ class MainFragment : Fragment() {
             val newSideLeft = !sv.sideLeft
             sv.sideLeft = newSideLeft
             prefs.edit().putBoolean("scrubber_left", newSideLeft).apply()
-            suppressOverlays(220)
-            applyBars()
+            suppressOverlays(260)
+            animateBarsToSide(newSideLeft)
             applyFsOverlay()
         applyControlTint()
             // сообщаем странице, чтобы её скраббер (если включён) тоже переехал
@@ -319,11 +319,15 @@ class MainFragment : Fragment() {
 
     private fun updateControlsFade(paused: Boolean?, buffering: Boolean) {
         if (!isPageFullscreen) { view?.removeCallbacks(fadeControlsRunnable); applyControlsAlpha(1f, false); return }
-        if (paused == true || buffering) {
-            // пауза и буферизация — контролы всегда видны
+        if (buffering) {
+            // буферизация — контролы видны
             view?.removeCallbacks(fadeControlsRunnable)
             fadeScheduled = false
             applyControlsAlpha(1f, faded = false)
+        } else if (paused == true) {
+            // пауза не меняет прозрачность: вернуть её можно только тапом по видео
+            view?.removeCallbacks(fadeControlsRunnable)
+            fadeScheduled = false
         } else if (!controlsFaded && !fadeScheduled) {
             // таймер ставим один раз, иначе каждое сообщение его сбрасывает
             fadeScheduled = true
@@ -657,6 +661,39 @@ class MainFragment : Fragment() {
     }
 
     /** Ландскейп вверх ногами: зеркалим колонки, чтобы бары были под другую руку. */
+
+    private var sideAnimating = false
+
+    /** Бары уезжают за край и выезжают с другой стороны. */
+    private fun animateBarsToSide(newSideLeft: Boolean) {
+        val root = view ?: return
+        val bars = listOfNotNull(controlBar, navBar)
+        if (bars.isEmpty() || sideAnimating) return
+        sideAnimating = true
+
+        val outToRight = !newSideLeft   // бары уходят вправо
+        bars.forEach { bar ->
+            val dist = if (outToRight) (bar.width.takeIf { it > 0 } ?: root.width / 3).toFloat()
+                       else -(bar.width.takeIf { it > 0 } ?: root.width / 3).toFloat()
+            bar.animate().translationX(dist).alpha(0f).setDuration(160L).start()
+        }
+
+        root.postDelayed({
+            applyBars()
+            val inFromRight = outToRight
+            val bars2 = listOfNotNull(controlBar, navBar)
+            bars2.forEach { bar ->
+                val dist = if (inFromRight) (bar.width.takeIf { it > 0 } ?: root.width / 3).toFloat()
+                           else -(bar.width.takeIf { it > 0 } ?: root.width / 3).toFloat()
+                bar.translationX = dist
+                bar.alpha = 0f
+                val targetAlpha = if (controlsFaded) 0.15f else 1f
+                bar.animate().translationX(0f).alpha(targetAlpha).setDuration(200L).start()
+            }
+            root.postDelayed({ sideAnimating = false }, 220)
+        }, 170)
+    }
+
     private fun applyLandscapeMirror() {
         val row = mainRow ?: return
         val rotation = try {
