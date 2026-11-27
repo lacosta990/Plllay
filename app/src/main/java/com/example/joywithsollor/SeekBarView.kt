@@ -20,6 +20,11 @@ class SeekBarView @JvmOverloads constructor(
     var progress: Double = 0.0
         set(value) { field = value.coerceIn(0.0, 1.0); invalidate() }
 
+    /** Доля 0..1, куда пользователь ткнул или дотянул. */
+    var onSeek: ((Double) -> Unit)? = null
+
+    private val thumbR = 7 * density
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(h.toInt(), MeasureSpec.EXACTLY))
     }
@@ -30,7 +35,19 @@ class SeekBarView @JvmOverloads constructor(
         canvas.drawRect(0f, cy - h / 2f, width.toFloat(), cy + h / 2f, trackPaint)
         val w = width * progress.toFloat()
         canvas.drawRect(0f, cy - h / 2f, w, cy + h / 2f, fillPaint)
+        canvas.drawCircle(w.coerceIn(thumbR, width - thumbR), cy, thumbR, fillPaint)
     }
 
-    override fun onTouchEvent(event: android.view.MotionEvent): Boolean = false
+    override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
+        when (event.actionMasked) {
+            android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE -> {
+                val f = (event.x.toDouble() / width.coerceAtLeast(1).toDouble()).coerceIn(0.0, 1.0)
+                progress = f
+                onSeek?.invoke(f)
+                return true
+            }
+            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> return true
+        }
+        return super.onTouchEvent(event)
+    }
 }

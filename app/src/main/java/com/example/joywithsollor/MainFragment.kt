@@ -165,6 +165,11 @@ class MainFragment : Fragment() {
         scrubberView = content.findViewById(R.id.scrubberView)
         videoProgress = content.findViewById(R.id.videoProgress)
         seekBar = content.findViewById(R.id.seekBar)
+        seekBar?.onSeek = { frac ->
+            logUi("seekBar frac=$frac")
+            (requireActivity() as? MainActivity)
+                ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId, ownerFrameId)
+        }
         mainRow = content.findViewById(R.id.mainRow)
         progressOverlay = content.findViewById(R.id.progressOverlay)
         (content as? android.view.ViewGroup)?.clipChildren = false
@@ -319,13 +324,9 @@ class MainFragment : Fragment() {
 
     private fun updateControlsFade(paused: Boolean?, buffering: Boolean) {
         if (!isPageFullscreen) { view?.removeCallbacks(fadeControlsRunnable); applyControlsAlpha(1f, false); return }
-        if (buffering) {
-            // буферизация — контролы видны
-            view?.removeCallbacks(fadeControlsRunnable)
-            fadeScheduled = false
-            applyControlsAlpha(1f, faded = false)
-        } else if (paused == true) {
-            // пауза не меняет прозрачность: вернуть её можно только тапом по видео
+        if (buffering || paused == true) {
+            // пауза и буферизация не меняют прозрачность:
+            // вернуть контролы можно только тапом по видео
             view?.removeCallbacks(fadeControlsRunnable)
             fadeScheduled = false
         } else if (!controlsFaded && !fadeScheduled) {
@@ -470,11 +471,12 @@ class MainFragment : Fragment() {
 
         // горизонтальный прогресс — во всю ширину видео у его низа
         seekBar?.let { sb ->
+            sb.visibility = if (isPageFullscreen) View.VISIBLE else View.GONE
             val lp = sb.layoutParams as? FrameLayout.LayoutParams
             if (lp != null) {
                 lp.width = videoWidth
                 lp.height = (4 * d).toInt()
-                lp.topMargin = (videoTop + videoH - (4 * d).toInt()).coerceAtLeast(0)
+                lp.topMargin = (videoTop + videoH - (22 * d).toInt()).coerceAtLeast(0)
                 lp.leftMargin = videoLeft
                 lp.gravity = Gravity.START
                 sb.layoutParams = lp
