@@ -336,8 +336,9 @@ class MainFragment : Fragment() {
                 v.alpha = alpha
             }
         }
-        // скраббер и вертикальный прогресс не затухают никогда
-        scrubberOverlay?.alpha = 1f
+        // скраббер затухает только в clear view
+        scrubberOverlay?.alpha = if (isBarsHidden) alpha else 1f
+        // вертикальный прогресс не затухает никогда
         progressOverlay?.alpha = 1f
         controlBar?.alpha = 1f
         navBar?.alpha = 1f

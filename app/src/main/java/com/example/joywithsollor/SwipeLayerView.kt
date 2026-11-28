@@ -26,6 +26,7 @@ class SwipeLayerView @JvmOverloads constructor(
     private val threshold = 24f * resources.displayMetrics.density
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        android.util.Log.d("SollorSwipe", "ev=" + event.actionMasked + " x=" + event.x + " y=" + event.y + " w=" + width)
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 startX = event.x

@@ -176,6 +176,19 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   // ===== CSS =====
 
   // Кнопка play самого плеера VK дублирует нашу — скрываем всегда.
+
+  // Скрываем дублирующую кнопку play и в теневых деревьях плеера
+  function installShadowHide(res) {
+    try {
+      if (!res.querySelector('#sollor-shadow-hide')) {
+        const st = document.createElement('style');
+        st.id = 'sollor-shadow-hide';
+        st.textContent = 'button.btn-m--play,.btn-m--play,.playButtonBackground{display:none !important}';
+        res.appendChild(st);
+      }
+    } catch (e) {}
+  }
+
   function ensureAlwaysHiddenCss() {
     try {
       if (document.getElementById('sollor-always-hidden')) return;
@@ -2526,7 +2539,18 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   function bootstrap() {
     try { ensureAlwaysHiddenCss(); } catch (e) {}
     try { sLog('bootstrap: start, readyState=' + document.readyState); } catch (e) {}
-    try { ensureAlwaysHiddenCss(); sLog('bootstrap: alwaysCss ok'); }
+    try {
+      ensureAlwaysHiddenCss();
+      const _roots = collectShadowRoots();
+      for (let i = 0; i < _roots.length; i++) installShadowHide(_roots[i]);
+      setInterval(function () {
+        try {
+          const rr = collectShadowRoots();
+          for (let i = 0; i < rr.length; i++) installShadowHide(rr[i]);
+        } catch (e) {}
+      }, 2000);
+      sLog('bootstrap: alwaysCss ok, shadowRoots=' + _roots.length);
+    }
     catch (e) { try { sLog('bootstrap: alwaysCss fail ' + e); } catch (e2) {} }
     setInterval(function () {
       // нативные контролы видео не нужны: у нас свои
