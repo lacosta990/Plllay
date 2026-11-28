@@ -529,6 +529,10 @@ class MainFragment : Fragment() {
                 sl.layoutParams = lp
             }
             sl.visibility = if (isPageFullscreen) View.VISIBLE else View.GONE
+            // ОТЛАДКА: жёлтый слой с прозрачностью 50%, чтобы видеть его границы
+            sl.setBackgroundColor(0x80FFEB3B.toInt())
+            sl.alpha = 1f
+            SLog.d(TAG, "swipe rect=${videoWidth}x$videoH at $videoLeft,$videoTop vis=${sl.visibility} fs=$isPageFullscreen hidden=$isBarsHidden")
         }
 
         seekBar?.let { sb ->
