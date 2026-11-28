@@ -88,6 +88,10 @@ class MainActivity : AppCompatActivity() {
             add("--setpref=network.dns.disableIPv6=true")
             add("--setpref=layout.css.prefers-color-scheme.content-override=0")
             add("--setpref=ui.systemUsesDarkTheme=1")
+            // Отключаем встроенные медиа-контролы Gecko: они рисуют свой
+            // треугольник поверх видео и не убираются через DOM
+            add("--setpref=media.videocontrols.enabled=false")
+            add("--setpref=media.videocontrols.always.enabled=false")
         }
 
         runtime = GeckoRuntime.create(this, settings)
