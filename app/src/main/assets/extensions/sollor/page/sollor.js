@@ -715,6 +715,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   let hideUiTimer = null;
 
   const VK_UI_SELECTOR =
+    '[data-testid="unstarted-thumb"],.unstarted-thumb,' +
     '[data-testid="player_controls"],[class*="PlayerOverlayContainer"],' +
     '[data-testid="player-overlay-container"],.wrapper-bottom,.overlay-container,' +
     '.playButton,.playButtonBackground,[data-testid="play-btn"],[data-testid="btn-next"],' +
