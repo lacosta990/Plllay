@@ -2,13 +2,13 @@
 (function () {
     'use strict';
 
-    const SOLLOR_VER = '9.64';
+    const SOLLOR_VER = '9.68';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
     // Скрипты лежат внутри APK: никакой сети, кэша и рассинхрона версий
     const LOCAL = {
-        js: browser.runtime.getURL('page/sollor.js'),
-        gestures: browser.runtime.getURL('page/gestures.js')
+        js: browser.runtime.getURL('page/sollor.js') + '?v=' + SOLLOR_VER,
+        gestures: browser.runtime.getURL('page/gestures.js') + '?v=' + SOLLOR_VER
     };
     const JS_URLS = [LOCAL.js, LOCAL.gestures];
     const STORAGE_PREFIX = 'sollor_';

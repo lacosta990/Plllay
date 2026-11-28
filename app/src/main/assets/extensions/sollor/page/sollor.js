@@ -5,9 +5,9 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '9.64';
+window.__sollorLoaded = '9.68';
 window.__sollorDiag = {
-  version: '9.64',
+  version: '9.68',
   loadedAt: Date.now(),
   readyState: document.readyState,
   attempts: 0,
@@ -388,9 +388,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   // ПУБЛИЧНЫЙ API: window.Sollor
   // ============================================================
   window.Sollor = Object.assign(window.Sollor || {}, {
-    version: '9.64',
+    version: '9.68',
     attach(adapter, container) {
-      injectCSS();
+      try { injectCSS(); sLog('bootstrap: injectCSS ok'); }
+    catch (e) { try { sLog('bootstrap: injectCSS FAIL ' + e); } catch (e2) {} }
       const target = findVisibleContainerFor(container);
       const d = initScrubber(adapter, target);
       if (d) currentDestroy = d;
@@ -406,7 +407,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       return {
         ok: true,
         version: window.__sollorLoaded,
-        api: '9.64',
+        api: '9.68',
         attempts: d.attempts,
         playerFound: !!d.playerFound,
         playerType: d.playerType,
@@ -2508,9 +2509,9 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   }
 
   function bootstrap() {
-    ensureAlwaysHiddenCss();
+    try { sLog('bootstrap: start, readyState=' + document.readyState); } catch (e) {}
+    try { sLog('bootstrap: alwaysCss skipped'); } catch (e) {}
     setInterval(function () {
-      ensureAlwaysHiddenCss();
       // нативные контролы видео не нужны: у нас свои
       try {
         const vs = document.querySelectorAll('video');
@@ -2519,8 +2520,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         }
       } catch (e) {}
     }, 2000);
-    injectCSS();
-    if (DISABLED) return;
+    try { injectCSS(); sLog('bootstrap: css ok'); } catch (e) { try { sLog('bootstrap: css fail ' + e); } catch (e2) {} }
+    if (DISABLED) { try { sLog('bootstrap: disabled'); } catch (e) {} return; }
     
     // Показываем тост сразу, чтобы он висел, даже если плеер не найден
     showToast('[Sollor] searching...');
@@ -2537,7 +2538,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       try { autoInit(); } catch (e) { diag({ lastError: String(e) }); }
     }, 500);
 
-    startStatePump();
+    try { startStatePump(); sLog('bootstrap: state pump started'); } catch (e) { try { sLog('bootstrap: pump fail ' + e); } catch (e2) {} }
 
     setInterval(() => {
       if (!ENABLE_JS_SCRUBBER) return;   // нативный скраббер: сторож не нужен
