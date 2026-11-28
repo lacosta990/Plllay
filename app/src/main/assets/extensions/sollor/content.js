@@ -17,7 +17,11 @@ const VIDEO_ACTIONS = {
     'cover_off': 'cover_off',
     'pause': 'pause',
     'seek_to': 'seek_frac',
-    'seek_frac': 'seek_frac'
+    'seek_frac': 'seek_frac',
+    'timecode': 'timecode',
+    'swipe_move': 'swipe_move',
+    'swipe_end': 'swipe_end',
+    'tap_center': 'tap_center'
 };
 
 const SOLLOR_VER = '9.64';

@@ -341,14 +341,16 @@ class MainFragment : Fragment() {
 
     private fun applyControlsAlpha(alpha: Float, faded: Boolean) {
         if (!isPageFullscreen) return
-        // затухание только в режиме «скрыть всё»
-        if (!isBarsHidden) {
-            controlsFaded = false
-            controlTargets().forEach { it?.alpha = 1f }
-            return
-        }
         controlsFaded = faded
-        controlTargets().forEach { it?.alpha = alpha }
+        controlTargets().forEach { v ->
+            v ?: return@forEach
+            if (v === fsControlBar || v === fsScrim) {
+                // контролбар и подложка гаснут плавно
+                v.animate().alpha(alpha).setDuration(if (faded) 320L else 160L).start()
+            } else {
+                v.alpha = alpha
+            }
+        }
     }
 
     /** Показываем контролы полностью и (если играет) снова запускаем таймер. */
@@ -356,7 +358,7 @@ class MainFragment : Fragment() {
         view?.removeCallbacks(fadeControlsRunnable)
         fadeScheduled = false
         applyControlsAlpha(1f, faded = false)
-        if (playing && isPageFullscreen && isBarsHidden) {
+        if (playing && isPageFullscreen) {
             fadeScheduled = true
             view?.postDelayed(fadeControlsRunnable, 3000)
         }
@@ -499,9 +501,13 @@ class MainFragment : Fragment() {
             lp.height = videoH
             lp.topMargin = videoTop
             lp.gravity = Gravity.START
-            lp.leftMargin = (videoLeft + videoWidth - lp.width).coerceAtLeast(0)
+            lp.leftMargin = if (isBarsHidden)
+                (containerW - lp.width).coerceAtLeast(0)   // clear view: к правому краю экрана
+            else
+                (videoLeft + videoWidth - lp.width).coerceAtLeast(0)
             pv.layoutParams = lp
         }
+        if (isBarsHidden) progressOverlay?.bringToFront()
 
         // горизонтальный прогресс — во всю ширину видео у его низа
         swipeLayer?.let { sl ->
@@ -521,10 +527,13 @@ class MainFragment : Fragment() {
             sb.visibility = if (isPageFullscreen) View.VISIBLE else View.GONE
             val lp = sb.layoutParams as? FrameLayout.LayoutParams
             if (lp != null) {
-                lp.width = videoWidth
+                val gapLeft = (40 * d).toInt()
+                val gapRight = (20 * d).toInt()
+                lp.width = (videoWidth - gapLeft - gapRight).coerceAtLeast((40 * d).toInt())
                 lp.height = (4 * d).toInt()
-                lp.topMargin = (videoTop + videoH - (22 * d).toInt()).coerceAtLeast(0)
-                lp.leftMargin = videoLeft
+                // подняли ещё на 10dp: 56 + 10 = 66dp от низа видео
+                lp.topMargin = (videoTop + videoH - (66 * d).toInt()).coerceAtLeast(0)
+                lp.leftMargin = videoLeft + gapLeft
                 lp.gravity = Gravity.START
                 sb.layoutParams = lp
             }
@@ -610,7 +619,18 @@ class MainFragment : Fragment() {
         if (position.isFinite()) sv.onPlayerPosition(position)
 
         val nowMs = System.currentTimeMillis()
+        val seekingNow = json.optBoolean("seeking", false)
         val paused = if (json.has("paused")) json.optBoolean("paused") else null
+        // Пока плеер перематывает, не трогаем иконки play/mute:
+        // страница присылает промежуточные состояния (пауза/выкл. звук),
+        // из-за которых иконки мигали.
+        if (seekingNow) {
+            val rate0 = json.optDouble("rate", 1.0).toFloat()
+            val buffering0 = json.optBoolean("buffering", false)
+            sv.onPlayerFlags(paused == false, buffering0, rate0, true)
+            updateSeekBar(duration, position, paused, buffering0)
+            return
+        }
         if (paused != null) {
             val pend = pendingPaused
             if (pend != null && paused == pend) {
