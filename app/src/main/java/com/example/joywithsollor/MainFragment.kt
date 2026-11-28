@@ -1145,7 +1145,10 @@ class MainFragment : Fragment() {
             // Сначала отвязываем прошлую сессию: иначе её последний кадр
             // остаётся на поверхности и «просвечивает» поверх новой вкладки.
             if (boundSession != null && boundSession !== tab.session) {
-                try { geckoView?.setSession(null) } catch (e: Throwable) {}
+                // Гасим вью на кадр: без этого последний кадр прошлой вкладки
+                // остаётся на поверхности и просвечивает поверх новой.
+                geckoView?.visibility = View.INVISIBLE
+                geckoView?.postDelayed({ geckoView?.visibility = View.VISIBLE }, 60)
             }
             geckoView?.setSession(tab.session)
             attachDelegates(tab.session, tab.id)
