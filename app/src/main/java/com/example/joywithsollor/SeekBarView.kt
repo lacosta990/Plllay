@@ -21,7 +21,7 @@ class SeekBarView @JvmOverloads constructor(
         set(value) { field = value.coerceIn(0.0, 1.0); invalidate() }
 
     /** Доля 0..1, куда пользователь ткнул или дотянул. */
-    var onSeek: ((Double) -> Unit)? = null
+    var onSeek: ((Double, Boolean) -> Unit)? = null   // (доля, отпускание)
 
     private val thumbR = 7 * density
 
@@ -40,13 +40,26 @@ class SeekBarView @JvmOverloads constructor(
 
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
         when (event.actionMasked) {
-            android.view.MotionEvent.ACTION_DOWN, android.view.MotionEvent.ACTION_MOVE -> {
+            android.view.MotionEvent.ACTION_DOWN -> {
+                parent?.requestDisallowInterceptTouchEvent(true)
                 val f = (event.x.toDouble() / width.coerceAtLeast(1).toDouble()).coerceIn(0.0, 1.0)
                 progress = f
-                onSeek?.invoke(f)
+                onSeek?.invoke(f, false)
                 return true
             }
-            android.view.MotionEvent.ACTION_UP, android.view.MotionEvent.ACTION_CANCEL -> return true
+            android.view.MotionEvent.ACTION_MOVE -> {
+                val f = (event.x.toDouble() / width.coerceAtLeast(1).toDouble()).coerceIn(0.0, 1.0)
+                progress = f
+                onSeek?.invoke(f, false)
+                return true
+            }
+            android.view.MotionEvent.ACTION_UP -> {
+                val f = (event.x.toDouble() / width.coerceAtLeast(1).toDouble()).coerceIn(0.0, 1.0)
+                progress = f
+                onSeek?.invoke(f, true)
+                return true
+            }
+            android.view.MotionEvent.ACTION_CANCEL -> return true
         }
         return super.onTouchEvent(event)
     }

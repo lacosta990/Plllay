@@ -51,6 +51,11 @@ class MainFragment : Fragment() {
     private var seekBarVisible: Boolean = false
     private var seekBarLastPlaying: Boolean? = null
     private var lastSeekBarSentAt: Long = 0L
+    private var draggingSeekBar = false
+    private var pendingSeekFrac: Double? = null
+    /** Иконки синхронизируем со страницей только в этих случаях. */
+    private var allowPausedSync = true
+    private var allowMutedSync = true
     private var crashed: Boolean = false
     private var overlaysSuppressedUntil: Long = 0L
     private var progressOverlay: View? = null
@@ -198,10 +203,11 @@ class MainFragment : Fragment() {
             }
             swipeAccum = 0.0
         }
-        seekBar?.onSeek = { frac ->
-            // не чаще, чем раз в 120 мс — иначе заваливаем страницу перемотками
+        seekBar?.onSeek = { frac, final ->
+            draggingSeekBar = !final
+            pendingSeekFrac = frac
             val now = System.currentTimeMillis()
-            if (now - lastSeekBarSentAt >= 120L) {
+            if (final || now - lastSeekBarSentAt >= 120L) {
                 lastSeekBarSentAt = now
                 (requireActivity() as? MainActivity)
                     ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId, ownerFrameId)
@@ -407,7 +413,16 @@ class MainFragment : Fragment() {
 
     private fun updateSeekBar(duration: Double, position: Double, paused: Boolean?, buffering: Boolean) {
         val sb = seekBar ?: return
-        sb.progress = if (duration > 0) position / duration else 0.0
+        val stateFrac = if (duration > 0) position / duration else 0.0
+        val pending = pendingSeekFrac
+        if (draggingSeekBar) {
+            // пользователь ведёт полосу — состояние не должно её откатывать
+        } else if (pending != null && Math.abs(stateFrac - pending) > 0.02) {
+            // ждём подтверждения перемотки, старое положение не рисуем
+        } else {
+            pendingSeekFrac = null
+            sb.progress = stateFrac
+        }
         if (!isPageFullscreen) { hideSeekBarNow(); return }
         seekBarVisible = true
         sb.visibility = View.VISIBLE
@@ -529,8 +544,10 @@ class MainFragment : Fragment() {
             if (lp != null) {
                 val gapLeft = (40 * d).toInt()
                 val gapRight = (20 * d).toInt()
-                lp.width = (videoWidth - gapLeft - gapRight).coerceAtLeast((40 * d).toInt())
-                lp.height = (4 * d).toInt()
+                val scrubberW = (160 * d).toInt()   // ширина области скраббера
+                lp.width = (videoWidth - gapLeft - gapRight - scrubberW)
+                    .coerceAtLeast((40 * d).toInt())
+                lp.height = (24 * d).toInt()
                 // подняли ещё на 10dp: 56 + 10 = 66dp от низа видео
                 lp.topMargin = (videoTop + videoH - (66 * d).toInt()).coerceAtLeast(0)
                 lp.leftMargin = videoLeft + gapLeft
@@ -572,6 +589,8 @@ class MainFragment : Fragment() {
         if (videoId.isNotEmpty()) {
             val incomingPaused = json.optBoolean("paused", true)
             if (ownerVideoId.isEmpty() || ownerStale) {
+                allowPausedSync = true
+                allowMutedSync = true
                 ownerVideoId = videoId
                 ownerPaused = incomingPaused
                 pendingPaused = null
@@ -583,6 +602,8 @@ class MainFragment : Fragment() {
                 // Переключаемся, если наш элемент пустой (без длительности),
                 // а этот — настоящее видео, либо если этот играет, а наш стоит
                 if ((incomingDur > 1.0 && ownerDuration <= 1.0) || (!incomingPaused && ownerPaused)) {
+                    allowPausedSync = true
+                allowMutedSync = true
                     ownerVideoId = videoId
                     ownerPaused = incomingPaused
                     pendingPaused = null
@@ -620,6 +641,8 @@ class MainFragment : Fragment() {
 
         val nowMs = System.currentTimeMillis()
         val seekingNow = json.optBoolean("seeking", false)
+        val pausedAllowed = allowPausedSync || pendingPaused != null
+        val mutedAllowed = allowMutedSync || pendingMuted != null
         val paused = if (json.has("paused")) json.optBoolean("paused") else null
         // Пока плеер перематывает, не трогаем иконки play/mute:
         // страница присылает промежуточные состояния (пауза/выкл. звук),
@@ -631,7 +654,7 @@ class MainFragment : Fragment() {
             updateSeekBar(duration, position, paused, buffering0)
             return
         }
-        if (paused != null) {
+        if (paused != null && pausedAllowed) {
             val pend = pendingPaused
             if (pend != null && paused == pend) {
                 pendingPaused = null
@@ -648,7 +671,7 @@ class MainFragment : Fragment() {
             }
         }
         val muted = if (json.has("muted")) json.optBoolean("muted") else null
-        if (muted != null) {
+        if (muted != null && mutedAllowed) {
             val pend = pendingMuted
             if (pend != null && muted == pend) {
                 pendingMuted = null
@@ -663,6 +686,8 @@ class MainFragment : Fragment() {
                 mismatchMuted = muted
             }
         }
+        allowPausedSync = false
+        allowMutedSync = false
         val rate = json.optDouble("rate", 1.0).toFloat()
         val buffering = json.optBoolean("buffering", false)
         val seekingFlag = json.optBoolean("seeking", false)
@@ -734,6 +759,8 @@ class MainFragment : Fragment() {
     fun setPageFullscreen(fs: Boolean) {
         if (isPageFullscreen == fs) return
         isPageFullscreen = fs
+        allowPausedSync = true
+        allowMutedSync = true
         // На входе в фулскрин доверяем странице: оптимистичные ожидания стары
         pendingPaused = null
         pendingMuted = null
@@ -1272,6 +1299,7 @@ class MainFragment : Fragment() {
         traceTap("send:$action")
         when (action) {
             "play-pause" -> {
+                allowPausedSync = true
                 val next = (videoPaused ?: false).not()
                 videoPaused = next
                 pendingPaused = next
@@ -1280,6 +1308,7 @@ class MainFragment : Fragment() {
                 renderIcons()
             }
             "mute" -> {
+                allowMutedSync = true
                 val next = (videoMuted ?: false).not()
                 videoMuted = next
                 pendingMuted = next
