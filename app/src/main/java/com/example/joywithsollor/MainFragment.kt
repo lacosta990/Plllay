@@ -177,7 +177,12 @@ class MainFragment : Fragment() {
         videoProgress = content.findViewById(R.id.videoProgress)
         seekBar = content.findViewById(R.id.seekBar)
         swipeLayer = content.findViewById(R.id.swipeLayer)
-        swipeLayer?.onTap = { onVideoTap() }
+        swipeLayer?.onTap = {
+            onVideoTap()
+            // явный признак, что слой жив: пауза/воспроизведение
+            if (isPageFullscreen) sendVideo("play-pause")
+            SLog.d(TAG, "swipe layer tap -> pause toggle")
+        }
         swipeLayer?.onSwipeStart = {
             swipeAccum = 0.0
             SLog.d(TAG, "swipe start")
@@ -490,8 +495,11 @@ class MainFragment : Fragment() {
             sv.layoutParams = p
         }
 
-        progressOverlay?.visibility = if (System.currentTimeMillis() >= overlaysSuppressedUntil)
-            View.VISIBLE else View.GONE
+        progressOverlay?.visibility = when {
+            isBarsHidden -> View.GONE
+            System.currentTimeMillis() < overlaysSuppressedUntil -> View.GONE
+            else -> View.VISIBLE
+        }
 
         // вертикальный прогресс — у правого края видео
         videoProgress?.progress = if (sv.duration > 0) sv.position / sv.duration else 0.0

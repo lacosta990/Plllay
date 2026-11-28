@@ -183,7 +183,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       if (!res.querySelector('#sollor-shadow-hide')) {
         const st = document.createElement('style');
         st.id = 'sollor-shadow-hide';
-        st.textContent = 'button.btn-m--play,.btn-m--play,.playButtonBackground{display:none !important}';
+        st.textContent = 'button.btn-m--play{display:none !important}';
         res.appendChild(st);
       }
     } catch (e) {}
@@ -196,6 +196,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       st.id = 'sollor-always-hidden';
       st.textContent =
         'button.btn-m--play{display:none !important}' +
+        '[class*="adOverlay"],[class*="AdOverlay"],[class*="video_ads"],[class*="VideoAds"]{display:none !important}' +
         'video::-webkit-media-controls{display:none !important}' +
         'video::-webkit-media-controls-enclosure{display:none !important}';
       (document.head || document.documentElement).appendChild(st);
@@ -2365,6 +2366,15 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
       if (!fsEl) {
         setPlayerUiHidden(false);
+        try {
+          const roots = collectShadowRoots();
+          for (let i = 0; i < roots.length; i++) {
+            const el = roots[i].querySelector('#sollor-shadow-hide');
+            if (el) el.remove();
+          }
+          const docEl = document.getElementById('sollor-always-hidden');
+          if (docEl) docEl.remove();
+        } catch (e) {}
         restoreGenericOverlays();
         const restoredCount = hardHidden.length;
         restoreHardHidden();
