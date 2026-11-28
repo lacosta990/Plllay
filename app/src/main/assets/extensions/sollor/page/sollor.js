@@ -183,7 +183,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       if (!res.querySelector('#sollor-shadow-hide')) {
         const st = document.createElement('style');
         st.id = 'sollor-shadow-hide';
-        st.textContent = 'button.btn-m--play{display:none !important}';
+        st.textContent = '.playButton,.playButtonBackground{display:none !important}';
         res.appendChild(st);
       }
     } catch (e) {}
@@ -195,7 +195,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       const st = document.createElement('style');
       st.id = 'sollor-always-hidden';
       st.textContent =
-        'button.btn-m--play{display:none !important}' +
+        '.playButton,.playButtonBackground{display:none !important}' +
         '[class*="adOverlay"],[class*="AdOverlay"],[class*="video_ads"],[class*="VideoAds"]{display:none !important}' +
         'video::-webkit-media-controls{display:none !important}' +
         'video::-webkit-media-controls-enclosure{display:none !important}';
