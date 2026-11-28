@@ -94,7 +94,16 @@ document.addEventListener('sollor-state', (e) => {
         if (!data) return;
         const pw0 = pageWindow();
         // Шлём, если скрипт уже нашёл конкретный видеоэлемент.
-        if (!pw0.__sollorStateVideo) return;
+        // Не теряем состояние, если движок не успел привязаться:
+        // в топ-фрейме достаточно реальной длительности видео.
+        const dur0 = Number(data.duration || 0);
+        if (!pw0.__sollorStateVideo && !(window === window.top && dur0 > 1)) {
+            if (!window.__sollorDroppedLogged) {
+                window.__sollorDroppedLogged = true;
+                log('state dropped: no video (dur=' + dur0 + ')');
+            }
+            return;
+        }
 
         // Площадь видео относительно вьюпорта: по ней натив выберет владельца
         const r = data.rect || {};
