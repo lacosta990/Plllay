@@ -174,6 +174,21 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   }
 
   // ===== CSS =====
+
+  // Кнопка play самого плеера VK дублирует нашу — скрываем всегда.
+  function ensureAlwaysHiddenCss() {
+    try {
+      if (document.getElementById('sollor-always-hidden')) return;
+      const st = document.createElement('style');
+      st.id = 'sollor-always-hidden';
+      st.textContent =
+        'button.btn-m--play{display:none !important}' +
+        'video::-webkit-media-controls{display:none !important}' +
+        'video::-webkit-media-controls-enclosure{display:none !important}';
+      (document.head || document.documentElement).appendChild(st);
+    } catch (e) {}
+  }
+
   function injectCSS() {
     if (document.getElementById('sollor-scrubber-css')) return;
     const style = document.createElement('style');
@@ -2509,8 +2524,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   }
 
   function bootstrap() {
+    try { ensureAlwaysHiddenCss(); } catch (e) {}
     try { sLog('bootstrap: start, readyState=' + document.readyState); } catch (e) {}
-    try { sLog('bootstrap: alwaysCss skipped'); } catch (e) {}
+    try { ensureAlwaysHiddenCss(); sLog('bootstrap: alwaysCss ok'); }
+    catch (e) { try { sLog('bootstrap: alwaysCss fail ' + e); } catch (e2) {} }
     setInterval(function () {
       // нативные контролы видео не нужны: у нас свои
       try {

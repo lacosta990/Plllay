@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const SOLLOR_VER = '9.72';
+    const SOLLOR_VER = '9.74';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
     // Скрипты лежат внутри APK: никакой сети, кэша и рассинхрона версий

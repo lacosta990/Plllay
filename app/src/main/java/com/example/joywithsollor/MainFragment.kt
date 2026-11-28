@@ -182,36 +182,15 @@ class MainFragment : Fragment() {
             swipeAccum = 0.0
             SLog.d(TAG, "swipe start")
         }
-        swipeLayer?.onSwipeMove = { dxFrac ->
-            val dur = scrubberView?.duration ?: 0.0
-            if (dur > 1.0) {
-                swipeAccum = (swipeAccum + dxFrac * 0.8).coerceIn(-1.0, 1.0)
-                val base = (scrubberView?.position ?: 0.0) / dur
-                val target = (base + swipeAccum).coerceIn(0.0, 1.0)
-                (requireActivity() as? MainActivity)
-                    ?.sendTabCommand("swipe_move", target.toFloat(), ownerTabId, ownerFrameId)
-            }
-        }
+        swipeLayer?.onSwipeMove = { /* направление определим на отпускании */ }
         swipeLayer?.onSwipeEnd = { totalFrac ->
-            val dur = scrubberView?.duration ?: 0.0
-            if (dur > 1.0) {
-                val base = (scrubberView?.position ?: 0.0) / dur
-                val target = (base + totalFrac * 0.8).coerceIn(0.0, 1.0)
-                SLog.d(TAG, "swipe end frac=$target")
+            if (isPageFullscreen) {
+                val dir = if (totalFrac < 0f) 1 else -1   // влево — следующая метка
+                SLog.d(TAG, "swipe end dir=$dir frac=$totalFrac")
                 (requireActivity() as? MainActivity)
-                    ?.sendTabCommand("seek_frac", target.toFloat(), ownerTabId, ownerFrameId)
+                    ?.sendTabCommand("timecode", dir.toFloat(), ownerTabId, ownerFrameId)
             }
             swipeAccum = 0.0
-        }
-        seekBar?.onSeek = { frac, final ->
-            draggingSeekBar = !final
-            pendingSeekFrac = frac
-            val now = System.currentTimeMillis()
-            if (final || now - lastSeekBarSentAt >= 120L) {
-                lastSeekBarSentAt = now
-                (requireActivity() as? MainActivity)
-                    ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId, ownerFrameId)
-            }
         }
         mainRow = content.findViewById(R.id.mainRow)
         // разметка новая — прошлый кэш иконок недействителен
