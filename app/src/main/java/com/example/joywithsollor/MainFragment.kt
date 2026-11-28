@@ -1142,6 +1142,11 @@ class MainFragment : Fragment() {
             ownerVideoId = ""
         }
         if (force || boundSession !== tab.session) {
+            // Сначала отвязываем прошлую сессию: иначе её последний кадр
+            // остаётся на поверхности и «просвечивает» поверх новой вкладки.
+            if (boundSession != null && boundSession !== tab.session) {
+                try { geckoView?.setSession(null) } catch (e: Throwable) {}
+            }
             geckoView?.setSession(tab.session)
             attachDelegates(tab.session, tab.id)
             boundSession = tab.session
