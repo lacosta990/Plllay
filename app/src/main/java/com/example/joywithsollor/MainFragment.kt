@@ -48,6 +48,8 @@ class MainFragment : Fragment() {
     private var mainRow: android.widget.LinearLayout? = null
     private var swipeLayer: SwipeLayerView? = null
     private var swipeAccum: Double = 0.0
+    private val SWIPE_MIN_PX = 60f
+    private val TAP_MAX_PX = 24f
     private var seekBarVisible: Boolean = false
     private var seekBarLastPlaying: Boolean? = null
     private var lastSeekBarSentAt: Long = 0L
@@ -177,6 +179,37 @@ class MainFragment : Fragment() {
         videoProgress = content.findViewById(R.id.videoProgress)
         seekBar = content.findViewById(R.id.seekBar)
         swipeLayer = content.findViewById(R.id.swipeLayer)
+        // Жесты ловим на самом GeckoView: слой-оверлей не отрисовывался
+        var touchDownX = 0f
+        var touchDownY = 0f
+        var swipeActive = false
+        geckoView?.setOnTouchListener { _, ev ->
+            if (!isPageFullscreen) return@setOnTouchListener false
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    touchDownX = ev.x; touchDownY = ev.y; swipeActive = false
+                    false
+                }
+                android.view.MotionEvent.ACTION_UP -> {
+                    val dx = ev.x - touchDownX
+                    val dy = ev.y - touchDownY
+                    if (Math.abs(dx) > SWIPE_MIN_PX && Math.abs(dx) > Math.abs(dy)) {
+                        val dir = if (dx < 0) 1 else -1   // влево — следующая метка
+                        SLog.d(TAG, "gesture swipe dir=$dir dx=$dx")
+                        (requireActivity() as? MainActivity)
+                            ?.sendTabCommand("timecode", dir.toFloat(), ownerTabId, ownerFrameId)
+                        true
+                    } else if (Math.abs(dx) < TAP_MAX_PX && Math.abs(dy) < TAP_MAX_PX) {
+                        SLog.d(TAG, "gesture tap")
+                        onVideoTap()
+                        sendVideo("play-pause")
+                        true
+                    } else false
+                }
+                else -> false
+            }
+        }
+
         swipeLayer?.onTap = {
             onVideoTap()
             // явный признак, что слой жив: пауза/воспроизведение
@@ -529,11 +562,8 @@ class MainFragment : Fragment() {
                 sl.layoutParams = lp
             }
             sl.visibility = if (isPageFullscreen) View.VISIBLE else View.GONE
-            // ОТЛАДКА: жёлтый слой + красный маркер, чтобы видеть, рисуется ли он
-            sl.setBackgroundColor(0x80FFEB3B.toInt())
-            sl.alpha = 1f
-            sl.bringToFront()
-            if (android.os.Build.VERSION.SDK_INT >= 21) sl.elevation = 10f
+            // Слой-оверлей больше не нужен: жесты ловим на GeckoView
+            sl.visibility = View.GONE
             SLog.d(TAG, "swipe rect=${videoWidth}x$videoH at $videoLeft,$videoTop " +
                     "vis=${sl.visibility} alpha=${sl.alpha} elev=${sl.elevation} " +
                     "parent=${sl.parent?.javaClass?.simpleName} idx=${(sl.parent as? android.view.ViewGroup)?.indexOfChild(sl)} " +
