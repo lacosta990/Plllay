@@ -5,13 +5,12 @@
     const SOLLOR_VER = '9.64';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
-    const JS_URLS = [
-        BASE + '/sollor.js?v=' + SOLLOR_VER,
-        BASE + '/gestures.js?v=' + SOLLOR_VER,
-        BASE + '/cutter.js?v=' + SOLLOR_VER,
-        BASE + '/plus.js?v=' + SOLLOR_VER,
-        BASE + '/cleaner.js?v=' + SOLLOR_VER
-    ];
+    // Скрипты лежат внутри APK: никакой сети, кэша и рассинхрона версий
+    const LOCAL = {
+        js: browser.runtime.getURL('page/sollor.js'),
+        gestures: browser.runtime.getURL('page/gestures.js')
+    };
+    const JS_URLS = [LOCAL.js, LOCAL.gestures];
     const STORAGE_PREFIX = 'sollor_';
     const REFRESH = new URLSearchParams(location.search).get('sollor') === 'refresh';
 
@@ -26,6 +25,12 @@
     async function write(url, text) {
         try { const o = {}; o[key(url)] = text; await browser.storage.local.set(o); } catch (e) {}
     }
+    async function fromLocal(url) {
+        const res = await fetch(url, { cache: 'no-store' });
+        if (!res.ok) throw new Error('HTTP ' + res.status);
+        return await res.text();
+    }
+
     async function fromCloud(url) {
         const res = await fetch(url);
         if (!res.ok) throw new Error('HTTP ' + res.status);
@@ -52,7 +57,7 @@
             if (cached) { insert(cached, isCss); return; }
         }
         try {
-            const text = await fromCloud(url);
+            const text = await fromLocal(url);
             await write(url, text);
             insert(text, isCss);
         } catch (e) {
