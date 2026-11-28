@@ -342,7 +342,7 @@ class MainFragment : Fragment() {
     }
 
     private fun controlTargets(): List<View?> = listOf(
-        scrubberOverlay, progressOverlay, controlBar, navBar, fsOverlay, seekBar
+        fsControlBar, fsScrim, seekBar
     )
 
     private fun applyControlsAlpha(alpha: Float, faded: Boolean) {
@@ -351,12 +351,17 @@ class MainFragment : Fragment() {
         controlTargets().forEach { v ->
             v ?: return@forEach
             if (v === fsControlBar || v === fsScrim) {
-                // контролбар и подложка гаснут плавно
+                // контролбар и его подложка гаснут плавно
                 v.animate().alpha(alpha).setDuration(if (faded) 320L else 160L).start()
             } else {
                 v.alpha = alpha
             }
         }
+        // скраббер и вертикальный прогресс не затухают никогда
+        scrubberOverlay?.alpha = 1f
+        progressOverlay?.alpha = 1f
+        controlBar?.alpha = 1f
+        navBar?.alpha = 1f
     }
 
     /** Показываем контролы полностью и (если играет) снова запускаем таймер. */
