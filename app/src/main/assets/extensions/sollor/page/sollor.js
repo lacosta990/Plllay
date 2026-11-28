@@ -183,7 +183,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       if (!res.querySelector('#sollor-shadow-hide')) {
         const st = document.createElement('style');
         st.id = 'sollor-shadow-hide';
-        st.textContent = '.playButton,.playButtonBackground{display:none !important}';
+        st.textContent = '.playButton,.playButtonBackground,[class*="playButtonBackground"]{display:none !important}';
         res.appendChild(st);
       }
     } catch (e) {}
@@ -195,7 +195,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       const st = document.createElement('style');
       st.id = 'sollor-always-hidden';
       st.textContent =
-        '.playButton,.playButtonBackground{display:none !important}' +
+        '.playButton,.playButtonBackground,[class*="playButtonBackground"]{display:none !important}' +
         '[class*="adOverlay"],[class*="AdOverlay"],[class*="video_ads"],[class*="VideoAds"]{display:none !important}' +
         'video::-webkit-media-controls{display:none !important}' +
         'video::-webkit-media-controls-enclosure{display:none !important}';
@@ -617,6 +617,60 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
 
   let lastDiag3 = 0;
+
+
+  // Полный дамп кнопок/иконок play во всех слоях (включая скрытые)
+
+  // ОТЛАДКА: обводим DOM-элементы play, чтобы отличить их от кадра видео
+  function installPlayOutlines() {
+    try {
+      if (document.getElementById('sollor-play-outline')) return;
+      const st = document.createElement('style');
+      st.id = 'sollor-play-outline';
+      st.textContent =
+        'button.btn-m--play{outline:4px solid #00FF00 !important}' +
+        '[data-testid="play-icon"]{outline:2px solid #FF0000 !important}' +
+        '.icon-background-mobile{outline:2px solid #00FFFF !important}' +
+        '.playButton,.playButtonBackground{outline:2px solid #FF00FF !important}';
+      (document.head || document.documentElement).appendChild(st);
+      const roots = collectShadowRoots();
+      for (let i = 0; i < roots.length; i++) {
+        if (!roots[i].querySelector('#sollor-play-outline')) {
+          roots[i].appendChild(st.cloneNode(true));
+        }
+      }
+    } catch (e) {}
+  }
+
+  function dumpPlayButtons() {
+    try {
+      const out = [];
+      const re = /(play|circle|icon|overlay|button)/i;
+      function scan(node, tag) {
+        let all = [];
+        try { all = node.querySelectorAll('*'); } catch (e) { return; }
+        for (let i = 0; i < all.length && out.length < 60; i++) {
+          const el = all[i];
+          const cls = String(el.className || '');
+          const tid = el.getAttribute('data-testid') || '';
+          if (!re.test(cls) && !re.test(tid)) continue;
+          const r = el.getBoundingClientRect();
+          let cs = null;
+          try { cs = getComputedStyle(el); } catch (e) {}
+          out.push(tag + ' ' + el.tagName + '.' + cls.slice(0, 30) + ' t=' + tid +
+                   ' ' + Math.round(r.width) + 'x' + Math.round(r.height) +
+                   ' @' + Math.round(r.left) + ',' + Math.round(r.top) +
+                   ' d=' + (cs ? cs.display : '?') + ' o=' + (cs ? cs.opacity : '?'));
+        }
+      }
+      const roots = collectShadowRoots();
+      sLog('playdump roots=' + roots.length);
+      for (let i = 0; i < roots.length; i++) scan(roots[i], 'sr' + i);
+      scan(document, 'doc');
+      sLog('playdump: ' + out.join(' | '));
+    } catch (e) { sLog('playdump error: ' + e); }
+  }
+
   function diagLayers3() {
     const now = Date.now();
     if (now - lastDiag3 < 1200) return;
@@ -2535,6 +2589,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         vpHeight: window.innerHeight
       };
       document.dispatchEvent(new CustomEvent('sollor-state', { detail: detail }));
+      try { dumpPlayButtons(); installPlayOutlines(); } catch (e) {}
       if (detail.paused) { try { diagLayers(false); diagLayers3(); } catch (e) {} }
     } catch (e) {}
   }
