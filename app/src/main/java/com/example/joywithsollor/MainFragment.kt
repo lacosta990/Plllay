@@ -677,7 +677,7 @@ class MainFragment : Fragment() {
         val nowMs = System.currentTimeMillis()
         // Проба каждые 3 секунды: не требует тапа и работает в любом режиме
         val nowP = System.currentTimeMillis()
-        if (duration > 1.0 && nowP - lastProbeAt > 3000L) {
+        if (duration > 1.0 && nowP - lastProbeAt > 1000L) {
             lastProbeAt = nowP
             (requireActivity() as? MainActivity)
                 ?.sendTabCommand("probe", null, ownerTabId, ownerFrameId)

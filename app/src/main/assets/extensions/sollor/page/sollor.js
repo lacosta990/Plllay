@@ -869,7 +869,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           for (let k = 0; k < all.length && tree.length < 25; k++) {
             const el = all[k];
             const b = el.getBoundingClientRect();
-            if (b.width < 8 || b.height < 8) continue;
             let d = '?';
             try { d = getComputedStyle(el).display + '/' + getComputedStyle(el).opacity; } catch (e) {}
             tree.push(el.tagName + '.' + String(el.className || '').slice(0, 26) +
