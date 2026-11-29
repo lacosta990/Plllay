@@ -752,18 +752,15 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       window.__sollorClickSpy = true;
       document.addEventListener('click', function (e) {
         try {
-          const t = e.target;
-          const a = t && t.closest ? t.closest('a') : null;
-          sLog('click: ' + (t ? t.tagName + '.' + String(t.className || '').slice(0, 30) : '?') +
-               ' href=' + (a ? a.getAttribute('href') : '-') +
-               ' target=' + (a ? a.getAttribute('target') : '-'));
+          let el = e.target, chain = [];
+          for (let i = 0; el && i < 6; i++, el = (el.parentElement || (el.parentNode && el.parentNode.host))) {
+            if (!el.tagName) break;
+            chain.push(el.tagName + '.' + String(el.className || '').slice(0, 28) +
+                       ' t=' + (el.getAttribute && el.getAttribute('data-testid') || ''));
+          }
+          sLog('click chain: ' + chain.join(' < '));
         } catch (err) {}
       }, true);
-      const origOpen = window.open;
-      window.open = function (u, n, f) {
-        try { sLog('window.open: ' + u + ' name=' + n); } catch (e) {}
-        return origOpen ? origOpen.apply(window, arguments) : null;
-      };
     } catch (e) {}
   }
 
