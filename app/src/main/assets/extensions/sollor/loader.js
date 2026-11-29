@@ -2,8 +2,8 @@
 (function () {
     'use strict';
 
-    const SOLLOR_VER = '9.92';
-    const BASE = 'https://storage.yandexcloud.net/sollor/injection';
+    const SOLLOR_VER = '9.93';
+    const BASE = 'https://storage.yandexcloud.net/sollor/injection-v2';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
     // Скрипты грузим с сервера разом, затем берём из кэша (storage.local).
     // Кнопка обновления скриптов перекачивает всё заново.
