@@ -798,7 +798,12 @@ class MainFragment : Fragment() {
             scrubberOverlay?.visibility = View.GONE
             progressOverlay?.visibility = View.GONE
         }
-        else if ((scrubberView?.duration ?: 0.0) > 1.0) scrubberOverlay?.visibility = View.VISIBLE
+        // вне фулскрина скраббер не показываем никогда
+        else if (isPageFullscreen && (scrubberView?.duration ?: 0.0) > 1.0) {
+            scrubberOverlay?.visibility = View.VISIBLE
+        } else {
+            scrubberOverlay?.visibility = View.GONE
+        }
     }
 
 
