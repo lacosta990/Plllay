@@ -21,7 +21,8 @@ const VIDEO_ACTIONS = {
     'timecode': 'timecode',
     'swipe_move': 'swipe_move',
     'swipe_end': 'swipe_end',
-    'tap_center': 'tap_center'
+    'tap_center': 'tap_center',
+    'probe': 'probe'
 };
 
 const SOLLOR_VER = '9.64';

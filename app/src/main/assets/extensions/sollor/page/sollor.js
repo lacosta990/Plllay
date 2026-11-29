@@ -827,6 +827,43 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     setInterval(observeRoots, 1500);
   }
 
+
+  // Единая проба: кто рисует поверх видео
+  function probeOverlay() {
+    try {
+      const vids = Array.from(document.querySelectorAll('video'));
+      const v0 = vids.map(function (v) { return { v: v, r: v.getBoundingClientRect() }; })
+        .sort(function (a, b) { return b.r.width * b.r.height - a.r.width * a.r.height; })[0];
+      const r = v0 ? v0.r : { left: 0, top: 0, width: innerWidth, height: innerHeight };
+      const pts = [
+        [r.left + r.width / 2, r.top + r.height / 2],
+        [r.left + r.width * 0.65, r.top + r.height * 0.6],
+        [r.left + r.width * 0.35, r.top + r.height * 0.4]
+      ];
+      let stack = '';
+      for (let i = 0; i < pts.length; i++) {
+        let els = [];
+        try { els = document.elementsFromPoint(pts[i][0], pts[i][1]); } catch (e) {}
+        const names = els.slice(0, 5).map(function (el) {
+          return el.tagName + '.' + String(el.className || '').slice(0, 22) +
+                 ' t=' + (el.getAttribute('data-testid') || '');
+        });
+        stack += ' @' + Math.round(pts[i][0]) + ',' + Math.round(pts[i][1]) + ': ' + names.join(' > ') + ' ||';
+      }
+      let vinfo = vids.map(function (v) {
+        const b = v.getBoundingClientRect();
+        let cs = null;
+        try { cs = getComputedStyle(v); } catch (e) {}
+        return '[' + Math.round(b.width) + 'x' + Math.round(b.height) +
+               ' @' + Math.round(b.left) + ',' + Math.round(b.top) +
+               ' paused=' + v.paused + ' poster=' + (v.poster ? 'yes' : 'no') +
+               ' vis=' + (cs ? cs.visibility + '/' + cs.opacity : '?') + ']';
+      }).join(' ');
+      sLog('probe: videos=' + vids.length + ' ' + vinfo);
+      sLog('probe stack:' + stack);
+    } catch (e) { sLog('probe error: ' + e); }
+  }
+
   function setPlayerUiHidden(hide) {
     try {
       if (hide) {
@@ -1251,6 +1288,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
             }
           } catch (e) {}
           return { ok: false };
+        }
+        case 'probe': {
+          probeOverlay();
+          return { ok: true };
         }
         case 'hide_player_ui': {
           applyHideAll();
@@ -2676,7 +2717,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         vpHeight: window.innerHeight
       };
       document.dispatchEvent(new CustomEvent('sollor-state', { detail: detail }));
-      try { dumpPlayButtons(); installPlayOutlines(); } catch (e) {}
+      /* diagnostics disabled */
       if (detail.paused) { try { diagLayers(false); diagLayers3(); } catch (e) {} }
     } catch (e) {}
   }

@@ -203,6 +203,8 @@ class MainFragment : Fragment() {
                         SLog.d(TAG, "gesture tap")
                         onVideoTap()
                         sendVideo("play-pause")
+                        (requireActivity() as? MainActivity)
+                            ?.sendTabCommand("probe", null, ownerTabId, ownerFrameId)
                         true
                     } else false
                 }
