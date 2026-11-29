@@ -2,7 +2,7 @@
 (function () {
     'use strict';
     if (window.__sollorAds) return;
-    window.__sollorAds = '1.0';
+    window.__sollorAds = '1.1';
 
     const AD_SELECTOR = [
         '[data-testid="ad-container"]',
