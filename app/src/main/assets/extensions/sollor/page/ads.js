@@ -2,7 +2,7 @@
 (function () {
     'use strict';
     if (window.__sollorAds) return;
-    window.__sollorAds = '1.1';
+    window.__sollorAds = '1.3';
 
     const AD_SELECTOR = [
         '[data-testid="ad-container"]',
@@ -17,7 +17,20 @@
         '.ad-overlay'
     ].join(',');
 
-    const CSS = AD_SELECTOR + '{display:none !important;visibility:hidden !important;pointer-events:none !important}';
+    const CSS =
+        AD_SELECTOR + '{display:none !important;visibility:hidden !important;pointer-events:none !important}' +
+        // дублирующий слой play
+        '.playButton,.playButtonBackground,[class*="playButtonBackground"]' +
+        '{display:none !important;visibility:hidden !important}' +
+        // заставка до старта
+        '.unstarted-thumb,[data-testid="unstarted-thumb"]' +
+        '{display:none !important;visibility:hidden !important}' +
+        // ОТЛАДКА: обводка всех элементов плеера — видно, что нарисовано кадром
+        '.video-wrapper *{outline:1px solid rgba(255,0,0,0.9) !important}' +
+        // псевдоэлементы контейнеров плеера (часто рисуют иконку через ::before)
+        '.video-wrapper::before,.video-wrapper::after,' +
+        '.video-container::before,.video-container::after' +
+        '{content:none !important;background:none !important;display:none !important}';
 
     function log(m) { try { console.log('[SollorAds] ' + m); } catch (e) {} }
 
@@ -74,5 +87,5 @@
             }
         } catch (e) {}
     }, 1000);
-    log('ads.js 1.0 loaded');
+    log('ads.js 1.3 loaded');
 })();

@@ -682,6 +682,11 @@ class MainFragment : Fragment() {
             (requireActivity() as? MainActivity)
                 ?.sendTabCommand("probe", null, ownerTabId, ownerFrameId)
         }
+        if (!isPageFullscreen) {
+            if (scrubberOverlay?.visibility == View.VISIBLE) scrubberOverlay?.visibility = View.GONE
+            if (progressOverlay?.visibility == View.VISIBLE) progressOverlay?.visibility = View.GONE
+            if (seekBar?.visibility == View.VISIBLE) seekBar?.visibility = View.GONE
+        }
         val seekingNow = json.optBoolean("seeking", false)
         val pausedAllowed = allowPausedSync || pendingPaused != null
         val mutedAllowed = allowMutedSync || pendingMuted != null
@@ -997,6 +1002,15 @@ class MainFragment : Fragment() {
         val hidden = isBarsHidden
         val fs = isPageFullscreen
         val land = isLandscape
+
+        // Вне фулскрина ничего нашего на экране быть не должно:
+        // иначе после выхода/перелистывания остаются скраббер и прогресс.
+        if (!fs) {
+            scrubberOverlay?.visibility = View.GONE
+            progressOverlay?.visibility = View.GONE
+            seekBar?.visibility = View.GONE
+            swipeLayer?.visibility = View.GONE
+        }
 
         // В ландскейпе urlBar — контейнер GeckoView, его не прячем
         if (land) {
