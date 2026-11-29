@@ -883,6 +883,28 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     } catch (e) { sLog('probe error: ' + e); }
   }
 
+
+  // Постоянно скрываем дублирующий слой play (подложку) — и в документе, и в теневых корнях
+  function ensurePlayDupHidden() {
+    try {
+      const css = '.playButton,.playButtonBackground,[class*="playButtonBackground"]{display:none !important}';
+      if (!document.getElementById('sollor-dup-hide')) {
+        const st = document.createElement('style');
+        st.id = 'sollor-dup-hide';
+        st.textContent = css;
+        (document.head || document.documentElement).appendChild(st);
+      }
+      const roots = collectShadowRoots();
+      for (let i = 0; i < roots.length; i++) {
+        if (roots[i].querySelector('#sollor-dup-hide')) continue;
+        const st = document.createElement('style');
+        st.id = 'sollor-dup-hide';
+        st.textContent = css;
+        roots[i].appendChild(st);
+      }
+    } catch (e) {}
+  }
+
   function setPlayerUiHidden(hide) {
     try {
       if (hide) {

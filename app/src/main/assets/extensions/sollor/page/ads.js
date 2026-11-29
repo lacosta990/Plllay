@@ -60,6 +60,19 @@
     }
 
     applyAll();
-    setInterval(applyAll, 1000);
+    setInterval(function () {
+        applyAll();
+        try {
+            const css = '.playButton,.playButtonBackground,[class*="playButtonBackground"]{display:none !important}';
+            const roots = collectRoots();
+            for (let i = 0; i < roots.length; i++) {
+                if (roots[i].querySelector && roots[i].querySelector('#sollor-dup-hide')) continue;
+                const st = document.createElement('style');
+                st.id = 'sollor-dup-hide';
+                st.textContent = css;
+                roots[i].appendChild(st);
+            }
+        } catch (e) {}
+    }, 1000);
     log('ads.js 1.0 loaded');
 })();
