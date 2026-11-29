@@ -858,6 +858,29 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       }).join(' ');
       sLog('probe: videos=' + vids.length + ' ' + vinfo);
       sLog('probe stack:' + stack);
+      // дерево плеера: что реально лежит поверх видео
+      try {
+        const roots = collectShadowRoots();
+        let tree = [];
+        for (let i = 0; i < roots.length; i++) {
+          const wrap = roots[i].querySelector('.player-wrapper, .video-container, .overlay-mobile');
+          if (!wrap) continue;
+          const all = wrap.querySelectorAll('*');
+          for (let k = 0; k < all.length && tree.length < 25; k++) {
+            const el = all[k];
+            const b = el.getBoundingClientRect();
+            if (b.width < 8 || b.height < 8) continue;
+            let d = '?';
+            try { d = getComputedStyle(el).display + '/' + getComputedStyle(el).opacity; } catch (e) {}
+            tree.push(el.tagName + '.' + String(el.className || '').slice(0, 26) +
+                      ' t=' + (el.getAttribute('data-testid') || '') +
+                      ' ' + Math.round(b.width) + 'x' + Math.round(b.height) +
+                      ' @' + Math.round(b.left) + ',' + Math.round(b.top) + ' ' + d);
+          }
+          break;
+        }
+        sLog('probe tree: ' + tree.join(' | '));
+      } catch (e) {}
     } catch (e) { sLog('probe error: ' + e); }
   }
 
