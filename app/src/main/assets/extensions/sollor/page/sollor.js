@@ -863,7 +863,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         const roots = collectShadowRoots();
         let tree = [];
         for (let i = 0; i < roots.length; i++) {
-          const wrap = roots[i].querySelector('.player-wrapper, .video-container, .overlay-mobile');
+          const wrap = roots[i].querySelector('.player-wrapper, .video-container, .overlay-mobile')
+                    || roots[i].querySelector('video');
           if (!wrap) continue;
           const all = wrap.querySelectorAll('*');
           for (let k = 0; k < all.length && tree.length < 25; k++) {
