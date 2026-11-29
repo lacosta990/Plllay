@@ -744,6 +744,29 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
   // Наблюдаем за появлением элементов во время рекламы
   let adWatchInstalled = false;
+
+  // Логируем, кто инициирует рекламу/переходы
+  function installClickSpy() {
+    try {
+      if (window.__sollorClickSpy) return;
+      window.__sollorClickSpy = true;
+      document.addEventListener('click', function (e) {
+        try {
+          const t = e.target;
+          const a = t && t.closest ? t.closest('a') : null;
+          sLog('click: ' + (t ? t.tagName + '.' + String(t.className || '').slice(0, 30) : '?') +
+               ' href=' + (a ? a.getAttribute('href') : '-') +
+               ' target=' + (a ? a.getAttribute('target') : '-'));
+        } catch (err) {}
+      }, true);
+      const origOpen = window.open;
+      window.open = function (u, n, f) {
+        try { sLog('window.open: ' + u + ' name=' + n); } catch (e) {}
+        return origOpen ? origOpen.apply(window, arguments) : null;
+      };
+    } catch (e) {}
+  }
+
   function installAdWatcher() {
     if (adWatchInstalled) return;
     adWatchInstalled = true;
@@ -774,6 +797,9 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           for (let k = 0; k < kids.length && k < 8; k++) {
             const d = describe(kids[k]);
             if (d) sLog('adwatch: + ' + d);
+          }
+          if (n.tagName === 'IFRAME') {
+            sLog('adwatch: iframe added src=' + (n.src || ''));
           }
           if (n.tagName === 'VIDEO') {
             sLog('adwatch: video added src=' + (n.currentSrc || n.src || ''));
