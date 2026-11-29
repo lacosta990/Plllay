@@ -784,10 +784,21 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     try {
       new MutationObserver(onMutations).observe(document.documentElement, { childList: true, subtree: true });
     } catch (e) {}
-    const roots = collectShadowRoots();
-    for (let i = 0; i < roots.length; i++) {
-      try { new MutationObserver(onMutations).observe(roots[i], { childList: true, subtree: true }); } catch (e) {}
+    window.__adWatchRoots = new Set();
+    function observeRoots() {
+      try {
+        const roots = collectShadowRoots();
+        for (let i = 0; i < roots.length; i++) {
+          const r = roots[i];
+          if (window.__adWatchRoots.has(r)) continue;
+          window.__adWatchRoots.add(r);
+          try { new MutationObserver(onMutations).observe(r, { childList: true, subtree: true }); } catch (e) {}
+          try { sLog('adwatch: observe root #' + i); } catch (e) {}
+        }
+      } catch (e) {}
     }
+    observeRoots();
+    setInterval(observeRoots, 1500);
   }
 
   function setPlayerUiHidden(hide) {
