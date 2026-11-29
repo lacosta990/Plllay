@@ -25,10 +25,11 @@ const VIDEO_ACTIONS = {
     'probe': 'probe'
 };
 
-const SOLLOR_VER = '9.64';
+const SOLLOR_VER = '9.92';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
+    BASE + '/ads.js?v=' + SOLLOR_VER,
     BASE + '/sollor.js?v=' + SOLLOR_VER,
     BASE + '/cutter.js?v=' + SOLLOR_VER,
     BASE + '/plus.js?v=' + SOLLOR_VER,

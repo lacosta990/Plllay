@@ -2,15 +2,22 @@
 (function () {
     'use strict';
 
-    const SOLLOR_VER = '9.91';
+    const SOLLOR_VER = '9.92';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
-    // Скрипты лежат внутри APK: никакой сети, кэша и рассинхрона версий
-    const LOCAL = {
-        js: browser.runtime.getURL('page/sollor.js') + '?v=' + SOLLOR_VER,
-        gestures: browser.runtime.getURL('page/gestures.js') + '?v=' + SOLLOR_VER
+    // Скрипты грузим с сервера разом, затем берём из кэша (storage.local).
+    // Кнопка обновления скриптов перекачивает всё заново.
+    const CLOUD = {
+        js: BASE + '/sollor.js?v=' + SOLLOR_VER,
+        gestures: BASE + '/gestures.js?v=' + SOLLOR_VER,
+        ads: BASE + '/ads.js?v=' + SOLLOR_VER
     };
-    const JS_URLS = [LOCAL.js, LOCAL.gestures];
+    const LOCAL = {
+        js: browser.runtime.getURL('page/sollor.js'),
+        gestures: browser.runtime.getURL('page/gestures.js'),
+        ads: browser.runtime.getURL('page/ads.js')
+    };
+    const JS_URLS = [CLOUD.js, CLOUD.gestures, CLOUD.ads];
     const STORAGE_PREFIX = 'sollor_';
     const REFRESH = new URLSearchParams(location.search).get('sollor') === 'refresh';
 
@@ -32,9 +39,10 @@
     }
 
     async function fromCloud(url) {
-        const res = await fetch(url);
-        if (!res.ok) throw new Error('HTTP ' + res.status);
-        return await res.text();
+        // сеть — через фон (у content script нет прав на кросс-доменный fetch)
+        const r = await browser.runtime.sendMessage({ type: 'FETCH_TEXT', url: url });
+        if (!r || !r.ok) throw new Error((r && r.error) || 'FETCH_FAILED');
+        return r.text;
     }
 
     function insert(text, isCss) {
@@ -51,26 +59,44 @@
         } catch (e) { console.warn('[Sollor] insert:', e); }
     }
 
+    function localFor(url) {
+        if (url.indexOf('sollor.js') >= 0) return LOCAL.js;
+        if (url.indexOf('gestures.js') >= 0) return LOCAL.gestures;
+        if (url.indexOf('ads.js') >= 0) return LOCAL.ads;
+        return null;
+    }
+
     async function loadAndInject(url, isCss) {
+        // 1. кэш (если не просили обновление)
         if (!REFRESH) {
             const cached = await read(url);
             if (cached) { insert(cached, isCss); return; }
         }
+        // 2. сервер — основной источник
         try {
-            const text = await fromLocal(url);
+            const text = await fromCloud(url);
             await write(url, text);
             insert(text, isCss);
+            return;
         } catch (e) {
-            // Фолбэк: если версионированный URL ещё не залит — берём без ?v=
-            if (url.indexOf('?v=') > 0) {
+            // 3. резерв: без ?v=
+            try {
+                const plain = url.split('?')[0];
+                const text = await fromCloud(plain);
+                await write(url, text);
+                insert(text, isCss);
+                return;
+            } catch (e2) {}
+            // 4. резерв: вшитая в APK копия
+            const local = localFor(url);
+            if (local) {
                 try {
-                    const plain = url.split('?')[0];
-                    const text = await fromCloud(plain);
-                    await write(plain, text);
+                    const text = await fromLocal(local);
                     insert(text, isCss);
                     return;
-                } catch (e2) {}
+                } catch (e3) {}
             }
+            // 5. последний шанс — кэш
             const cached = await read(url);
             if (cached) insert(cached, isCss);
             else console.warn('[Sollor] не загрузилось:', url, e);
