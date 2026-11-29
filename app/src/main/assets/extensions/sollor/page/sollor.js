@@ -741,6 +741,55 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     return roots;
   }
 
+
+  // Наблюдаем за появлением элементов во время рекламы
+  let adWatchInstalled = false;
+  function installAdWatcher() {
+    if (adWatchInstalled) return;
+    adWatchInstalled = true;
+    const re = /(play|ad|promo|thumb|overlay|button)/i;
+    function describe(el) {
+      try {
+        const cls = String(el.className || '').slice(0, 40);
+        const tid = el.getAttribute('data-testid') || '';
+        if (!re.test(cls) && !re.test(tid)) return null;
+        const r = el.getBoundingClientRect();
+        let d = '?';
+        try { d = getComputedStyle(el).display; } catch (e) {}
+        return el.tagName + '.' + cls + ' t=' + tid +
+               ' ' + Math.round(r.width) + 'x' + Math.round(r.height) +
+               ' @' + Math.round(r.left) + ',' + Math.round(r.top) + ' d=' + d;
+      } catch (e) { return null; }
+    }
+    function onMutations(muts) {
+      for (let i = 0; i < muts.length; i++) {
+        const added = muts[i].addedNodes || [];
+        for (let j = 0; j < added.length; j++) {
+          const n = added[j];
+          if (!n || n.nodeType !== 1) continue;
+          const self = describe(n);
+          if (self) sLog('adwatch: + ' + self);
+          let kids = [];
+          try { kids = n.querySelectorAll('*'); } catch (e) {}
+          for (let k = 0; k < kids.length && k < 8; k++) {
+            const d = describe(kids[k]);
+            if (d) sLog('adwatch: + ' + d);
+          }
+          if (n.tagName === 'VIDEO') {
+            sLog('adwatch: video added src=' + (n.currentSrc || n.src || ''));
+          }
+        }
+      }
+    }
+    try {
+      new MutationObserver(onMutations).observe(document.documentElement, { childList: true, subtree: true });
+    } catch (e) {}
+    const roots = collectShadowRoots();
+    for (let i = 0; i < roots.length; i++) {
+      try { new MutationObserver(onMutations).observe(roots[i], { childList: true, subtree: true }); } catch (e) {}
+    }
+  }
+
   function setPlayerUiHidden(hide) {
     try {
       if (hide) {
