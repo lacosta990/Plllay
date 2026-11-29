@@ -50,6 +50,7 @@ class MainFragment : Fragment() {
     private var swipeAccum: Double = 0.0
     private val SWIPE_MIN_PX = 60f
     private val TAP_MAX_PX = 24f
+    private var lastProbeAt: Long = 0L
     private var seekBarVisible: Boolean = false
     private var seekBarLastPlaying: Boolean? = null
     private var lastSeekBarSentAt: Long = 0L
@@ -674,6 +675,13 @@ class MainFragment : Fragment() {
         if (position.isFinite()) sv.onPlayerPosition(position)
 
         val nowMs = System.currentTimeMillis()
+        // Проба каждые 3 секунды: не требует тапа и работает в любом режиме
+        val nowP = System.currentTimeMillis()
+        if (duration > 1.0 && nowP - lastProbeAt > 3000L) {
+            lastProbeAt = nowP
+            (requireActivity() as? MainActivity)
+                ?.sendTabCommand("probe", null, ownerTabId, ownerFrameId)
+        }
         val seekingNow = json.optBoolean("seeking", false)
         val pausedAllowed = allowPausedSync || pendingPaused != null
         val mutedAllowed = allowMutedSync || pendingMuted != null
