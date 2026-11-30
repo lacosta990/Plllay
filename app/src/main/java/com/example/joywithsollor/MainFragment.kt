@@ -490,8 +490,6 @@ class MainFragment : Fragment() {
     private fun placeScrubberInFullscreen() {
         val sv = scrubberView ?: return
         val d = resources.displayMetrics.density
-        val root = view ?: return
-        val w = (root.width).takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
 
         // Сторона и ширина колонок зависят ТОЛЬКО от режима, а не от момента измерения:
         // ландскейп в обычном фулскрине — две колонки (64+56dp),
@@ -759,9 +757,7 @@ class MainFragment : Fragment() {
 
     /** Полноэкранное состояние пришло со страницы (или от Gecko). */
     fun setPageFullscreen(fs: Boolean) {
-        view?.post {
-            if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays()
-        }
+        if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays()
         if (isPageFullscreen == fs) return
         isPageFullscreen = fs
         iconsInit = false
@@ -779,7 +775,8 @@ class MainFragment : Fragment() {
         // иначе на первом входе контейнер остаётся смещённым.
         // Размер контейнера не меняем, но даём странице событие resize,
         // иначе она не пересчитывает фулскрин-элемент.
-        view?.post { if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays() }
+        // Отступы — константы режима, измерения не нужны: можно расставлять сразу.
+        if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays()
         view?.post { pulseGeckoResize() }
     }
 
@@ -956,10 +953,7 @@ class MainFragment : Fragment() {
     }
 
     private fun applyBars() {
-        if (isPageFullscreen) {
-            view?.post { placeScrubberInFullscreen() }
-            view?.postDelayed({ if (isPageFullscreen) placeScrubberInFullscreen() }, 150)
-        } else renderOverlays()
+        if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays()
         val hidden = isBarsHidden
         val fs = isPageFullscreen
         val land = isLandscape
