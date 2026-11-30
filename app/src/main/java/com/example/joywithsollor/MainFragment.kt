@@ -548,7 +548,9 @@ class MainFragment : Fragment() {
         }
         val seekInset = scrubberInset + dp(160) + dp(60)  // до скраббера + скраббер + зазор
 
+        val screenW = resources.displayMetrics.widthPixels
         (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.width = dp(160)
             lp.gravity = (if (mirrored) Gravity.START else Gravity.END) or Gravity.TOP
             lp.leftMargin = if (mirrored) scrubberInset else 0
             lp.rightMargin = if (mirrored) 0 else scrubberInset
@@ -569,14 +571,20 @@ class MainFragment : Fragment() {
         }
 
         (seekBar?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.leftMargin = if (mirrored) seekInset else dp(60)
-            lp.rightMargin = if (mirrored) dp(60) else seekInset
+            // ширина = вся ширина видео минус зазоры слева/справа
+            val left = if (mirrored) seekInset else dp(60)
+            val right = if (mirrored) dp(60) else seekInset
+            lp.leftMargin = left
+            lp.rightMargin = right
             lp.bottomMargin = dp(60)
+            lp.width = (screenW - left - right).coerceAtLeast(dp(120))
             seekBar?.layoutParams = lp
         }
 
         renderOverlays()
         sv.resume()
+        SLog.d(TAG, "POS mirrored=$mirrored scrub=${sv.left}..${sv.right} seek=${seekBar?.left}..${seekBar?.right} " +
+                "vp=${videoProgress?.left}..${videoProgress?.right} screen=$screenW")
     }
 
     fun onVideoInfo(json: org.json.JSONObject, tabId: Long = -1L, frameId: Int = -1) {
