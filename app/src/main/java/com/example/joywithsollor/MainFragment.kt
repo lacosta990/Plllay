@@ -491,15 +491,65 @@ class MainFragment : Fragment() {
 
     private fun placeScrubberInFullscreen() {
         val sv = scrubberView ?: return
-        // Положение задано в разметке статично (gravity + margin).
-        // Здесь меняем ТОЛЬКО сторону: прижатие к левому или правому краю.
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+
+        // Три статичных набора отступов, без измерений и пересчётов:
+        // портрет-фулскрин / ландскейп нормальный / ландскейп clear view.
+        val barsW: Int
+        val controlBarInset: Int
+        val scrubInset: Int
+        val vpInset: Int
+        when {
+            !isLandscape -> {           // бары снизу, колонок нет
+                barsW = 0
+                controlBarInset = 0
+                scrubInset = 0
+                vpInset = 0
+            }
+            isBarsHidden -> {           // clear view: полоска у края, бар, скраббер
+                barsW = dp(56)
+                controlBarInset = dp(4)
+                scrubInset = dp(4 + 56)
+                vpInset = 0
+            }
+            else -> {                   // обычный: видео левее двух колонок (64+56)
+                barsW = dp(120)
+                controlBarInset = 0
+                scrubInset = dp(120)
+                vpInset = dp(120)
+            }
+        }
+
         (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             val g = (if (sv.sideLeft) Gravity.START else Gravity.END) or Gravity.TOP
-            if (lp.gravity != g) {
+            val mEnd = if (sv.sideLeft) 0 else scrubInset
+            val mStart = if (sv.sideLeft) scrubInset else 0
+            if (lp.gravity != g || lp.rightMargin != mEnd || lp.leftMargin != mStart) {
                 lp.gravity = g
+                lp.rightMargin = mEnd
+                lp.leftMargin = mStart
                 sv.layoutParams = lp
             }
         }
+
+        (videoProgress?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.gravity = Gravity.END or Gravity.TOP
+            lp.rightMargin = vpInset
+            videoProgress?.layoutParams = lp
+        }
+
+        (fsControlBar?.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
+            lp.marginEnd = controlBarInset
+            fsControlBar?.layoutParams = lp
+        }
+
+        (seekBar?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.rightMargin = vpInset + scrubInset + dp(20)
+            lp.leftMargin = dp(40)
+            seekBar?.layoutParams = lp
+        }
+
         renderOverlays()
         sv.resume()
     }
