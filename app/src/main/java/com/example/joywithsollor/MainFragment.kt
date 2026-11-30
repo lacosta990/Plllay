@@ -824,12 +824,13 @@ class MainFragment : Fragment() {
         if (scrolling) {
             scrubberOverlay?.visibility = View.GONE
             progressOverlay?.visibility = View.GONE
-        }
-        // вне фулскрина скраббер не показываем никогда
-        else if (isPageFullscreen && (scrubberView?.duration ?: 0.0) > 1.0) {
-            scrubberOverlay?.visibility = View.VISIBLE
+        } else if (isPageFullscreen) {
+            // Прокрутка закончилась — восстанавливаем ВСЮ геометрию,
+            // а не только скраббер: иначе вертикальная полоска остаётся скрытой.
+            placeScrubberInFullscreen()
         } else {
             scrubberOverlay?.visibility = View.GONE
+            progressOverlay?.visibility = View.GONE
         }
     }
 
