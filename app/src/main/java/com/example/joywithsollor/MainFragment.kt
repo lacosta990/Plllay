@@ -497,10 +497,11 @@ class MainFragment : Fragment() {
         val barsVisible = (controlBar?.visibility == View.VISIBLE) || (navBar?.visibility == View.VISIBLE)
         val barsOnLeft = barsVisible && ((controlBar?.takeIf { it.visibility == View.VISIBLE }?.left
             ?: navBar?.left ?: 0) < w / 2)
+        // Ширины колонок — константы (64dp/56dp): измеренные значения
+        // в момент входа ещё нулевые и давали скачок при следующем пересчёте.
         val barsW = if (barsVisible) {
-            ((controlBar?.takeIf { it.visibility == View.VISIBLE }?.width ?: 0) +
-                (navBar?.takeIf { it.visibility == View.VISIBLE }?.width ?: 0))
-                .takeIf { it > 0 } ?: (120 * d).toInt()
+            ((if (controlBar?.visibility == View.VISIBLE) (64 * d).toInt() else 0) +
+                (if (navBar?.visibility == View.VISIBLE) (56 * d).toInt() else 0))
         } else 0
 
         val scrubLeft = sv.sideLeft
@@ -511,7 +512,7 @@ class MainFragment : Fragment() {
 
         fun lpOf(v: View?): FrameLayout.LayoutParams? = v?.layoutParams as? FrameLayout.LayoutParams
 
-        val barW = (fsControlBar?.width ?: 0).takeIf { it > 0 } ?: (56 * d).toInt()
+        val barW = (56 * d).toInt()   // константа, чтобы не зависеть от момента измерения
         val vpW = (4 * d).toInt()
         // в clear view контролбар стоит ЛЕВЕЕ вертикальной полоски, чтобы не перекрывать её
         val clearShift = if (isBarsHidden) (vpW) else 0
