@@ -61,6 +61,8 @@ class MainFragment : Fragment() {
     private var allowMutedSync = true
     /** Иконки уже получили стартовое состояние для этого видео. */
     private var iconsInit = false
+    /** До этого момента оверлеи не показываем: раскладка ещё перестраивается. */
+    private var overlaysReadyAt: Long = 0L
     private var crashed: Boolean = false
     private var overlaysSuppressedUntil: Long = 0L
     private var progressOverlay: View? = null
@@ -370,7 +372,7 @@ class MainFragment : Fragment() {
 
     /** Единая отрисовка состояния оверлеев. */
     private fun renderOverlays() {
-        val fs = isPageFullscreen
+        val fs = isPageFullscreen && System.currentTimeMillis() >= overlaysReadyAt
         val clear = isBarsHidden
         val fadeA = if (controlsFaded) 0.15f else 1f
         // clear view: гаснут ВСЕ три по таймеру; обычный фулскрин: только горизонтальная
@@ -521,7 +523,8 @@ class MainFragment : Fragment() {
             lp.height = ViewGroup.LayoutParams.MATCH_PARENT
             lp.gravity = (if (scrubLeft) Gravity.START else Gravity.END) or Gravity.TOP
             lp.leftMargin = if (scrubLeft) (if (barsOnLeft) barsW else 0) else 0
-            lp.rightMargin = if (scrubLeft) 0 else baseRight + clearShift + barW
+            // barW учитываем ТОЛЬКО в clear view: в обычном режиме колонка уже в barsW
+            lp.rightMargin = if (scrubLeft) 0 else baseRight + (if (isBarsHidden) clearShift + barW else 0)
             lp.topMargin = 0
             lp.bottomMargin = 0
             sv.layoutParams = lp
@@ -552,7 +555,7 @@ class MainFragment : Fragment() {
             lp.gravity = Gravity.START or Gravity.BOTTOM
             lp.bottomMargin = bottom
             lp.leftMargin = (if (barsOnLeft) barsW else 0) + gap
-            lp.rightMargin = baseRight + clearShift + barW + gapFar + (if (!scrubLeft) scrubW else 0)
+            lp.rightMargin = baseRight + (if (isBarsHidden) clearShift + barW else 0) + gapFar + (if (!scrubLeft) scrubW else 0)
             lp.topMargin = 0
             seekBar?.layoutParams = lp
         }
@@ -760,6 +763,7 @@ class MainFragment : Fragment() {
 
     /** Полноэкранное состояние пришло со страницы (или от Gecko). */
     fun setPageFullscreen(fs: Boolean) {
+        overlaysReadyAt = System.currentTimeMillis() + 260
         if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays()
         if (isPageFullscreen == fs) return
         isPageFullscreen = fs
