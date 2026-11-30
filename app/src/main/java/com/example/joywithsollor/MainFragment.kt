@@ -492,8 +492,11 @@ class MainFragment : Fragment() {
         val sv = scrubberView ?: return
         val overlay = scrubberOverlay ?: return
         val d = resources.displayMetrics.density
-        val containerW = if (overlay.width > 0) overlay.width else resources.displayMetrics.widthPixels
-        val containerH = if (overlay.height > 0) overlay.height else resources.displayMetrics.heightPixels
+        // Размер берём у КОРНЯ, а не у самого оверлея: оверлей теперь
+        // равен области видео, и если читать его ширину, она тает с каждым входом.
+        val root = view ?: overlay.parent as? View
+        val containerW = (root?.width ?: 0).takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
+        val containerH = (root?.height ?: 0).takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
 
         // Ширина всех видимых колонок (с той стороны, куда их увели)
         var barsTotal = 0
