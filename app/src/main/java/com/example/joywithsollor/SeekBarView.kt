@@ -49,8 +49,7 @@ class SeekBarView @JvmOverloads constructor(
             }
             android.view.MotionEvent.ACTION_MOVE -> {
                 val f = (event.x.toDouble() / width.coerceAtLeast(1).toDouble()).coerceIn(0.0, 1.0)
-                progress = f
-                onSeek?.invoke(f, false)
+                progress = f          // только визуальный предпросмотр
                 return true
             }
             android.view.MotionEvent.ACTION_UP -> {
