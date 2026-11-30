@@ -491,80 +491,16 @@ class MainFragment : Fragment() {
 
     private fun placeScrubberInFullscreen() {
         val sv = scrubberView ?: return
-        val d = resources.displayMetrics.density
-
-        // Сторона и ширина колонок зависят ТОЛЬКО от режима, а не от момента измерения:
-        // ландскейп в обычном фулскрине — две колонки (64+56dp),
-        // ландскейп в clear view — один оверлейный бар (56dp),
-        // портрет — колонок нет (бары снизу).
-        val barsOnLeft = isLandscape && sv.sideLeft
-        val barsW = when {
-            !isLandscape -> 0
-            isBarsHidden -> (56 * d).toInt()
-            else -> (120 * d).toInt()
-        }
-
-        val scrubLeft = sv.sideLeft
-        val scrubW = (160 * d).toInt()
-        val gap = (40 * d).toInt()
-        val gapFar = (20 * d).toInt()
-        val bottom = (66 * d).toInt()
-
-        fun lpOf(v: View?): FrameLayout.LayoutParams? = v?.layoutParams as? FrameLayout.LayoutParams
-
-        val barW = (56 * d).toInt()   // константа, чтобы не зависеть от момента измерения
-        val vpW = (4 * d).toInt()
-        // в clear view контролбар стоит ЛЕВЕЕ вертикальной полоски, чтобы не перекрывать её
-        val clearShift = if (isBarsHidden) (vpW) else 0
-        val baseRight = if (!barsOnLeft) barsW else 0
-
-        lpOf(sv)?.let { lp ->
-            lp.width = scrubW
-            lp.height = ViewGroup.LayoutParams.MATCH_PARENT
-            lp.gravity = (if (scrubLeft) Gravity.START else Gravity.END) or Gravity.TOP
-            lp.leftMargin = if (scrubLeft) (if (barsOnLeft) barsW else 0) else 0
-            // barW учитываем ТОЛЬКО в clear view: в обычном режиме колонка уже в barsW
-            lp.rightMargin = if (scrubLeft) 0 else baseRight + (if (isBarsHidden) clearShift + barW else 0)
-            lp.topMargin = 0
-            lp.bottomMargin = 0
-            sv.layoutParams = lp
-        }
-
-        lpOf(videoProgress)?.let { lp ->
-            lp.width = vpW
-            lp.height = ViewGroup.LayoutParams.MATCH_PARENT
-            lp.gravity = Gravity.END or Gravity.TOP
-            lp.rightMargin = baseRight
-            lp.leftMargin = 0
-            videoProgress?.layoutParams = lp
-        }
-
-        fsControlBar?.let { cb ->
-            // сдвигаем бар левее вертикальной полоски, чтобы они не перекрывались
-            val lp = cb.layoutParams as? android.view.ViewGroup.MarginLayoutParams
-            if (lp != null) {
-                lp.marginEnd = if (isBarsHidden) vpW + (2 * d).toInt() else 0
-                cb.layoutParams = lp
+        // Положение задано в разметке статично (gravity + margin).
+        // Здесь меняем ТОЛЬКО сторону: прижатие к левому или правому краю.
+        (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            val g = (if (sv.sideLeft) Gravity.START else Gravity.END) or Gravity.TOP
+            if (lp.gravity != g) {
+                lp.gravity = g
+                sv.layoutParams = lp
             }
-            cb.translationX = 0f
         }
-
-        lpOf(seekBar)?.let { lp ->
-            lp.width = ViewGroup.LayoutParams.MATCH_PARENT
-            lp.height = (24 * d).toInt()
-            lp.gravity = Gravity.START or Gravity.BOTTOM
-            lp.bottomMargin = bottom
-            lp.leftMargin = (if (barsOnLeft) barsW else 0) + gap
-            lp.rightMargin = baseRight + (if (isBarsHidden) clearShift + barW else 0) + gapFar + (if (!scrubLeft) scrubW else 0)
-            lp.topMargin = 0
-            seekBar?.layoutParams = lp
-        }
-
-        // прогресс обновляем на каждом пакете отдельно
         renderOverlays()
-        SLog.d(TAG, "POS rootW=${view?.width} scr=${sv.left}..${sv.right} vp=${videoProgress?.left}..${videoProgress?.right} " +
-                "cb=${fsControlBar?.left}..${fsControlBar?.right} gv=${geckoView?.left}..${geckoView?.right} " +
-                "barsW=$barsW land=$isLandscape hidden=$isBarsHidden sideLeft=${sv.sideLeft}")
         sv.resume()
     }
 
