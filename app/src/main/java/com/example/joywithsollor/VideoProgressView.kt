@@ -17,8 +17,6 @@ class VideoProgressView @JvmOverloads constructor(
 
     private val density = resources.displayMetrics.density
     private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE2104C.toInt() }
-    // фон-дорожка: полоску видно даже при нулевом прогрессе
-    private val track = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x40FFFFFF }
 
     /** 0..1 */
     var progress: Double = 0.0
@@ -36,7 +34,6 @@ class VideoProgressView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), track)
         if (progress <= 0.0) return
         val h = (height * progress).toFloat()
         canvas.drawRect(0f, 0f, width.toFloat(), h, paint)

@@ -578,8 +578,10 @@ class MainFragment : Fragment() {
         }
 
         (seekBar?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.rightMargin = vpInset + scrubInset + dp(20)
-            lp.leftMargin = dp(40)
+            // слева 60dp, справа 60dp до скраббера, снизу 60dp
+            lp.rightMargin = scrubInset + dp(60)
+            lp.leftMargin = dp(60)
+            lp.bottomMargin = dp(60)
             seekBar?.layoutParams = lp
         }
 

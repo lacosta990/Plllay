@@ -92,7 +92,7 @@
     <!-- Оверлей фулскрина в скрытом состоянии: подложка + контрол-бар -->
     <FrameLayout android:id="@+id/fsOverlay" android:layout_width="match_parent"
         android:layout_height="match_parent" android:visibility="gone">
-        <View android:id="@+id/fsScrim" android:layout_width="128dp"
+        <View android:id="@+id/fsScrim" android:layout_width="280dp"
             android:layout_height="match_parent" android:layout_gravity="end"/>
         <LinearLayout android:id="@+id/fsControlBar" android:layout_width="64dp"
             android:layout_height="match_parent" android:layout_gravity="end"
