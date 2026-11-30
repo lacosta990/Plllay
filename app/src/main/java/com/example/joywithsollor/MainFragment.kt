@@ -59,6 +59,8 @@ class MainFragment : Fragment() {
     /** Иконки синхронизируем со страницей только в этих случаях. */
     private var allowPausedSync = true
     private var allowMutedSync = true
+    /** Иконки уже получили стартовое состояние для этого видео. */
+    private var iconsInit = false
     private var crashed: Boolean = false
     private var overlaysSuppressedUntil: Long = 0L
     private var progressOverlay: View? = null
@@ -624,6 +626,7 @@ class MainFragment : Fragment() {
         if (videoId.isNotEmpty()) {
             val incomingPaused = json.optBoolean("paused", true)
             if (ownerVideoId.isEmpty() || ownerStale) {
+                iconsInit = false
                 allowPausedSync = true
                 allowMutedSync = true
                 ownerVideoId = videoId
@@ -675,21 +678,16 @@ class MainFragment : Fragment() {
         if (position.isFinite()) sv.onPlayerPosition(position)
 
         val nowMs = System.currentTimeMillis()
-        // Проба каждые 3 секунды: не требует тапа и работает в любом режиме
-        val nowP = System.currentTimeMillis()
-        if (duration > 1.0 && nowP - lastProbeAt > 1000L) {
-            lastProbeAt = nowP
-            (requireActivity() as? MainActivity)
-                ?.sendTabCommand("probe", null, ownerTabId, ownerFrameId)
-        }
         if (!isPageFullscreen) {
             if (scrubberOverlay?.visibility == View.VISIBLE) scrubberOverlay?.visibility = View.GONE
             if (progressOverlay?.visibility == View.VISIBLE) progressOverlay?.visibility = View.GONE
             if (seekBar?.visibility == View.VISIBLE) seekBar?.visibility = View.GONE
         }
         val seekingNow = json.optBoolean("seeking", false)
-        val pausedAllowed = allowPausedSync || pendingPaused != null
-        val mutedAllowed = allowMutedSync || pendingMuted != null
+        // Иконки берём со страницы только при первом пакете для этого видео
+        // (вход в фулскрин, смена видео) или когда ждём подтверждения своего нажатия.
+        val pausedAllowed = !iconsInit || pendingPaused != null
+        val mutedAllowed = !iconsInit || pendingMuted != null
         val paused = if (json.has("paused")) json.optBoolean("paused") else null
         // Пока плеер перематывает, не трогаем иконки play/mute:
         // страница присылает промежуточные состояния (пауза/выкл. звук),
@@ -733,8 +731,7 @@ class MainFragment : Fragment() {
                 mismatchMuted = muted
             }
         }
-        allowPausedSync = false
-        allowMutedSync = false
+        iconsInit = true
         val rate = json.optDouble("rate", 1.0).toFloat()
         val buffering = json.optBoolean("buffering", false)
         val seekingFlag = json.optBoolean("seeking", false)
@@ -811,8 +808,7 @@ class MainFragment : Fragment() {
     fun setPageFullscreen(fs: Boolean) {
         if (isPageFullscreen == fs) return
         isPageFullscreen = fs
-        allowPausedSync = true
-        allowMutedSync = true
+        iconsInit = false
         // На входе в фулскрин доверяем странице: оптимистичные ожидания стары
         pendingPaused = null
         pendingMuted = null

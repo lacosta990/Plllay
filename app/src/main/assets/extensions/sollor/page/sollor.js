@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '9.97';
+window.__sollorLoaded = '9.98';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),

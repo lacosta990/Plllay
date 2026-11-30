@@ -2,7 +2,7 @@
 (function () {
     'use strict';
     if (window.__sollorAds) return;
-    window.__sollorAds = '1.3';
+    window.__sollorAds = '1.4';
 
     const AD_SELECTOR = [
         '[data-testid="ad-container"]',
@@ -25,8 +25,6 @@
         // заставка до старта
         '.unstarted-thumb,[data-testid="unstarted-thumb"]' +
         '{display:none !important;visibility:hidden !important}' +
-        // ОТЛАДКА: обводка всех элементов плеера — видно, что нарисовано кадром
-        '.video-wrapper *{outline:1px solid rgba(255,0,0,0.9) !important}' +
         // псевдоэлементы контейнеров плеера (часто рисуют иконку через ::before)
         '.video-wrapper::before,.video-wrapper::after,' +
         '.video-container::before,.video-container::after' +
@@ -46,16 +44,13 @@
 
     function collectRoots() {
         const roots = [document.head || document.documentElement];
-        (function walk(node) {
-            let kids = [];
-            try { kids = node.querySelectorAll('*'); } catch (e) { return; }
-            for (let i = 0; i < kids.length; i++) {
-                if (kids[i].shadowRoot) {
-                    roots.push(kids[i].shadowRoot);
-                    walk(kids[i].shadowRoot);
-                }
+        try {
+            // ищем только хосты теневых деревьев, без полного обхода
+            const hosts = document.querySelectorAll('*');
+            for (let i = 0; i < hosts.length; i++) {
+                if (hosts[i].shadowRoot) roots.push(hosts[i].shadowRoot);
             }
-        })(document);
+        } catch (e) {}
         return roots;
     }
 
@@ -86,6 +81,6 @@
                 roots[i].appendChild(st);
             }
         } catch (e) {}
-    }, 1000);
-    log('ads.js 1.3 loaded');
+    }, 3000);
+    log('ads.js 1.4 loaded');
 })();
