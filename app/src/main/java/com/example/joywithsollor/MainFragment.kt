@@ -706,6 +706,10 @@ class MainFragment : Fragment() {
         val position = json.optDouble("position", 0.0)
         sv.duration = if (duration.isFinite()) duration else 0.0
         if (position.isFinite()) sv.onPlayerPosition(position)
+        // Вертикальная полоска обновляется на КАЖДОМ пакете состояния,
+        // иначе она показывает значение, застывшее на момент пересчёта геометрии.
+        videoProgress?.progress =
+            if (duration > 1.0 && position.isFinite()) (position / duration).coerceIn(0.0, 1.0) else 0.0
 
         val nowMs = System.currentTimeMillis()
         if (!isPageFullscreen) {
