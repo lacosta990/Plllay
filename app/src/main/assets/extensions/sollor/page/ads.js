@@ -2,23 +2,9 @@
 (function () {
     'use strict';
     if (window.__sollorAds) return;
-    window.__sollorAds = '1.4';
-
-    const AD_SELECTOR = [
-        '[data-testid="ad-container"]',
-        '.ads-container',
-        '.rb-adman-ad-actions',
-        '[class*="adOverlay"]',
-        '[class*="AdOverlay"]',
-        '[class*="video_ads"]',
-        '[class*="VideoAds"]',
-        '[data-testid*="ad-"]',
-        '.video-ads',
-        '.ad-overlay'
-    ].join(',');
+    window.__sollorAds = '1.5';
 
     const CSS =
-        AD_SELECTOR + '{display:none !important;visibility:hidden !important;pointer-events:none !important}' +
         // дублирующий слой play
         '.playButton,.playButtonBackground,[class*="playButtonBackground"]' +
         '{display:none !important;visibility:hidden !important}' +
@@ -58,13 +44,7 @@
         if (window.__sollorAdsOff) return;
         const roots = collectRoots();
         for (let i = 0; i < roots.length; i++) applyTo(roots[i]);
-        // добиваем inline-стилями уже существующие элементы
-        try {
-            const nodes = document.querySelectorAll(AD_SELECTOR);
-            for (let i = 0; i < nodes.length; i++) {
-                nodes[i].style.setProperty('display', 'none', 'important');
-            }
-        } catch (e) {}
+
     }
 
     applyAll();
@@ -82,5 +62,5 @@
             }
         } catch (e) {}
     }, 3000);
-    log('ads.js 1.4 loaded');
+    log('ads.js 1.5 loaded');
 })();

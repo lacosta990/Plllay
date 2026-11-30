@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '9.98';
+window.__sollorLoaded = '10.0';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -727,6 +727,43 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     '[data-testid*="ad-"],.video-ads,.ad-overlay';
 
   const VK_UI_CSS = VK_UI_SELECTOR + '{display:none !important;visibility:hidden !important;pointer-events:none !important}';
+
+
+  // Фулскрин: настоящий или «поддельный» (CSS, видео на весь экран).
+  // Возвращает { on, video }.
+  function computeFullscreen() {
+    try {
+      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+      if (fsEl) {
+        let best = null, bestArea = 0;
+        const vids = fsEl.querySelectorAll ? fsEl.querySelectorAll('video') : [];
+        for (let i = 0; i < vids.length; i++) {
+          const r = vids[i].getBoundingClientRect();
+          const a = r.width * r.height;
+          if (a > bestArea) { bestArea = a; best = vids[i]; }
+        }
+        if (!best && fsEl.tagName === 'VIDEO') best = fsEl;
+        return { on: true, video: best, fake: false };
+      }
+      // поддельный фулскрин: нет Fullscreen API, но видео занимает почти весь экран
+      let best = null, bestArea = 0;
+      const all = document.querySelectorAll('video');
+      const vw = (window.innerWidth || 1) * (window.innerHeight || 1);
+      for (let i = 0; i < all.length; i++) {
+        const v = all[i];
+        if (v.closest && v.closest('[data-testid="ad-container"], .ads-container')) continue;
+        let cs = null;
+        try { cs = getComputedStyle(v); } catch (e) {}
+        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) continue;
+        const r = v.getBoundingClientRect();
+        const a = r.width * r.height;
+        if (a > bestArea) { bestArea = a; best = v; }
+      }
+      const ratio = vw > 0 ? bestArea / vw : 0;
+      if (best && ratio > 0.8) return { on: true, video: best, fake: true };
+      return { on: false, video: null, fake: false };
+    } catch (e) { return { on: false, video: null, fake: false }; }
+  }
 
   function collectShadowRoots() {
     const roots = [];
@@ -2261,7 +2298,23 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       window.addEventListener(ev, schedulePos, { passive: true });
     });
     document.addEventListener('scroll', schedulePos, { passive: true, capture: true });
-    document.addEventListener('fullscreenchange', function () {
+    // Следим за сменой фулскрина, включая «поддельный» и авто-выход после рекламы
+  (function watchFullscreen() {
+    let last = null;
+    function tick() {
+      try {
+        const st = computeFullscreen();
+        if (st.on !== last) {
+          last = st.on;
+          document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: st.on } }));
+        }
+      } catch (e) {}
+    }
+    setInterval(tick, 500);
+    tick();
+  })();
+
+  document.addEventListener('fullscreenchange', function () {
       // Выход из фулскрина: не доверяем старому хосту
       if (!document.fullscreenElement && !document.webkitFullscreenElement) host = null;
       schedulePos();

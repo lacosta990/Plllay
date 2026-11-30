@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const SOLLOR_VER = '9.98';
+    const SOLLOR_VER = '10.0';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection-v2';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
     // Скрипты грузим с сервера разом, затем берём из кэша (storage.local).
