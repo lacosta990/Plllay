@@ -367,9 +367,26 @@ class MainFragment : Fragment() {
         fsControlBar, fsScrim, seekBar
     )
 
+    /** Единая отрисовка состояния оверлеев. */
+    private fun renderOverlays() {
+        val fs = isPageFullscreen
+        val clear = isBarsHidden
+        val fadeA = if (controlsFaded) 0.15f else 1f
+        // скраббер и вертикальный прогресс в clear view гаснут, в обычном фулскрине — нет
+        scrubberOverlay?.alpha = if (!fs) 0f else if (clear) 0.15f else 1f
+        progressOverlay?.alpha = if (!fs) 0f else if (clear) 0.15f else 1f
+        // горизонтальная полоса гаснет и в обычном фулскрине
+        seekBar?.alpha = if (!fs) 0f else fadeA
+        // видимость: только в фулскрине
+        val v = if (fs) View.VISIBLE else View.GONE
+        if (scrubberOverlay?.visibility != v) scrubberOverlay?.visibility = v
+        if (progressOverlay?.visibility != v) progressOverlay?.visibility = v
+    }
+
     private fun applyControlsAlpha(alpha: Float, faded: Boolean) {
         if (!isPageFullscreen) return
         controlsFaded = faded
+        renderOverlays()
         controlTargets().forEach { v ->
             v ?: return@forEach
             if (v === fsControlBar || v === fsScrim) {
@@ -379,10 +396,8 @@ class MainFragment : Fragment() {
                 v.alpha = alpha
             }
         }
-        // скраббер затухает только в clear view
-        scrubberOverlay?.alpha = if (isBarsHidden) alpha else 1f
-        // вертикальный прогресс не затухает никогда
-        progressOverlay?.alpha = 1f
+        // скраббер/вертикальный прогресс/нижние бары не затухают:
+        // в clear view их прозрачность задаёт renderOverlays()
         controlBar?.alpha = 1f
         navBar?.alpha = 1f
     }
@@ -451,26 +466,10 @@ class MainFragment : Fragment() {
             pendingSeekFrac = null
             sb.progress = stateFrac
         }
-        if (!isPageFullscreen) { hideSeekBarNow(); return }
-        seekBarVisible = true
-        sb.visibility = View.VISIBLE
-
-        // прозрачностью и видимостью полосы управляет режим и общее затухание
+        seekBarVisible = isPageFullscreen
     }
 
-    /** Прячем оверлеи на время смены режима, чтобы не было мигания. */
-    private fun suppressOverlays(ms: Long) {
-        overlaysSuppressedUntil = System.currentTimeMillis() + ms
-        scrubberOverlay?.visibility = View.GONE
-        progressOverlay?.visibility = View.GONE
-        seekBar?.visibility = View.GONE
-        view?.postDelayed({
-            if (isPageFullscreen) {
-                placeScrubberInFullscreen()
-                if (seekBarVisible) seekBar?.visibility = View.VISIBLE
-            }
-        }, ms + 20)
-    }
+    private fun suppressOverlays(ms: Long) { /* подавление не нужно: только прозрачность */ }
 
     /** Скраббер в фулскрине: учитываем ширину видимых колонок (бар/навбар). */
 
@@ -490,142 +489,61 @@ class MainFragment : Fragment() {
 
     private fun placeScrubberInFullscreen() {
         val sv = scrubberView ?: return
-        val overlay = scrubberOverlay ?: return
         val d = resources.displayMetrics.density
-        // Размер берём у КОРНЯ, а не у самого оверлея: оверлей теперь
-        // равен области видео, и если читать его ширину, она тает с каждым входом.
-        val root = view ?: overlay.parent as? View
-        val containerW = (root?.width ?: 0).takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
-        val containerH = (root?.height ?: 0).takeIf { it > 0 } ?: resources.displayMetrics.heightPixels
+        val root = view ?: return
+        val w = (root.width).takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
 
-        // Ширина всех видимых колонок (с той стороны, куда их увели)
-        var barsTotal = 0
-        if (isLandscape) {
-            if (controlBar?.visibility == View.VISIBLE) {
-                barsTotal += (controlBar?.width ?: 0).takeIf { it > 0 } ?: (64 * d).toInt()
-            }
-            if (navBar?.visibility == View.VISIBLE) {
-                barsTotal += (navBar?.width ?: 0).takeIf { it > 0 } ?: (56 * d).toInt()
-            }
-            if (isBarsHidden) {
-                barsTotal += (fsControlBar?.width ?: 0).takeIf { it > 0 } ?: (56 * d).toInt()
-            }
-        } else if (isBarsHidden) {
-            barsTotal = 0
+        // Сторона баров — по их реальным координатам
+        val barsVisible = (controlBar?.visibility == View.VISIBLE) || (navBar?.visibility == View.VISIBLE)
+        val barsOnLeft = barsVisible && ((controlBar?.takeIf { it.visibility == View.VISIBLE }?.left
+            ?: navBar?.left ?: 0) < w / 2)
+        val barsW = if (barsVisible) {
+            ((controlBar?.takeIf { it.visibility == View.VISIBLE }?.width ?: 0) +
+                (navBar?.takeIf { it.visibility == View.VISIBLE }?.width ?: 0))
+                .takeIf { it > 0 } ?: (120 * d).toInt()
+        } else 0
+
+        val scrubLeft = sv.sideLeft
+        val scrubW = (160 * d).toInt()
+        val gap = (40 * d).toInt()
+        val gapFar = (20 * d).toInt()
+        val bottom = (66 * d).toInt()
+
+        fun lpOf(v: View?): FrameLayout.LayoutParams? = v?.layoutParams as? FrameLayout.LayoutParams
+
+        lpOf(sv)?.let { lp ->
+            lp.width = scrubW
+            lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+            lp.gravity = (if (scrubLeft) Gravity.START else Gravity.END) or Gravity.TOP
+            lp.leftMargin = if (scrubLeft) (if (barsOnLeft) barsW else 0) else 0
+            lp.rightMargin = if (scrubLeft) 0 else (if (!barsOnLeft) barsW else 0)
+            lp.topMargin = 0
+            lp.bottomMargin = 0
+            sv.layoutParams = lp
         }
 
-        // С какой стороны реально стоят колонки — по их координатам, а не по RTL
-        val barsOnLeft = (controlBar?.visibility == View.VISIBLE &&
-            (controlBar?.left ?: 0) < containerW / 2) ||
-            (navBar?.visibility == View.VISIBLE &&
-                (navBar?.left ?: 0) < containerW / 2 && (controlBar?.visibility != View.VISIBLE))
-        val videoLeft = if (barsOnLeft) barsTotal else 0
-        val videoWidth = (containerW - barsTotal).coerceAtLeast((120 * d).toInt())
-
-        val gv = geckoView
-        val videoTop = gv?.top ?: 0
-        val videoH = (gv?.height ?: 0).takeIf { it > 0 } ?: containerH
-
-        // === Геометрия через контейнеры (как у fsControlBar): считаем ОДИН прямоугольник ===
-        // Дети прижаты к краям контейнера через layout_gravity, без ручных отступов.
-        val rectW = videoWidth
-        val rectH = videoH
-        val rectLeft = videoLeft
-        val rectTop = videoTop
-
-        fun applyRect(v: View?) {
-            val lp = v?.layoutParams as? FrameLayout.LayoutParams ?: return
-            if (lp.width == rectW && lp.height == rectH &&
-                lp.leftMargin == rectLeft && lp.topMargin == rectTop) return
-            lp.width = rectW
-            lp.height = rectH
-            lp.leftMargin = rectLeft
-            lp.topMargin = rectTop
-            lp.gravity = Gravity.START
-            v.layoutParams = lp
-        }
-        applyRect(overlay)
-        applyRect(progressOverlay)
-
-        // Скраббер: прижат к нужному краю контейнера-области видео
-        val lpSv = sv.layoutParams as? FrameLayout.LayoutParams
-        if (lpSv != null) {
-            val targetGravity = if (sv.sideLeft) Gravity.START else Gravity.END
-            val w = (160 * d).toInt()
-            if (lpSv.width != w || lpSv.height != ViewGroup.LayoutParams.MATCH_PARENT ||
-                lpSv.gravity != (targetGravity or Gravity.TOP) ||
-                lpSv.leftMargin != 0 || lpSv.topMargin != 0) {
-                lpSv.width = w
-                lpSv.height = ViewGroup.LayoutParams.MATCH_PARENT
-                lpSv.gravity = targetGravity or Gravity.TOP
-                lpSv.leftMargin = 0
-                lpSv.topMargin = 0
-                sv.layoutParams = lpSv
-            }
+        lpOf(videoProgress)?.let { lp ->
+            lp.width = (4 * d).toInt()
+            lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+            lp.gravity = Gravity.END or Gravity.TOP
+            lp.rightMargin = if (!barsOnLeft) barsW else 0
+            lp.leftMargin = 0
+            videoProgress?.layoutParams = lp
         }
 
-        // Вертикальный прогресс: прижат к правому краю области видео
-        videoProgress?.progress = if (sv.duration > 0) sv.position / sv.duration else 0.0
-        videoProgress?.let { pv ->
-            val lp = pv.layoutParams as? FrameLayout.LayoutParams ?: return@let
-            val w = (4 * d).toInt()
-            if (lp.width != w || lp.height != ViewGroup.LayoutParams.MATCH_PARENT ||
-                lp.gravity != (Gravity.END or Gravity.TOP)) {
-                lp.width = w
-                lp.height = ViewGroup.LayoutParams.MATCH_PARENT
-                lp.gravity = Gravity.END or Gravity.TOP
-                lp.leftMargin = 0
-                lp.topMargin = 0
-                pv.layoutParams = lp
-            }
+        lpOf(seekBar)?.let { lp ->
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+            lp.height = (24 * d).toInt()
+            lp.gravity = Gravity.START or Gravity.BOTTOM
+            lp.bottomMargin = bottom
+            lp.leftMargin = (if (barsOnLeft) barsW else 0) + gap
+            lp.rightMargin = (if (!barsOnLeft) barsW else 0) + gapFar + (if (!scrubLeft) scrubW else 0)
+            lp.topMargin = 0
+            seekBar?.layoutParams = lp
         }
 
-        // Горизонтальная полоса: прижата к низу области видео, отступы заданы один раз
-        seekBar?.let { sb ->
-            val lp = sb.layoutParams as? FrameLayout.LayoutParams
-            if (lp != null) {
-                val gapNear = (40 * d).toInt()
-                val gapFar = ((160 * d) + (20 * d)).toInt()
-                val left = if (sv.sideLeft) gapFar else gapNear
-                val right = if (sv.sideLeft) gapNear else gapFar
-                val bottom = (66 * d).toInt()
-                if (lp.leftMargin != left || lp.rightMargin != right || lp.bottomMargin != bottom ||
-                    lp.gravity != (Gravity.START or Gravity.BOTTOM)) {
-                    lp.width = ViewGroup.LayoutParams.MATCH_PARENT
-                    lp.height = (24 * d).toInt()
-                    lp.gravity = Gravity.START or Gravity.BOTTOM
-                    lp.leftMargin = left
-                    lp.rightMargin = right
-                    lp.bottomMargin = bottom
-                    lp.topMargin = 0
-                    sb.layoutParams = lp
-                }
-            }
-        }
-
-        progressOverlay?.visibility = when {
-            !isPageFullscreen -> View.GONE
-            isBarsHidden -> View.GONE
-            System.currentTimeMillis() < overlaysSuppressedUntil -> View.GONE
-            else -> View.VISIBLE
-        }
-        view?.post {
-            val po = progressOverlay
-            val pv = videoProgress
-            SLog.d(TAG, "PROG ov=${po?.visibility} ovRect=${po?.left},${po?.top},${po?.width}x${po?.height} " +
-                    "barVis=${pv?.visibility} barRect=${pv?.left},${pv?.top},${pv?.width}x${pv?.height} " +
-                    "barAlpha=${pv?.alpha} root=${view?.width}x${view?.height} fs=$isPageFullscreen hidden=$isBarsHidden")
-        }
-        // Вертикальная полоска живёт у правого края, а скраббер лежит сверху
-        // и перекрывает её — поднимаем прогресс наверх.
-        if (progressOverlay?.visibility == View.VISIBLE) {
-            progressOverlay?.bringToFront()
-            if (android.os.Build.VERSION.SDK_INT >= 21) progressOverlay?.elevation = 20f
-        }
-
-        if (System.currentTimeMillis() >= overlaysSuppressedUntil) {
-            overlay.visibility = View.VISIBLE
-        }
+        // прогресс обновляем на каждом пакете отдельно
+        renderOverlays()
         sv.resume()
     }
 
@@ -712,11 +630,7 @@ class MainFragment : Fragment() {
             if (duration > 1.0 && position.isFinite()) (position / duration).coerceIn(0.0, 1.0) else 0.0
 
         val nowMs = System.currentTimeMillis()
-        if (!isPageFullscreen) {
-            if (scrubberOverlay?.visibility == View.VISIBLE) scrubberOverlay?.visibility = View.GONE
-            if (progressOverlay?.visibility == View.VISIBLE) progressOverlay?.visibility = View.GONE
-            if (seekBar?.visibility == View.VISIBLE) seekBar?.visibility = View.GONE
-        }
+        renderOverlays()
         val seekingNow = json.optBoolean("seeking", false)
         // Иконки берём со страницы только при первом пакете для этого видео
         // (вход в фулскрин, смена видео) или когда ждём подтверждения своего нажатия.
@@ -824,28 +738,13 @@ class MainFragment : Fragment() {
     }
 
     /** Скролл страницы: скраббер временно убираем, данные не трогаем. */
-    fun onPageScroll(scrolling: Boolean) {
-        if (scrolling) {
-            scrubberOverlay?.visibility = View.GONE
-            progressOverlay?.visibility = View.GONE
-        } else if (isPageFullscreen) {
-            // Прокрутка закончилась — восстанавливаем ВСЮ геометрию,
-            // а не только скраббер: иначе вертикальная полоска остаётся скрытой.
-            placeScrubberInFullscreen()
-        } else {
-            scrubberOverlay?.visibility = View.GONE
-            progressOverlay?.visibility = View.GONE
-        }
-    }
-
+    fun onPageScroll(scrolling: Boolean) { /* прокрутка больше не влияет на оверлеи */ }
 
     /** Полноэкранное состояние пришло со страницы (или от Gecko). */
     fun setPageFullscreen(fs: Boolean) {
-        suppressOverlays(180)
-        // Первый проход — когда раскладка уже посчитана (иначе ширина корня = 0
-        // и прогресс остаётся за кадром до следующего пересчёта).
-        view?.post { if (isPageFullscreen) placeScrubberInFullscreen() }
-        view?.postDelayed({ if (isPageFullscreen) placeScrubberInFullscreen() }, 220)
+        view?.post {
+            if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays()
+        }
         if (isPageFullscreen == fs) return
         isPageFullscreen = fs
         iconsInit = false
@@ -863,7 +762,7 @@ class MainFragment : Fragment() {
         // иначе на первом входе контейнер остаётся смещённым.
         // Размер контейнера не меняем, но даём странице событие resize,
         // иначе она не пересчитывает фулскрин-элемент.
-        suppressOverlays(250)
+        view?.post { if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays() }
         view?.post { pulseGeckoResize() }
     }
 
@@ -1040,7 +939,7 @@ class MainFragment : Fragment() {
     }
 
     private fun applyBars() {
-        if (overlaysSuppressedUntil == 0L) suppressOverlays(120)
+        if (isPageFullscreen) view?.post { placeScrubberInFullscreen() } else renderOverlays()
         val hidden = isBarsHidden
         val fs = isPageFullscreen
         val land = isLandscape
