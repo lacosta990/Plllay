@@ -566,21 +566,25 @@ class MainFragment : Fragment() {
             }
         }
 
+        // При отзеркаливании бары слева — значит видео занимает правую часть,
+        // и вертикальная полоска должна стоять у правого края ЭКРАНА.
+        val mirrored = sv.sideLeft
         (videoProgress?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.gravity = Gravity.END or Gravity.TOP
-            lp.rightMargin = vpInset
+            lp.gravity = (if (mirrored) Gravity.END else Gravity.END) or Gravity.TOP
+            lp.rightMargin = if (mirrored) 0 else vpInset
             videoProgress?.layoutParams = lp
         }
 
         (fsControlBar?.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
-            lp.marginEnd = controlBarInset
+            lp.marginEnd = if (mirrored) 0 else controlBarInset
+            lp.marginStart = if (mirrored) controlBarInset else 0
             fsControlBar?.layoutParams = lp
         }
 
         (seekBar?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            // слева 60dp, справа 60dp до скраббера, снизу 60dp
-            lp.rightMargin = scrubInset + dp(60)
-            lp.leftMargin = dp(60)
+            // 60dp со стороны, где скраббер, и 60dp с противоположной; снизу 60dp
+            lp.leftMargin = if (mirrored) scrubInset + dp(60) else dp(60)
+            lp.rightMargin = if (mirrored) dp(60) else scrubInset + dp(60)
             lp.bottomMargin = dp(60)
             seekBar?.layoutParams = lp
         }
