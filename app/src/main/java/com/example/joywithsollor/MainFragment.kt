@@ -837,6 +837,10 @@ class MainFragment : Fragment() {
     /** Полноэкранное состояние пришло со страницы (или от Gecko). */
     fun setPageFullscreen(fs: Boolean) {
         suppressOverlays(180)
+        // Первый проход — когда раскладка уже посчитана (иначе ширина корня = 0
+        // и прогресс остаётся за кадром до следующего пересчёта).
+        view?.post { if (isPageFullscreen) placeScrubberInFullscreen() }
+        view?.postDelayed({ if (isPageFullscreen) placeScrubberInFullscreen() }, 220)
         if (isPageFullscreen == fs) return
         isPageFullscreen = fs
         iconsInit = false
