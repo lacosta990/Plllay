@@ -271,7 +271,16 @@ class ScrubberView @JvmOverloads constructor(
         }
     }
 
+    /** Ширина видимой ленты у края вью (точка старта и тики). */
+    private val tapeStripDp = 48f
+
+    private fun inTapeStrip(x: Float): Boolean =
+        if (sideLeft) x <= dp(tapeStripDp) else x >= width - dp(tapeStripDp)
+
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        if (event.actionMasked == MotionEvent.ACTION_DOWN && !inTapeStrip(event.x)) {
+            return false
+        }
         if (duration <= 0.0) return false
 
         // Полосу проверяем ТОЛЬКО при касании: дальше жест наш,

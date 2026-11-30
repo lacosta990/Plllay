@@ -571,8 +571,10 @@ class MainFragment : Fragment() {
             // от краёв видео: слева 60, справа 60 + ширина скраббера
             val w = (videoW - gap - (gap + scrubW)).coerceAtLeast(dp(120))
             lp.width = w
-            lp.leftMargin = (if (mirrored) barsW else 0) + gap
-            lp.rightMargin = (if (mirrored) 0 else barsW) + gap + (if (!mirrored) scrubW else 0)
+            // зазор считаем до видимой ленты скраббера: 32dp внутри его вью
+            val tapeInset = dp(32)
+            lp.leftMargin = (if (mirrored) barsW else 0) + gap + (if (mirrored) tapeInset else 0)
+            lp.rightMargin = (if (mirrored) 0 else barsW) + gap + (if (!mirrored) tapeInset else 0)
             lp.bottomMargin = gap
             seekBar?.layoutParams = lp
         }
