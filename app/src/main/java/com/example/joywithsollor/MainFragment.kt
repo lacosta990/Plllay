@@ -605,6 +605,12 @@ class MainFragment : Fragment() {
             System.currentTimeMillis() < overlaysSuppressedUntil -> View.GONE
             else -> View.VISIBLE
         }
+        // Вертикальная полоска живёт у правого края, а скраббер лежит сверху
+        // и перекрывает её — поднимаем прогресс наверх.
+        if (progressOverlay?.visibility == View.VISIBLE) {
+            progressOverlay?.bringToFront()
+            if (android.os.Build.VERSION.SDK_INT >= 21) progressOverlay?.elevation = 20f
+        }
 
         if (System.currentTimeMillis() >= overlaysSuppressedUntil) {
             overlay.visibility = View.VISIBLE
