@@ -63,6 +63,10 @@ class MainFragment : Fragment() {
     private var iconsInit = false
     /** До этого момента оверлеи не показываем: раскладка ещё перестраивается. */
     private var overlaysReadyAt: Long = 0L
+    private var seekBarFaded = false
+    private var seekBarFadeScheduled = false
+    private var clearFaded = false
+    private var clearFadeScheduled = false
     private var crashed: Boolean = false
     private var overlaysSuppressedUntil: Long = 0L
     private var progressOverlay: View? = null
@@ -325,8 +329,8 @@ class MainFragment : Fragment() {
         renderIcons()
 
         scrubberView?.onSeekStart = {
-            revealControls(videoPaused == false)
             scrubberOverlay?.visibility = View.VISIBLE
+            if (isBarsHidden && !clearFaded) scheduleFadeTimers(videoPaused == false)
         }
         scrubberView?.onSeek = { time ->
             val dur = scrubberView?.duration ?: 0.0
@@ -360,10 +364,48 @@ class MainFragment : Fragment() {
     /** Данные о видео из страницы: позиция, длительность, прямоугольник. */
 
     // ===== Автозатухание контролов в фулскрине =====
-    private var fadeScheduled = false
-    private val fadeControlsRunnable = Runnable {
-        fadeScheduled = false
-        applyControlsAlpha(0.15f, faded = true)
+    // Горизонтальная полоса гаснет сама (обычный фулскрин)
+    private val fadeSeekBarRunnable = Runnable {
+        seekBarFadeScheduled = false
+        seekBarFaded = true
+        renderOverlays()
+    }
+    // Clear view: гаснут все три вместе
+    private val fadeClearRunnable = Runnable {
+        clearFadeScheduled = false
+        clearFaded = true
+        renderOverlays()
+    }
+
+    private fun cancelFadeTimers() {
+        view?.removeCallbacks(fadeSeekBarRunnable)
+        view?.removeCallbacks(fadeClearRunnable)
+        seekBarFadeScheduled = false
+        clearFadeScheduled = false
+    }
+
+    /** Полный возврат видимости (тап по видео). */
+    private fun revealAll() {
+        cancelFadeTimers()
+        seekBarFaded = false
+        clearFaded = false
+        controlsFaded = false
+        renderOverlays()
+    }
+
+    /** Отсчёт таймера ухода заново от текущего момента. */
+    private fun scheduleFadeTimers(playing: Boolean) {
+        if (!isPageFullscreen || !playing) return
+        cancelFadeTimers()
+        if (isBarsHidden) {
+            if (!clearFaded) {
+                clearFadeScheduled = true
+                view?.postDelayed(fadeClearRunnable, 3000)
+            }
+        } else if (!seekBarFaded) {
+            seekBarFadeScheduled = true
+            view?.postDelayed(fadeSeekBarRunnable, 3000)
+        }
     }
 
     private fun controlTargets(): List<View?> = listOf(
@@ -374,58 +416,49 @@ class MainFragment : Fragment() {
     private fun renderOverlays() {
         val fs = isPageFullscreen && System.currentTimeMillis() >= overlaysReadyAt
         val clear = isBarsHidden
-        val fadeA = if (controlsFaded) 0.15f else 1f
-        // clear view: гаснут ВСЕ три по таймеру; обычный фулскрин: только горизонтальная
-        scrubberOverlay?.alpha = if (!fs) 0f else if (clear) fadeA else 1f
-        progressOverlay?.alpha = if (!fs) 0f else if (clear) fadeA else 1f
-        seekBar?.alpha = if (!fs) 0f else fadeA
+        // обычный фулскрин: скраббер и вертикальный НЕ гаснут, горизонтальная — по своему таймеру
+        // clear view: все три гаснут вместе
+        scrubberOverlay?.alpha = when {
+            !fs -> 0f
+            clear -> if (clearFaded) 0.15f else 1f
+            else -> 1f
+        }
+        progressOverlay?.alpha = when {
+            !fs -> 0f
+            clear -> if (clearFaded) 0.15f else 1f
+            else -> 1f
+        }
+        seekBar?.alpha = when {
+            !fs -> 0f
+            clear -> if (clearFaded) 0.15f else 1f
+            else -> if (seekBarFaded) 0.15f else 1f
+        }
         // видимость: только в фулскрине
         val v = if (fs) View.VISIBLE else View.GONE
         if (scrubberOverlay?.visibility != v) scrubberOverlay?.visibility = v
         if (progressOverlay?.visibility != v) progressOverlay?.visibility = v
     }
 
-    private fun applyControlsAlpha(alpha: Float, faded: Boolean) {
-        if (!isPageFullscreen) return
-        controlsFaded = faded
-        renderOverlays()
-        controlTargets().forEach { v ->
-            v ?: return@forEach
-            if (v === fsControlBar || v === fsScrim) {
-                // контролбар и его подложка гаснут плавно
-                v.animate().alpha(alpha).setDuration(if (faded) 320L else 160L).start()
-            } else {
-                v.alpha = alpha
-            }
-        }
-        // скраббер/вертикальный прогресс/нижние бары не затухают:
-        // в clear view их прозрачность задаёт renderOverlays()
-        controlBar?.alpha = 1f
-        navBar?.alpha = 1f
-    }
-
-    /** Показываем контролы полностью и (если играет) снова запускаем таймер. */
+    /** Полный возврат видимости и отсчёт таймеров заново. */
     private fun revealControls(playing: Boolean) {
-        view?.removeCallbacks(fadeControlsRunnable)
-        fadeScheduled = false
-        applyControlsAlpha(1f, faded = false)
-        if (isPageFullscreen && (playing || isBarsHidden)) {
-            fadeScheduled = true
-            view?.postDelayed(fadeControlsRunnable, 3000)
-        }
+        revealAll()
+        scheduleFadeTimers(playing)
     }
 
     private fun updateControlsFade(paused: Boolean?, buffering: Boolean) {
-        if (!isPageFullscreen) { view?.removeCallbacks(fadeControlsRunnable); applyControlsAlpha(1f, false); return }
+        if (!isPageFullscreen) {
+            cancelFadeTimers()
+            seekBarFaded = false
+            clearFaded = false
+            renderOverlays()
+            return
+        }
         if (buffering || paused == true) {
-            // пауза/буферизация НЕ меняют прозрачность: если были прозрачными — остаются,
-            // если видимыми — остаются видимыми, а отсчёт пойдёт после старта
-            view?.removeCallbacks(fadeControlsRunnable)
-            fadeScheduled = false
-        } else if (!controlsFaded && !fadeScheduled) {
-            // таймер ставим один раз, иначе каждое сообщение его сбрасывает
-            fadeScheduled = true
-            view?.postDelayed(fadeControlsRunnable, 3000)
+            // пауза/буферизация: прозрачность НЕ меняется, отсчёт останавливается
+            cancelFadeTimers()
+        } else if (!seekBarFadeScheduled && !clearFadeScheduled) {
+            // играет: отсчёт начинается заново
+            scheduleFadeTimers(true)
         }
     }
 
@@ -938,7 +971,7 @@ class MainFragment : Fragment() {
                 "seek=${seekBar?.visibility}/a${seekBar?.alpha} " +
                 "scr=${scrubberOverlay?.visibility}/a${scrubberOverlay?.alpha} " +
                 "ctrl=${controlBar?.visibility}/a${controlBar?.alpha} " +
-                "faded=$controlsFaded scheduled=$fadeScheduled")
+                "clearFaded=$clearFaded seekFaded=$seekBarFaded")
     }
 
     private fun logUi(where: String) {
