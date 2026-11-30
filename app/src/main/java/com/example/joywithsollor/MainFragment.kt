@@ -61,6 +61,8 @@ class MainFragment : Fragment() {
     private var allowMutedSync = true
     /** Иконки уже получили стартовое состояние для этого видео. */
     private var iconsInit = false
+    /** Единый флаг стороны: true — бары и скраббер слева. */
+    private var barsOnLeft = false
     /** До этого момента оверлеи не показываем: раскладка ещё перестраивается. */
     private var overlaysReadyAt: Long = 0L
     private var seekBarFaded = false
@@ -274,9 +276,9 @@ class MainFragment : Fragment() {
                 .commit()
         }
         scrubberButton?.setOnClickListener {
-            val sv = scrubberView ?: return@setOnClickListener
-            val newSideLeft = !sv.sideLeft
-            sv.sideLeft = newSideLeft
+            val newSideLeft = !barsOnLeft
+            barsOnLeft = newSideLeft
+            scrubberView?.sideLeft = newSideLeft
             prefs.edit().putBoolean("scrubber_left", newSideLeft).apply()
             suppressOverlays(260)
             animateBarsToSide(newSideLeft)
@@ -325,7 +327,8 @@ class MainFragment : Fragment() {
             pulseGeckoResize()
         }
 
-        scrubberView?.sideLeft = prefs.getBoolean("scrubber_left", false)
+        barsOnLeft = prefs.getBoolean("scrubber_left", false)
+        scrubberView?.sideLeft = barsOnLeft
         renderIcons()
 
         scrubberView?.onSeekStart = {
@@ -527,64 +530,47 @@ class MainFragment : Fragment() {
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
 
-        // Три статичных набора отступов, без измерений и пересчётов:
-        // портрет-фулскрин / ландскейп нормальный / ландскейп clear view.
-        val barsW: Int
-        val controlBarInset: Int
-        val scrubInset: Int
-        val vpInset: Int
-        when {
-            !isLandscape -> {           // бары снизу, колонок нет
-                barsW = 0
-                controlBarInset = 0
-                scrubInset = 0
-                vpInset = 0
-            }
-            isBarsHidden -> {           // clear view: полоска у края, бар, скраббер
-                barsW = dp(56)
-                controlBarInset = dp(4)
-                scrubInset = dp(4 + 56)
-                vpInset = 0
-            }
-            else -> {                   // обычный: видео левее двух колонок (64+56)
-                barsW = dp(120)
-                controlBarInset = 0
-                scrubInset = dp(120)
-                vpInset = dp(120)
-            }
+        // Порядок (бары справа): navBar(56) | controlBar(64) | верт.прогресс(4) | скраббер(160) | видео
+        // Clear view: верт.прогресс(4) | fsControlBar(56) | скраббер(160) | видео
+        val mirrored = barsOnLeft
+
+        val scrubberInset: Int      // от края экрана до скраббера
+        val vpInset: Int            // от края экрана до вертикального прогресса
+        val barInset: Int           // от края экрана до оверлейного бара (clear view)
+        if (isBarsHidden) {
+            vpInset = 0
+            barInset = dp(4)
+            scrubberInset = dp(4 + 56)          // 60
+        } else {
+            vpInset = dp(64 + 56)               // 120
+            barInset = 0
+            scrubberInset = dp(64 + 56 + 4)     // 124
         }
+        val seekInset = scrubberInset + dp(160) + dp(60)  // до скраббера + скраббер + зазор
 
         (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            val g = (if (sv.sideLeft) Gravity.START else Gravity.END) or Gravity.TOP
-            val mEnd = if (sv.sideLeft) 0 else scrubInset
-            val mStart = if (sv.sideLeft) scrubInset else 0
-            if (lp.gravity != g || lp.rightMargin != mEnd || lp.leftMargin != mStart) {
-                lp.gravity = g
-                lp.rightMargin = mEnd
-                lp.leftMargin = mStart
-                sv.layoutParams = lp
-            }
+            lp.gravity = (if (mirrored) Gravity.START else Gravity.END) or Gravity.TOP
+            lp.leftMargin = if (mirrored) scrubberInset else 0
+            lp.rightMargin = if (mirrored) 0 else scrubberInset
+            sv.layoutParams = lp
         }
 
-        // При отзеркаливании бары слева — значит видео занимает правую часть,
-        // и вертикальная полоска должна стоять у правого края ЭКРАНА.
-        val mirrored = sv.sideLeft
         (videoProgress?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.gravity = (if (mirrored) Gravity.END else Gravity.END) or Gravity.TOP
+            lp.gravity = (if (mirrored) Gravity.START else Gravity.END) or Gravity.TOP
+            lp.leftMargin = if (mirrored) vpInset else 0
             lp.rightMargin = if (mirrored) 0 else vpInset
             videoProgress?.layoutParams = lp
         }
 
         (fsControlBar?.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
-            lp.marginEnd = if (mirrored) 0 else controlBarInset
-            lp.marginStart = if (mirrored) controlBarInset else 0
+            lp.marginStart = if (mirrored) barInset else 0
+            lp.marginEnd = if (mirrored) 0 else barInset
             fsControlBar?.layoutParams = lp
         }
 
         (seekBar?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            // 60dp со стороны, где скраббер, и 60dp с противоположной; снизу 60dp
-            lp.leftMargin = if (mirrored) scrubInset + dp(60) else dp(60)
-            lp.rightMargin = if (mirrored) dp(60) else scrubInset + dp(60)
+            lp.leftMargin = if (mirrored) seekInset else dp(60)
+            lp.rightMargin = if (mirrored) dp(60) else seekInset
             lp.bottomMargin = dp(60)
             seekBar?.layoutParams = lp
         }
@@ -900,7 +886,7 @@ class MainFragment : Fragment() {
 
         val flipped180 = isLandscape && rotation == android.view.Surface.ROTATION_180
         // Бары уходят на сторону скраббера; переворот на 180 меняет сторону
-        val mirror = isLandscape && (flipped180 != (scrubberView?.sideLeft == true))
+        val mirror = isLandscape && (flipped180 != barsOnLeft)
         row.layoutDirection = if (mirror) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
         // страница и поле адреса остаются слева-направо независимо от зеркала
         geckoView?.layoutDirection = View.LAYOUT_DIRECTION_LTR
