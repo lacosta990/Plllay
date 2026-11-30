@@ -519,78 +519,88 @@ class MainFragment : Fragment() {
         val videoTop = gv?.top ?: 0
         val videoH = (gv?.height ?: 0).takeIf { it > 0 } ?: containerH
 
-        val p = sv.layoutParams as? FrameLayout.LayoutParams ?: return
-        val newWidth = (160 * d).toInt()
-        val newLeft = if (sv.sideLeft) videoLeft else (videoLeft + videoWidth - newWidth).coerceAtLeast(0)
-        val changed = p.width != newWidth || p.height != videoH ||
-            p.topMargin != videoTop || p.leftMargin != newLeft
-        if (changed) {
-            p.width = newWidth
-            p.height = videoH
-            p.topMargin = videoTop
-            p.gravity = Gravity.START
-            p.leftMargin = newLeft
-            sv.layoutParams = p
+        // === Геометрия через контейнеры (как у fsControlBar): считаем ОДИН прямоугольник ===
+        // Дети прижаты к краям контейнера через layout_gravity, без ручных отступов.
+        val rectW = videoWidth
+        val rectH = videoH
+        val rectLeft = videoLeft
+        val rectTop = videoTop
+
+        fun applyRect(v: View?) {
+            val lp = v?.layoutParams as? FrameLayout.LayoutParams ?: return
+            if (lp.width == rectW && lp.height == rectH &&
+                lp.leftMargin == rectLeft && lp.topMargin == rectTop) return
+            lp.width = rectW
+            lp.height = rectH
+            lp.leftMargin = rectLeft
+            lp.topMargin = rectTop
+            lp.gravity = Gravity.START
+            v.layoutParams = lp
+        }
+        applyRect(overlay)
+        applyRect(progressOverlay)
+
+        // Скраббер: прижат к нужному краю контейнера-области видео
+        val lpSv = sv.layoutParams as? FrameLayout.LayoutParams
+        if (lpSv != null) {
+            val targetGravity = if (sv.sideLeft) Gravity.START else Gravity.END
+            val w = (160 * d).toInt()
+            if (lpSv.width != w || lpSv.height != ViewGroup.LayoutParams.MATCH_PARENT ||
+                lpSv.gravity != (targetGravity or Gravity.TOP) ||
+                lpSv.leftMargin != 0 || lpSv.topMargin != 0) {
+                lpSv.width = w
+                lpSv.height = ViewGroup.LayoutParams.MATCH_PARENT
+                lpSv.gravity = targetGravity or Gravity.TOP
+                lpSv.leftMargin = 0
+                lpSv.topMargin = 0
+                sv.layoutParams = lpSv
+            }
         }
 
-        progressOverlay?.visibility = when {
-            isBarsHidden -> View.GONE
-            System.currentTimeMillis() < overlaysSuppressedUntil -> View.GONE
-            else -> View.VISIBLE
-        }
-
-        // вертикальный прогресс — у правого края видео
+        // Вертикальный прогресс: прижат к правому краю области видео
         videoProgress?.progress = if (sv.duration > 0) sv.position / sv.duration else 0.0
         videoProgress?.let { pv ->
             val lp = pv.layoutParams as? FrameLayout.LayoutParams ?: return@let
-            lp.width = (4 * d).toInt()
-            lp.height = videoH
-            lp.topMargin = videoTop
-            lp.gravity = Gravity.START
-            lp.leftMargin = if (isBarsHidden)
-                (containerW - lp.width).coerceAtLeast(0)   // clear view: к правому краю экрана
-            else
-                (videoLeft + videoWidth - lp.width).coerceAtLeast(0)
-            pv.layoutParams = lp
-        }
-        if (isBarsHidden) progressOverlay?.bringToFront()
-
-        // горизонтальный прогресс — во всю ширину видео у его низа
-        swipeLayer?.let { sl ->
-            val lp = sl.layoutParams as? FrameLayout.LayoutParams
-            if (lp != null) {
-                lp.width = videoWidth
-                lp.height = videoH
-                lp.topMargin = videoTop
-                lp.leftMargin = videoLeft
-                lp.gravity = Gravity.START
-                sl.layoutParams = lp
+            val w = (4 * d).toInt()
+            if (lp.width != w || lp.height != ViewGroup.LayoutParams.MATCH_PARENT ||
+                lp.gravity != (Gravity.END or Gravity.TOP)) {
+                lp.width = w
+                lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+                lp.gravity = Gravity.END or Gravity.TOP
+                lp.leftMargin = 0
+                lp.topMargin = 0
+                pv.layoutParams = lp
             }
-            sl.visibility = if (isPageFullscreen) View.VISIBLE else View.GONE
-            // Слой-оверлей больше не нужен: жесты ловим на GeckoView
-            sl.visibility = View.GONE
-            SLog.d(TAG, "swipe rect=${videoWidth}x$videoH at $videoLeft,$videoTop " +
-                    "vis=${sl.visibility} alpha=${sl.alpha} elev=${sl.elevation} " +
-                    "parent=${sl.parent?.javaClass?.simpleName} idx=${(sl.parent as? android.view.ViewGroup)?.indexOfChild(sl)} " +
-                    "fs=$isPageFullscreen hidden=$isBarsHidden")
         }
 
+        // Горизонтальная полоса: прижата к низу области видео, отступы заданы один раз
         seekBar?.let { sb ->
-            sb.visibility = if (isPageFullscreen) View.VISIBLE else View.GONE
             val lp = sb.layoutParams as? FrameLayout.LayoutParams
             if (lp != null) {
-                val gapLeft = (40 * d).toInt()
-                val gapRight = (20 * d).toInt()
-                val scrubberW = (160 * d).toInt()   // ширина области скраббера
-                lp.width = (videoWidth - gapLeft - gapRight - scrubberW)
-                    .coerceAtLeast((40 * d).toInt())
-                lp.height = (24 * d).toInt()
-                // подняли ещё на 10dp: 56 + 10 = 66dp от низа видео
-                lp.topMargin = (videoTop + videoH - (66 * d).toInt()).coerceAtLeast(0)
-                lp.leftMargin = videoLeft + gapLeft
-                lp.gravity = Gravity.START
-                sb.layoutParams = lp
+                val gapNear = (40 * d).toInt()
+                val gapFar = ((160 * d) + (20 * d)).toInt()
+                val left = if (sv.sideLeft) gapFar else gapNear
+                val right = if (sv.sideLeft) gapNear else gapFar
+                val bottom = (66 * d).toInt()
+                if (lp.leftMargin != left || lp.rightMargin != right || lp.bottomMargin != bottom ||
+                    lp.gravity != (Gravity.START or Gravity.BOTTOM)) {
+                    lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+                    lp.height = (24 * d).toInt()
+                    lp.gravity = Gravity.START or Gravity.BOTTOM
+                    lp.leftMargin = left
+                    lp.rightMargin = right
+                    lp.bottomMargin = bottom
+                    lp.topMargin = 0
+                    sb.layoutParams = lp
+                }
             }
+        }
+
+        progressOverlay?.visibility = when {
+            !isPageFullscreen -> View.GONE
+            isBarsHidden -> View.GONE
+            System.currentTimeMillis() < overlaysSuppressedUntil -> View.GONE
+            else -> View.VISIBLE
         }
 
         if (System.currentTimeMillis() >= overlaysSuppressedUntil) {
@@ -806,6 +816,7 @@ class MainFragment : Fragment() {
 
     /** Полноэкранное состояние пришло со страницы (или от Gecko). */
     fun setPageFullscreen(fs: Boolean) {
+        suppressOverlays(180)
         if (isPageFullscreen == fs) return
         isPageFullscreen = fs
         iconsInit = false
@@ -1000,6 +1011,7 @@ class MainFragment : Fragment() {
     }
 
     private fun applyBars() {
+        if (overlaysSuppressedUntil == 0L) suppressOverlays(120)
         val hidden = isBarsHidden
         val fs = isPageFullscreen
         val land = isLandscape
