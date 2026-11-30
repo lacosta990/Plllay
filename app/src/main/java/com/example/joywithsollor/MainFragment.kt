@@ -534,50 +534,46 @@ class MainFragment : Fragment() {
         // Clear view: верт.прогресс(4) | fsControlBar(56) | скраббер(160) | видео
         val mirrored = barsOnLeft
 
-        val scrubberInset: Int      // от края экрана до скраббера
-        val vpInset: Int            // от края экрана до вертикального прогресса
-        val barInset: Int           // от края экрана до оверлейного бара (clear view)
-        if (isBarsHidden) {
-            vpInset = 0
-            barInset = dp(4)
-            scrubberInset = dp(4 + 56)          // 60
-        } else {
-            vpInset = dp(64 + 56)               // 120
-            barInset = 0
-            scrubberInset = dp(64 + 56 + 4)     // 124
+        // Ширины берём от КОНТЕЙНЕРА ВИДЕО, а не от края экрана.
+        // Скраббер прижат к краю видео изнутри, полоса — тоже (60dp слева, 60+160 справа).
+        val barsW = when {
+            !isLandscape -> 0
+            isBarsHidden -> dp(56)
+            else -> dp(120)
         }
-        val seekInset = scrubberInset + dp(160) + dp(60)  // до скраббера + скраббер + зазор
-
         val screenW = resources.displayMetrics.widthPixels
+        val videoW = (screenW - barsW).coerceAtLeast(dp(200))
+        val scrubW = dp(160)
+        val gap = dp(60)
+
         (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.width = dp(160)
+            lp.width = scrubW
             lp.gravity = (if (mirrored) Gravity.START else Gravity.END) or Gravity.TOP
-            lp.leftMargin = if (mirrored) scrubberInset else 0
-            lp.rightMargin = if (mirrored) 0 else scrubberInset
+            lp.leftMargin = if (mirrored) barsW else 0
+            lp.rightMargin = if (mirrored) 0 else barsW
             sv.layoutParams = lp
         }
 
         (videoProgress?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             lp.gravity = (if (mirrored) Gravity.START else Gravity.END) or Gravity.TOP
-            lp.leftMargin = if (mirrored) vpInset else 0
-            lp.rightMargin = if (mirrored) 0 else vpInset
+            lp.leftMargin = if (mirrored) barsW else 0
+            lp.rightMargin = if (mirrored) 0 else barsW
             videoProgress?.layoutParams = lp
         }
 
         (fsControlBar?.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
-            lp.marginStart = if (mirrored) barInset else 0
-            lp.marginEnd = if (mirrored) 0 else barInset
+            lp.marginStart = if (mirrored) barsW else 0
+            lp.marginEnd = if (mirrored) 0 else barsW
             fsControlBar?.layoutParams = lp
         }
 
         (seekBar?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            // ширина = вся ширина видео минус зазоры слева/справа
-            val left = if (mirrored) seekInset else dp(60)
-            val right = if (mirrored) dp(60) else seekInset
-            lp.leftMargin = left
-            lp.rightMargin = right
-            lp.bottomMargin = dp(60)
-            lp.width = (screenW - left - right).coerceAtLeast(dp(120))
+            // от краёв видео: слева 60, справа 60 + ширина скраббера
+            val w = (videoW - gap - (gap + scrubW)).coerceAtLeast(dp(120))
+            lp.width = w
+            lp.leftMargin = (if (mirrored) barsW else 0) + gap
+            lp.rightMargin = (if (mirrored) 0 else barsW) + gap + (if (!mirrored) scrubW else 0)
+            lp.bottomMargin = gap
             seekBar?.layoutParams = lp
         }
 
