@@ -567,15 +567,18 @@ class MainFragment : Fragment() {
             fsControlBar?.layoutParams = lp
         }
 
+        // Готовые числа, без вычислений. Родитель — экран, поэтому справа
+        // входит ширина колонок баров (120dp) либо оверлейного бара (56dp).
+        val seekRight = if (isBarsHidden) dp(148) else dp(212)
+        val seekLeft = dp(60)
         (seekBar?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            // от краёв видео: слева 60, справа 60 + ширина скраббера
-            val w = (videoW - gap - (gap + scrubW)).coerceAtLeast(dp(120))
-            lp.width = w
-            // зазор считаем до видимой ленты скраббера: 32dp внутри его вью
-            val tapeInset = dp(32)
-            lp.leftMargin = (if (mirrored) barsW else 0) + gap + (if (mirrored) tapeInset else 0)
-            lp.rightMargin = (if (mirrored) 0 else barsW) + gap + (if (!mirrored) tapeInset else 0)
-            lp.bottomMargin = gap
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT   // ширина = родитель − отступы
+            lp.height = dp(24)
+            lp.gravity = Gravity.START or Gravity.BOTTOM
+            lp.leftMargin = if (mirrored) seekRight else seekLeft
+            lp.rightMargin = if (mirrored) seekLeft else seekRight
+            lp.topMargin = 0
+            lp.bottomMargin = dp(60)
             seekBar?.layoutParams = lp
         }
 
