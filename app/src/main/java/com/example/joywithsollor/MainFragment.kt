@@ -559,6 +559,9 @@ class MainFragment : Fragment() {
 
         // прогресс обновляем на каждом пакете отдельно
         renderOverlays()
+        SLog.d(TAG, "POS rootW=${view?.width} scr=${sv.left}..${sv.right} vp=${videoProgress?.left}..${videoProgress?.right} " +
+                "cb=${fsControlBar?.left}..${fsControlBar?.right} gv=${geckoView?.left}..${geckoView?.right} " +
+                "barsW=$barsW land=$isLandscape hidden=$isBarsHidden sideLeft=${sv.sideLeft}")
         sv.resume()
     }
 
