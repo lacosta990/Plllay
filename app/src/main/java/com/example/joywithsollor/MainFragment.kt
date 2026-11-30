@@ -752,6 +752,12 @@ class MainFragment : Fragment() {
         overlaysReadyAt = System.currentTimeMillis() + 260
         if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays()
         if (isPageFullscreen == fs) return
+        // Выход из фулскрина в clear view должен возвращать ОБЫЧНЫЙ режим,
+        // а не «clear view без фулскрина».
+        if (!fs && isBarsHidden) {
+            isBarsHidden = false
+            setBarsStage(0)
+        }
         isPageFullscreen = fs
         iconsInit = false
         // На входе в фулскрин доверяем странице: оптимистичные ожидания стары
