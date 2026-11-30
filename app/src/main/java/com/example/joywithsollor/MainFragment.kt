@@ -493,16 +493,16 @@ class MainFragment : Fragment() {
         val root = view ?: return
         val w = (root.width).takeIf { it > 0 } ?: resources.displayMetrics.widthPixels
 
-        // Сторона баров — по их реальным координатам
-        val barsVisible = (controlBar?.visibility == View.VISIBLE) || (navBar?.visibility == View.VISIBLE)
-        val barsOnLeft = barsVisible && ((controlBar?.takeIf { it.visibility == View.VISIBLE }?.left
-            ?: navBar?.left ?: 0) < w / 2)
-        // Ширины колонок — константы (64dp/56dp): измеренные значения
-        // в момент входа ещё нулевые и давали скачок при следующем пересчёте.
-        val barsW = if (barsVisible) {
-            ((if (controlBar?.visibility == View.VISIBLE) (64 * d).toInt() else 0) +
-                (if (navBar?.visibility == View.VISIBLE) (56 * d).toInt() else 0))
-        } else 0
+        // Сторона и ширина колонок зависят ТОЛЬКО от режима, а не от момента измерения:
+        // ландскейп в обычном фулскрине — две колонки (64+56dp),
+        // ландскейп в clear view — один оверлейный бар (56dp),
+        // портрет — колонок нет (бары снизу).
+        val barsOnLeft = isLandscape && sv.sideLeft
+        val barsW = when {
+            !isLandscape -> 0
+            isBarsHidden -> (56 * d).toInt()
+            else -> (120 * d).toInt()
+        }
 
         val scrubLeft = sv.sideLeft
         val scrubW = (160 * d).toInt()
@@ -956,7 +956,10 @@ class MainFragment : Fragment() {
     }
 
     private fun applyBars() {
-        if (isPageFullscreen) view?.post { placeScrubberInFullscreen() } else renderOverlays()
+        if (isPageFullscreen) {
+            view?.post { placeScrubberInFullscreen() }
+            view?.postDelayed({ if (isPageFullscreen) placeScrubberInFullscreen() }, 150)
+        } else renderOverlays()
         val hidden = isBarsHidden
         val fs = isPageFullscreen
         val land = isLandscape
