@@ -323,6 +323,7 @@ class MainFragment : Fragment() {
         renderIcons()
 
         scrubberView?.onSeekStart = {
+            revealControls(videoPaused == false)
             scrubberOverlay?.visibility = View.VISIBLE
         }
         scrubberView?.onSeek = { time ->
@@ -372,10 +373,9 @@ class MainFragment : Fragment() {
         val fs = isPageFullscreen
         val clear = isBarsHidden
         val fadeA = if (controlsFaded) 0.15f else 1f
-        // скраббер и вертикальный прогресс в clear view гаснут, в обычном фулскрине — нет
-        scrubberOverlay?.alpha = if (!fs) 0f else if (clear) 0.15f else 1f
-        progressOverlay?.alpha = if (!fs) 0f else if (clear) 0.15f else 1f
-        // горизонтальная полоса гаснет и в обычном фулскрине
+        // clear view: гаснут ВСЕ три по таймеру; обычный фулскрин: только горизонтальная
+        scrubberOverlay?.alpha = if (!fs) 0f else if (clear) fadeA else 1f
+        progressOverlay?.alpha = if (!fs) 0f else if (clear) fadeA else 1f
         seekBar?.alpha = if (!fs) 0f else fadeA
         // видимость: только в фулскрине
         val v = if (fs) View.VISIBLE else View.GONE
@@ -407,7 +407,7 @@ class MainFragment : Fragment() {
         view?.removeCallbacks(fadeControlsRunnable)
         fadeScheduled = false
         applyControlsAlpha(1f, faded = false)
-        if (playing && isPageFullscreen) {
+        if (isPageFullscreen && (playing || isBarsHidden)) {
             fadeScheduled = true
             view?.postDelayed(fadeControlsRunnable, 3000)
         }
@@ -416,8 +416,8 @@ class MainFragment : Fragment() {
     private fun updateControlsFade(paused: Boolean?, buffering: Boolean) {
         if (!isPageFullscreen) { view?.removeCallbacks(fadeControlsRunnable); applyControlsAlpha(1f, false); return }
         if (buffering || paused == true) {
-            // пауза и буферизация не меняют прозрачность:
-            // вернуть контролы можно только тапом по видео
+            // пауза/буферизация НЕ меняют прозрачность: если были прозрачными — остаются,
+            // если видимыми — остаются видимыми, а отсчёт пойдёт после старта
             view?.removeCallbacks(fadeControlsRunnable)
             fadeScheduled = false
         } else if (!controlsFaded && !fadeScheduled) {
@@ -511,24 +511,38 @@ class MainFragment : Fragment() {
 
         fun lpOf(v: View?): FrameLayout.LayoutParams? = v?.layoutParams as? FrameLayout.LayoutParams
 
+        val barW = (fsControlBar?.width ?: 0).takeIf { it > 0 } ?: (56 * d).toInt()
+        val vpW = (4 * d).toInt()
+        // в clear view контролбар стоит ЛЕВЕЕ вертикальной полоски, чтобы не перекрывать её
+        val clearShift = if (isBarsHidden) (vpW) else 0
+        val baseRight = if (!barsOnLeft) barsW else 0
+
         lpOf(sv)?.let { lp ->
             lp.width = scrubW
             lp.height = ViewGroup.LayoutParams.MATCH_PARENT
             lp.gravity = (if (scrubLeft) Gravity.START else Gravity.END) or Gravity.TOP
             lp.leftMargin = if (scrubLeft) (if (barsOnLeft) barsW else 0) else 0
-            lp.rightMargin = if (scrubLeft) 0 else (if (!barsOnLeft) barsW else 0)
+            lp.rightMargin = if (scrubLeft) 0 else baseRight + clearShift + barW
             lp.topMargin = 0
             lp.bottomMargin = 0
             sv.layoutParams = lp
         }
 
         lpOf(videoProgress)?.let { lp ->
-            lp.width = (4 * d).toInt()
+            lp.width = vpW
             lp.height = ViewGroup.LayoutParams.MATCH_PARENT
             lp.gravity = Gravity.END or Gravity.TOP
-            lp.rightMargin = if (!barsOnLeft) barsW else 0
+            lp.rightMargin = baseRight
             lp.leftMargin = 0
             videoProgress?.layoutParams = lp
+        }
+
+        fsControlBar?.let { cb ->
+            val lp = cb.layoutParams as? android.widget.LinearLayout.LayoutParams
+            if (lp != null) {
+                lp.rightMargin = vpW
+                cb.layoutParams = lp
+            }
         }
 
         lpOf(seekBar)?.let { lp ->
@@ -537,7 +551,7 @@ class MainFragment : Fragment() {
             lp.gravity = Gravity.START or Gravity.BOTTOM
             lp.bottomMargin = bottom
             lp.leftMargin = (if (barsOnLeft) barsW else 0) + gap
-            lp.rightMargin = (if (!barsOnLeft) barsW else 0) + gapFar + (if (!scrubLeft) scrubW else 0)
+            lp.rightMargin = baseRight + clearShift + barW + gapFar + (if (!scrubLeft) scrubW else 0)
             lp.topMargin = 0
             seekBar?.layoutParams = lp
         }
