@@ -514,8 +514,12 @@ class MainFragment : Fragment() {
             barsTotal = 0
         }
 
-        val mirrored = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val videoLeft = if (mirrored) barsTotal else 0
+        // С какой стороны реально стоят колонки — по их координатам, а не по RTL
+        val barsOnLeft = (controlBar?.visibility == View.VISIBLE &&
+            (controlBar?.left ?: 0) < containerW / 2) ||
+            (navBar?.visibility == View.VISIBLE &&
+                (navBar?.left ?: 0) < containerW / 2 && (controlBar?.visibility != View.VISIBLE))
+        val videoLeft = if (barsOnLeft) barsTotal else 0
         val videoWidth = (containerW - barsTotal).coerceAtLeast((120 * d).toInt())
 
         val gv = geckoView
@@ -604,6 +608,13 @@ class MainFragment : Fragment() {
             isBarsHidden -> View.GONE
             System.currentTimeMillis() < overlaysSuppressedUntil -> View.GONE
             else -> View.VISIBLE
+        }
+        view?.post {
+            val po = progressOverlay
+            val pv = videoProgress
+            SLog.d(TAG, "PROG ov=${po?.visibility} ovRect=${po?.left},${po?.top},${po?.width}x${po?.height} " +
+                    "barVis=${pv?.visibility} barRect=${pv?.left},${pv?.top},${pv?.width}x${pv?.height} " +
+                    "barAlpha=${pv?.alpha} root=${view?.width}x${view?.height} fs=$isPageFullscreen hidden=$isBarsHidden")
         }
         // Вертикальная полоска живёт у правого края, а скраббер лежит сверху
         // и перекрывает её — поднимаем прогресс наверх.
