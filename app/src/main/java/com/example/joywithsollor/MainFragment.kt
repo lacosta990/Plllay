@@ -538,11 +538,13 @@ class MainFragment : Fragment() {
         }
 
         fsControlBar?.let { cb ->
-            val lp = cb.layoutParams as? android.widget.LinearLayout.LayoutParams
+            // сдвигаем бар левее вертикальной полоски, чтобы они не перекрывались
+            val lp = cb.layoutParams as? android.view.ViewGroup.MarginLayoutParams
             if (lp != null) {
-                lp.rightMargin = vpW
+                lp.marginEnd = if (isBarsHidden) vpW + (2 * d).toInt() else 0
                 cb.layoutParams = lp
             }
+            cb.translationX = 0f
         }
 
         lpOf(seekBar)?.let { lp ->
