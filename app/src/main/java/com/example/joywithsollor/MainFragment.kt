@@ -246,11 +246,9 @@ class MainFragment : Fragment() {
         mainRow = content.findViewById(R.id.mainRow)
         // разметка новая — прошлый кэш иконок недействителен
         lastIconState = null
-        progressOverlay = content.findViewById(R.id.progressOverlay)
         (content as? android.view.ViewGroup)?.clipChildren = false
         scrubberOverlay = content.findViewById(R.id.scrubberOverlay)
         (scrubberOverlay as? android.view.ViewGroup)?.clipChildren = false
-        fsOverlay = content.findViewById(R.id.fsOverlay)
         fsScrim = content.findViewById(R.id.fsScrim)
         fsControlBar = content.findViewById(R.id.fsControlBar)
         content.findViewById<ImageButton>(R.id.fsPlay)?.setOnClickListener { sendVideo("play-pause") }
@@ -531,85 +529,69 @@ class MainFragment : Fragment() {
 
     private fun placeScrubberInFullscreen() {
         val sv = scrubberView ?: return
+        val cont = scrubberOverlay ?: return
+        val gv = geckoView ?: return
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
 
-        // Порядок (бары справа): navBar(56) | controlBar(64) | верт.прогресс(4) | скраббер(160) | видео
-        // Clear view: верт.прогресс(4) | fsControlBar(56) | скраббер(160) | видео
+        // Контейнер = прямоугольник видео. Пересчитывается на: вход/выход фулскрина,
+        // смене clear view, стороны и ориентации. Больше нигде.
+        (cont.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.width = gv.width
+            lp.height = gv.height
+            lp.leftMargin = gv.left
+            lp.topMargin = gv.top
+            lp.gravity = Gravity.START or Gravity.TOP
+            cont.layoutParams = lp
+        }
+
         val mirrored = barsOnLeft
-
-        // Ширины берём от КОНТЕЙНЕРА ВИДЕО, а не от края экрана.
-        // Скраббер прижат к краю видео изнутри, полоса — тоже (60dp слева, 60+160 справа).
-        val barsW = when {
-            !isLandscape -> 0
-            isBarsHidden -> dp(56)
-            else -> dp(120)
-        }
-        val screenW = resources.displayMetrics.widthPixels
-        val videoW = (screenW - barsW).coerceAtLeast(dp(200))
-        val scrubW = dp(160)
-        val gap = dp(60)
-
-        (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.width = scrubW
-            if (isLandscape) {
-                // ландскейп: скраббер на всю высоту области видео
-                lp.height = ViewGroup.LayoutParams.MATCH_PARENT
-                lp.topMargin = 0
-                lp.leftMargin = if (mirrored) barsW else 0
-                lp.rightMargin = if (mirrored) 0 else barsW
-            } else {
-                // портрет: высота = высота видео (над нижними барами)
-                val gvH = geckoView?.height ?: 0
-                lp.height = if (gvH > 0) gvH else ViewGroup.LayoutParams.MATCH_PARENT
-                lp.topMargin = geckoView?.top ?: 0
-                lp.leftMargin = if (mirrored) 0 else 0
-                lp.rightMargin = if (mirrored) 0 else 0
-            }
-            lp.gravity = (if (mirrored) Gravity.START else Gravity.END) or Gravity.TOP
-            sv.layoutParams = lp
-        }
+        val clear = isBarsHidden
+        // Отступы ВНУТРИ контейнера (от его правого/левого края)
+        val vpInset = 0
+        val barInset = dp(4)                       // fsControlBar сразу за полоской
+        val scrubInset = if (clear) dp(60) else 0  // 4 + 56
+        val seekInset = (if (clear) scrubInset else 0) + dp(160) + dp(60)
 
         (videoProgress?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             lp.gravity = (if (mirrored) Gravity.START else Gravity.END) or Gravity.TOP
-            lp.leftMargin = if (mirrored) barsW else 0
-            lp.rightMargin = if (mirrored) 0 else barsW
+            lp.leftMargin = if (mirrored) vpInset else 0
+            lp.rightMargin = if (mirrored) 0 else vpInset
             videoProgress?.layoutParams = lp
         }
 
-        (fsControlBar?.layoutParams as? android.view.ViewGroup.MarginLayoutParams)?.let { lp ->
-            lp.marginStart = if (mirrored) barsW else 0
-            lp.marginEnd = if (mirrored) 0 else barsW
-            fsControlBar?.layoutParams = lp
+        fsControlBar?.let { cb ->
+            val lp = cb.layoutParams as? android.view.ViewGroup.MarginLayoutParams
+            if (lp != null) {
+                lp.marginStart = if (mirrored) barInset else 0
+                lp.marginEnd = if (mirrored) 0 else barInset
+                cb.layoutParams = lp
+            }
+            cb.visibility = if (isLandscape && clear) View.VISIBLE else View.GONE
         }
 
-        // Готовые числа, без вычислений. Родитель — экран, поэтому справа
-        // входит ширина колонок баров (120dp) либо оверлейного бара (56dp).
-        // В портрете колонок нет: справа только зазор до ленты (60+32),
-        // а снизу — высота нижних баров + 60.
-        val bottomBarsH = if (isLandscape) 0 else
-            ((controlBar?.height ?: 0).coerceAtLeast(0) + (navBar?.height ?: 0).coerceAtLeast(0))
-        val seekRight = when {
-            isLandscape && isBarsHidden -> dp(148)
-            isLandscape -> dp(212)
-            else -> dp(92)
+        (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.width = dp(160)
+            lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+            lp.gravity = (if (mirrored) Gravity.START else Gravity.END) or Gravity.TOP
+            lp.leftMargin = if (mirrored) scrubInset else 0
+            lp.rightMargin = if (mirrored) 0 else scrubInset
+            sv.layoutParams = lp
         }
-        val seekLeft = dp(60)
+
         (seekBar?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.width = ViewGroup.LayoutParams.MATCH_PARENT   // ширина = родитель − отступы
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT
             lp.height = dp(24)
             lp.gravity = Gravity.START or Gravity.BOTTOM
-            lp.leftMargin = if (mirrored) seekRight else seekLeft
-            lp.rightMargin = if (mirrored) seekLeft else seekRight
+            lp.leftMargin = if (mirrored) seekInset else dp(60)
+            lp.rightMargin = if (mirrored) dp(60) else seekInset
             lp.topMargin = 0
-            lp.bottomMargin = dp(60) + bottomBarsH
+            lp.bottomMargin = dp(60)
             seekBar?.layoutParams = lp
         }
 
         renderOverlays()
         sv.resume()
-        SLog.d(TAG, "POS mirrored=$mirrored scrub=${sv.left}..${sv.right} seek=${seekBar?.left}..${seekBar?.right} " +
-                "vp=${videoProgress?.left}..${videoProgress?.right} screen=$screenW")
     }
 
     fun onVideoInfo(json: org.json.JSONObject, tabId: Long = -1L, frameId: Int = -1) {

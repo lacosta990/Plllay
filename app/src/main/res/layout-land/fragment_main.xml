@@ -90,8 +90,11 @@
 
 
     <!-- Оверлей фулскрина в скрытом состоянии: подложка + контрол-бар -->
-    <FrameLayout android:id="@+id/fsOverlay" android:layout_width="match_parent"
+
+
+    <FrameLayout android:id="@+id/scrubberOverlay" android:layout_width="match_parent"
         android:layout_height="match_parent" android:visibility="gone">
+
         <View android:id="@+id/fsScrim" android:layout_width="280dp"
             android:layout_height="match_parent" android:layout_gravity="end"/>
         <LinearLayout android:id="@+id/fsControlBar" android:layout_width="64dp"
@@ -124,25 +127,17 @@
                 android:src="@drawable/ic_fullscreen_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside"/>
         </LinearLayout>
-    </FrameLayout>
-
-    <FrameLayout android:id="@+id/progressOverlay" android:layout_width="match_parent"
-        android:layout_height="match_parent" android:visibility="gone">
+        <com.example.joywithsollor.VideoProgressView android:id="@+id/videoProgress"
+            android:layout_width="4dp" android:layout_height="match_parent"
+            android:layout_gravity="end"/>
         <com.example.joywithsollor.SeekBarView android:id="@+id/seekBar"
             android:layout_width="match_parent" android:layout_height="24dp"
             android:layout_gravity="bottom"
             android:layout_marginStart="40dp" android:layout_marginEnd="240dp"
             android:layout_marginBottom="66dp"/>
-        <com.example.joywithsollor.VideoProgressView android:id="@+id/videoProgress"
-            android:layout_width="4dp" android:layout_height="match_parent"
-            android:layout_gravity="end"/>
-    </FrameLayout>
-
-    <FrameLayout android:id="@+id/scrubberOverlay" android:layout_width="match_parent"
-        android:layout_height="match_parent" android:visibility="gone">
         <com.example.joywithsollor.ScrubberView android:id="@+id/scrubberView"
             android:layout_width="160dp" android:layout_height="match_parent"
-            android:layout_gravity="end" android:layout_marginEnd="60dp"/>
+            android:layout_gravity="end"/>
     </FrameLayout>
 
     <ImageButton android:id="@+id/barsRestoreButton" android:layout_width="48dp"
