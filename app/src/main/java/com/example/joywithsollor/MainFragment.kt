@@ -280,8 +280,12 @@ class MainFragment : Fragment() {
             barsOnLeft = newSideLeft
             scrubberView?.sideLeft = newSideLeft
             prefs.edit().putBoolean("scrubber_left", newSideLeft).apply()
-            suppressOverlays(260)
-            animateBarsToSide(newSideLeft)
+            // В портрете бары снизу — двигается ТОЛЬКО скраббер
+            if (isLandscape) {
+                animateBarsToSide(newSideLeft)
+            } else {
+                placeScrubberInFullscreen()
+            }
             applyFsOverlay()
         applyControlTint()
             // сообщаем странице, чтобы её скраббер (если включён) тоже переехал
@@ -548,9 +552,21 @@ class MainFragment : Fragment() {
 
         (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             lp.width = scrubW
+            if (isLandscape) {
+                // ландскейп: скраббер на всю высоту области видео
+                lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+                lp.topMargin = 0
+                lp.leftMargin = if (mirrored) barsW else 0
+                lp.rightMargin = if (mirrored) 0 else barsW
+            } else {
+                // портрет: высота = высота видео (над нижними барами)
+                val gvH = geckoView?.height ?: 0
+                lp.height = if (gvH > 0) gvH else ViewGroup.LayoutParams.MATCH_PARENT
+                lp.topMargin = geckoView?.top ?: 0
+                lp.leftMargin = if (mirrored) 0 else 0
+                lp.rightMargin = if (mirrored) 0 else 0
+            }
             lp.gravity = (if (mirrored) Gravity.START else Gravity.END) or Gravity.TOP
-            lp.leftMargin = if (mirrored) barsW else 0
-            lp.rightMargin = if (mirrored) 0 else barsW
             sv.layoutParams = lp
         }
 
@@ -569,7 +585,15 @@ class MainFragment : Fragment() {
 
         // Готовые числа, без вычислений. Родитель — экран, поэтому справа
         // входит ширина колонок баров (120dp) либо оверлейного бара (56dp).
-        val seekRight = if (isBarsHidden) dp(148) else dp(212)
+        // В портрете колонок нет: справа только зазор до ленты (60+32),
+        // а снизу — высота нижних баров + 60.
+        val bottomBarsH = if (isLandscape) 0 else
+            ((controlBar?.height ?: 0).coerceAtLeast(0) + (navBar?.height ?: 0).coerceAtLeast(0))
+        val seekRight = when {
+            isLandscape && isBarsHidden -> dp(148)
+            isLandscape -> dp(212)
+            else -> dp(92)
+        }
         val seekLeft = dp(60)
         (seekBar?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             lp.width = ViewGroup.LayoutParams.MATCH_PARENT   // ширина = родитель − отступы
@@ -578,7 +602,7 @@ class MainFragment : Fragment() {
             lp.leftMargin = if (mirrored) seekRight else seekLeft
             lp.rightMargin = if (mirrored) seekLeft else seekRight
             lp.topMargin = 0
-            lp.bottomMargin = dp(60)
+            lp.bottomMargin = dp(60) + bottomBarsH
             seekBar?.layoutParams = lp
         }
 
