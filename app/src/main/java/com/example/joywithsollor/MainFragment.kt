@@ -58,8 +58,8 @@ class MainFragment : Fragment() {
     private var allowMutedSync = true
     /** Иконки уже получили стартовое состояние для этого видео. */
     private var iconsInit = false
-    /** true после первой раскладки области видео в текущем режиме. */
-    private var videoLaidOut = false
+    /** До этого момента оверлеи не показываем (ждём перестройку раскладки). */
+    private var overlaysShowAt: Long = 0L
     /** Единый флаг стороны: true — бары и скраббер слева. */
     private var barsOnLeft = false
     /** До этого момента оверлеи не показываем: раскладка ещё перестраивается. */
@@ -242,12 +242,7 @@ class MainFragment : Fragment() {
         // Любое изменение размеров области видео → пересчёт оверлея.
         // Единственный надёжный триггер: не зависит от списка событий.
         urlBar?.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or_, ob ->
-            if (isPageFullscreen && !videoLaidOut) {
-                videoLaidOut = true
-                placeScrubberInFullscreen()
-            } else if (l != ol || t != ot || r != or_ || b != ob) {
-                placeScrubberInFullscreen()
-            }
+            if (l != ol || t != ot || r != or_ || b != ob) placeScrubberInFullscreen()
         }
         // разметка новая — прошлый кэш иконок недействителен
         lastIconState = null
@@ -433,7 +428,7 @@ class MainFragment : Fragment() {
 
     /** Единая отрисовка состояния оверлеев. */
     private fun renderOverlays() {
-        val fs = isPageFullscreen && videoLaidOut
+        val fs = isPageFullscreen && System.currentTimeMillis() >= overlaysShowAt
         val clear = isBarsHidden
         // обычный фулскрин: скраббер и вертикальный НЕ гаснут, горизонтальная — по своему таймеру
         // clear view: все три гаснут вместе
@@ -749,7 +744,10 @@ class MainFragment : Fragment() {
             view?.post { placeScrubberInFullscreen() }
             view?.postDelayed({ if (isPageFullscreen) placeScrubberInFullscreen() }, 250)
         } else renderOverlays()
-        videoLaidOut = false
+        overlaysShowAt = System.currentTimeMillis() + 140
+        view?.postDelayed({
+            if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays()
+        }, 150)
         if (isPageFullscreen == fs) return
         // Выход из фулскрина в clear view должен возвращать ОБЫЧНЫЙ режим,
         // а не «clear view без фулскрина».
