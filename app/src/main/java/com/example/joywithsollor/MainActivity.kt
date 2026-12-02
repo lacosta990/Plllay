@@ -88,10 +88,13 @@ class MainActivity : AppCompatActivity() {
             add("--setpref=network.dns.disableIPv6=true")
             add("--setpref=layout.css.prefers-color-scheme.content-override=0")
             add("--setpref=ui.systemUsesDarkTheme=1")
+<<<<<<< HEAD
             // Отключаем встроенные медиа-контролы Gecko: они рисуют свой
             // треугольник поверх видео и не убираются через DOM
             add("--setpref=media.videocontrols.enabled=false")
             add("--setpref=media.videocontrols.always.enabled=false")
+=======
+>>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
         }
 
         runtime = GeckoRuntime.create(this, settings)
@@ -174,7 +177,11 @@ class MainActivity : AppCompatActivity() {
                 SLog.d(TAG, "[DIAG] page orientation: $action")
                 runOnUiThread {
                     when (action) {
+<<<<<<< HEAD
                         "landscape" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+=======
+                        "landscape" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+>>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
                         "portrait" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                         "unspecified" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                     }
@@ -189,12 +196,15 @@ class MainActivity : AppCompatActivity() {
                         ?.setPageFullscreen(fs)
                 }
             }
+<<<<<<< HEAD
             "VIDEO_TAP" -> {
                 runOnUiThread {
                     (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment)
                         ?.onVideoTap()
                 }
             }
+=======
+>>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
             "VIDEO_SCROLL" -> {
                 val scrolling = json.optBoolean("scrolling", false)
                 runOnUiThread {

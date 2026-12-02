@@ -2,6 +2,7 @@
 (function () {
     'use strict';
 
+<<<<<<< HEAD
     const SOLLOR_VER = '10.1';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection-v2';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
@@ -23,6 +24,22 @@
 
     try { browser.runtime.sendMessage({ type: 'PING' }); } catch (e) {}
 
+=======
+    const SOLLOR_VER = '9.27';
+    const BASE = 'https://storage.yandexcloud.net/sollor/injection';
+    const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
+    const JS_URLS = [
+        BASE + '/sollor.js?v=' + SOLLOR_VER,
+        BASE + '/cutter.js?v=' + SOLLOR_VER,
+        BASE + '/plus.js?v=' + SOLLOR_VER,
+        BASE + '/cleaner.js?v=' + SOLLOR_VER
+    ];
+    const STORAGE_PREFIX = 'sollor_';
+    const REFRESH = new URLSearchParams(location.search).get('sollor') === 'refresh';
+
+    try { browser.runtime.sendMessage({ type: 'PING' }); } catch (e) {}
+
+>>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
     function key(url) { return STORAGE_PREFIX + url; }
 
     async function read(url) {
@@ -32,12 +49,18 @@
     async function write(url, text) {
         try { const o = {}; o[key(url)] = text; await browser.storage.local.set(o); } catch (e) {}
     }
+<<<<<<< HEAD
     async function fromLocal(url) {
         const res = await fetch(url, { cache: 'no-store' });
+=======
+    async function fromCloud(url) {
+        const res = await fetch(url);
+>>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
         if (!res.ok) throw new Error('HTTP ' + res.status);
         return await res.text();
     }
 
+<<<<<<< HEAD
     async function fromCloud(url) {
         // сеть — через фон (у content script нет прав на кросс-доменный fetch)
         const r = await browser.runtime.sendMessage({ type: 'FETCH_TEXT', url: url });
@@ -45,6 +68,8 @@
         return r.text;
     }
 
+=======
+>>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
     function insert(text, isCss) {
         try {
             if (isCss) {
@@ -55,6 +80,7 @@
                 const s = document.createElement('script');
                 s.textContent = text;
                 (document.head || document.documentElement).appendChild(s);
+<<<<<<< HEAD
             }
         } catch (e) { console.warn('[Sollor] insert:', e); }
     }
@@ -140,6 +166,75 @@
         post({ type: 'FULLSCREEN_STATE', fullscreen: !!fs });
     }
 
+=======
+            }
+        } catch (e) { console.warn('[Sollor] insert:', e); }
+    }
+
+    async function loadAndInject(url, isCss) {
+        if (!REFRESH) {
+            const cached = await read(url);
+            if (cached) { insert(cached, isCss); return; }
+        }
+        try {
+            const text = await fromCloud(url);
+            await write(url, text);
+            insert(text, isCss);
+        } catch (e) {
+            // Фолбэк: если версионированный URL ещё не залит — берём без ?v=
+            if (url.indexOf('?v=') > 0) {
+                try {
+                    const plain = url.split('?')[0];
+                    const text = await fromCloud(plain);
+                    await write(plain, text);
+                    insert(text, isCss);
+                    return;
+                } catch (e2) {}
+            }
+            const cached = await read(url);
+            if (cached) insert(cached, isCss);
+            else console.warn('[Sollor] не загрузилось:', url, e);
+        }
+    }
+
+    // ================= FULLSCREEN + ОРИЕНТАЦИЯ =================
+    let exitTimer = null;
+    let lastOrientation = null;
+    let lastFullscreen = null;
+    let sizeWaitHooked = false;
+
+    function post(msg) {
+        try {
+            if (typeof browser !== 'undefined' && browser.runtime) {
+                browser.runtime.sendMessage(msg).catch(function () {});
+            } else {
+                window.postMessage(msg, '*');
+            }
+        } catch (e) {}
+    }
+
+    function uiLog(layer, msg) {
+        try {
+            const pw = window.wrappedJSObject || window;
+            if (pw.Sollor && typeof pw.Sollor.log === 'function') pw.Sollor.log(layer, msg);
+        } catch (e) {}
+    }
+
+    function sendOrientation(action) {
+        if (action === lastOrientation) return;
+        lastOrientation = action;
+        uiLog('fs', 'orientation → ' + action);
+        post({ type: 'SCREEN_ORIENTATION_CONTROL', action: action });
+    }
+
+    function sendFullscreen(fs) {
+        if (fs === lastFullscreen) return;
+        lastFullscreen = fs;
+        uiLog('fs', 'fullscreen=' + fs);
+        post({ type: 'FULLSCREEN_STATE', fullscreen: !!fs });
+    }
+
+>>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
     // Рекурсивный поиск <video>, включая shadow DOM
     function deepVideos(root, out) {
         out = out || [];

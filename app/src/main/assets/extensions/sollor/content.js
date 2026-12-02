@@ -12,6 +12,7 @@ const VIDEO_ACTIONS = {
     'fullscreen': 'fullscreen',
     'cover': 'cover',
     'cover_on': 'cover_on',
+<<<<<<< HEAD
     'hide_player_ui': 'hide_player_ui',
     'show_player_ui': 'show_player_ui',
     'cover_off': 'cover_off',
@@ -30,6 +31,18 @@ const BASE = 'https://storage.yandexcloud.net/sollor/injection-v2';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
     BASE + '/ads.js?v=' + SOLLOR_VER,
+=======
+    'cover_off': 'cover_off',
+    'pause': 'pause',
+    'seek_to': 'seek_frac',
+    'seek_frac': 'seek_frac'
+};
+
+const SOLLOR_VER = '9.27';
+const BASE = 'https://storage.yandexcloud.net/sollor/injection';
+const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
+const JS_URLS = [
+>>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
     BASE + '/sollor.js?v=' + SOLLOR_VER,
     BASE + '/cutter.js?v=' + SOLLOR_VER,
     BASE + '/plus.js?v=' + SOLLOR_VER,
@@ -100,6 +113,7 @@ document.addEventListener('sollor-state', (e) => {
         if (!data) return;
         const pw0 = pageWindow();
         // Шлём, если скрипт уже нашёл конкретный видеоэлемент.
+<<<<<<< HEAD
         // Не теряем состояние, если движок не успел привязаться:
         // в топ-фрейме достаточно реальной длительности видео.
         const dur0 = Number(data.duration || 0);
@@ -110,6 +124,9 @@ document.addEventListener('sollor-state', (e) => {
             }
             return;
         }
+=======
+        if (!pw0.__sollorStateVideo) return;
+>>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
 
         // Площадь видео относительно вьюпорта: по ней натив выберет владельца
         const r = data.rect || {};
@@ -123,6 +140,7 @@ document.addEventListener('sollor-state', (e) => {
     } catch (err) {}
 });
 
+<<<<<<< HEAD
 // Страница сама вышла из фулскрина — сообщаем в натив
 document.addEventListener('sollor-fullscreen', (e) => {
     try {
@@ -136,6 +154,8 @@ document.addEventListener('sollor-tap', () => {
     browser.runtime.sendMessage({ type: 'VIDEO_TAP' }).catch(() => {});
 });
 
+=======
+>>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
 // Состояние скролла — отдельным типом сообщения, чтобы не смешивать с данными видео
 let scrollTimer = null;
 let scrollSent = false;

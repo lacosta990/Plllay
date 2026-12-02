@@ -34,8 +34,13 @@ class ScrubberView @JvmOverloads constructor(
     private val tickHeightDp = 2f
     private val markerWidthDp = 24f
     private val markerHeightDp = 3f
+<<<<<<< HEAD
     private val padTopDp = 0f
     private val padBottomDp = 0f
+=======
+    private val padTopDp = 8f
+    private val padBottomDp = 8f
+>>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
 
     // Время
     private val syncIntervalMs = 1000L
@@ -57,9 +62,12 @@ class ScrubberView @JvmOverloads constructor(
     private val pillRect = RectF()
 
     // Строка времени форматируется только при смене секунды
+<<<<<<< HEAD
     /** Идёт перетаскивание или инерция — используется для визуальной синхронизации. */
     val isInteracting: Boolean get() = dragging || inertiaRunning
 
+=======
+>>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
     private var labelSec = -1
     private var labelText = "0:00"
     private val markerRect = RectF()
@@ -274,6 +282,7 @@ class ScrubberView @JvmOverloads constructor(
         }
     }
 
+<<<<<<< HEAD
     /** Ширина видимой ленты у края вью (точка старта и тики). */
     private val tapeStripDp = 48f
 
@@ -284,6 +293,9 @@ class ScrubberView @JvmOverloads constructor(
         if (event.actionMasked == MotionEvent.ACTION_DOWN && !inTapeStrip(event.x)) {
             return false
         }
+=======
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+>>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
         if (duration <= 0.0) return false
 
         // Полосу проверяем ТОЛЬКО при касании: дальше жест наш,
