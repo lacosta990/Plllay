@@ -533,7 +533,8 @@ class MainFragment : Fragment() {
     }
 
     private fun placeScrubberInFullscreen() {
-        SLog.d(TAG, "PLACE fs=$isPageFullscreen land=$isLandscape hidden=$isBarsHidden")
+        SLog.d(TAG, "PLACE fs=$isPageFullscreen land=$isLandscape hidden=$isBarsHidden " +
+                "ids sv=${scrubberView != null} cont=${scrubberOverlay != null} gv=${geckoView != null} url=${urlBar != null}")
         val sv = scrubberView ?: return
         val cont = scrubberOverlay ?: return
         val gv = geckoView ?: return
