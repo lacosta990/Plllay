@@ -285,6 +285,7 @@ class MainFragment : Fragment() {
             prefs.edit().putBoolean("scrubber_left", newSideLeft).apply()
             // В портрете бары снизу — двигается ТОЛЬКО скраббер
             if (isLandscape) {
+                applyLandscapeMirror()      // сначала направление строки
                 animateBarsToSide(newSideLeft)
             } else {
                 placeScrubberInFullscreen()
@@ -541,7 +542,8 @@ class MainFragment : Fragment() {
         // поэтому все отступы — просто числа, без измерений и без обхода родителей.
         // Сторона = фактическое направление строки (его и переключает кнопка)
         // ЕДИНЫЙ источник стороны — фактическое направление строки баров
-        val mirrored = (mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL) || barsOnLeft
+        // Единственный источник стороны — направление строки баров
+        val mirrored = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
         sv.sideLeft = mirrored
         val clear = isBarsHidden
 
