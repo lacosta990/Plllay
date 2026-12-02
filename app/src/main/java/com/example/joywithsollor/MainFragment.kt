@@ -557,8 +557,10 @@ class MainFragment : Fragment() {
             lp.width = dp(160)
             lp.height = ViewGroup.LayoutParams.MATCH_PARENT
             lp.gravity = hg or Gravity.TOP
-            lp.leftMargin = 0
-            lp.rightMargin = 0
+            // в clear view скраббер не должен накладываться на оверлейный бар (56dp + 4dp)
+            val off = if (clear) dp(60) else 0
+            lp.leftMargin = if (left) off else 0
+            lp.rightMargin = if (left) 0 else off
             sv.layoutParams = lp
         }
         sv.sideLeft = left
