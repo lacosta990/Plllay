@@ -244,6 +244,13 @@ class MainFragment : Fragment() {
             swipeAccum = 0.0
         }
         mainRow = content.findViewById(R.id.mainRow)
+        // Любое изменение размеров области видео → пересчёт оверлея.
+        // Единственный надёжный триггер: не зависит от списка событий.
+        urlBar?.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or_, ob ->
+            if (isPageFullscreen && (l != ol || t != ot || r != or_ || b != ob)) {
+                placeScrubberInFullscreen()
+            }
+        }
         // разметка новая — прошлый кэш иконок недействителен
         lastIconState = null
         (content as? android.view.ViewGroup)?.clipChildren = false
