@@ -53,6 +53,20 @@ class MainFragment : Fragment() {
     private var seekBarLastPlaying: Boolean? = null
     private var draggingSeekBar = false
     private var pendingSeekFrac: Double? = null
+
+    /** Пока скраббер тянется/крутится — двигаем полосы за ним (без запросов). */
+    private val syncBarsRunnable = object : Runnable {
+        override fun run() {
+            val s = scrubberView ?: return
+            val dur = s.duration
+            if (dur > 0.0) {
+                val frac = (s.position / dur).coerceIn(0.0, 1.0)
+                seekBar?.progress = frac
+                videoProgress?.progress = frac
+            }
+            if (s.isInteracting) view?.postOnAnimation(this)
+        }
+    }
     /** Иконки синхронизируем со страницей только в этих случаях. */
     private var allowPausedSync = true
     private var allowMutedSync = true
@@ -335,6 +349,7 @@ class MainFragment : Fragment() {
         renderIcons()
 
         scrubberView?.onSeekStart = {
+            view?.postOnAnimation(syncBarsRunnable)
             scrubberOverlay?.visibility = View.VISIBLE
             if (isBarsHidden && !clearFaded) scheduleFadeTimers(videoPaused == false)
         }

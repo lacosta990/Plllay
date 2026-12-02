@@ -57,6 +57,9 @@ class ScrubberView @JvmOverloads constructor(
     private val pillRect = RectF()
 
     // Строка времени форматируется только при смене секунды
+    /** Идёт перетаскивание или инерция — используется для визуальной синхронизации. */
+    val isInteracting: Boolean get() = dragging || inertiaRunning
+
     private var labelSec = -1
     private var labelText = "0:00"
     private val markerRect = RectF()
