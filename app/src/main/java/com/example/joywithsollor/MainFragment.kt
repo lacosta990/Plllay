@@ -58,6 +58,8 @@ class MainFragment : Fragment() {
     private var allowMutedSync = true
     /** Иконки уже получили стартовое состояние для этого видео. */
     private var iconsInit = false
+    /** true после первой раскладки области видео в текущем режиме. */
+    private var videoLaidOut = false
     /** Единый флаг стороны: true — бары и скраббер слева. */
     private var barsOnLeft = false
     /** До этого момента оверлеи не показываем: раскладка ещё перестраивается. */
@@ -240,7 +242,12 @@ class MainFragment : Fragment() {
         // Любое изменение размеров области видео → пересчёт оверлея.
         // Единственный надёжный триггер: не зависит от списка событий.
         urlBar?.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or_, ob ->
-            if (l != ol || t != ot || r != or_ || b != ob) placeScrubberInFullscreen()
+            if (isPageFullscreen && !videoLaidOut) {
+                videoLaidOut = true
+                placeScrubberInFullscreen()
+            } else if (l != ol || t != ot || r != or_ || b != ob) {
+                placeScrubberInFullscreen()
+            }
         }
         // разметка новая — прошлый кэш иконок недействителен
         lastIconState = null
@@ -337,17 +344,25 @@ class MainFragment : Fragment() {
             if (isBarsHidden && !clearFaded) scheduleFadeTimers(videoPaused == false)
         }
         scrubberView?.onSeek = { time ->
+            // только визуально: полосы двигаются за скраббером, плеер не дёргаем
             val dur = scrubberView?.duration ?: 0.0
             if (dur > 0.0) {
                 val frac = (time / dur).coerceIn(0.0, 1.0)
-                SLog.d(TAG, "seek_frac=" + frac + " time=" + time + " dur=" + dur)
-                (requireActivity() as? MainActivity)
-                    ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId)
-            } else {
-                SLog.w(TAG, "seek skipped: duration=0")
+                seekBar?.progress = frac
+                videoProgress?.progress = frac
+                pendingSeekFrac = frac
             }
         }
-        scrubberView?.onSeekEnd = { }
+        scrubberView?.onSeekEnd = {
+            // один запрос на отпускание (и после инерции)
+            val frac = pendingSeekFrac
+            if (frac != null && (scrubberView?.duration ?: 0.0) > 0.0) {
+                SLog.d(TAG, "seek_frac commit=$frac")
+                (requireActivity() as? MainActivity)
+                    ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId)
+            }
+            pendingSeekFrac = null
+        }
 
         urlInput?.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO) { loadUrl(); true } else false
@@ -418,7 +433,7 @@ class MainFragment : Fragment() {
 
     /** Единая отрисовка состояния оверлеев. */
     private fun renderOverlays() {
-        val fs = isPageFullscreen
+        val fs = isPageFullscreen && videoLaidOut
         val clear = isBarsHidden
         // обычный фулскрин: скраббер и вертикальный НЕ гаснут, горизонтальная — по своему таймеру
         // clear view: все три гаснут вместе
@@ -734,6 +749,7 @@ class MainFragment : Fragment() {
             view?.post { placeScrubberInFullscreen() }
             view?.postDelayed({ if (isPageFullscreen) placeScrubberInFullscreen() }, 250)
         } else renderOverlays()
+        videoLaidOut = false
         if (isPageFullscreen == fs) return
         // Выход из фулскрина в clear view должен возвращать ОБЫЧНЫЙ режим,
         // а не «clear view без фулскрина».
