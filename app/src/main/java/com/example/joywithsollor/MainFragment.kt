@@ -538,12 +538,18 @@ class MainFragment : Fragment() {
         // смене clear view, стороны и ориентации. Больше нигде.
         // Координаты нужны в системе КОРНЯ: gv.left — это смещение внутри urlBar,
         // поэтому берём сам urlBar (видео занимает его целиком).
+        // В портрете urlBar — это строка над барами, видео внутри него.
+        // Берём прямоугольник GeckoView, переведённый в координаты корня.
         val area = urlBar ?: gv
+        val areaLeft = area.left + gv.left
+        val areaTop = area.top + gv.top
+        val areaW = if (gv.width > 0) gv.width else area.width
+        val areaH = if (gv.height > 0) gv.height else area.height
         (cont.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.width = area.width
-            lp.height = area.height
-            lp.leftMargin = area.left
-            lp.topMargin = area.top
+            lp.width = areaW
+            lp.height = areaH
+            lp.leftMargin = areaLeft
+            lp.topMargin = areaTop
             lp.gravity = Gravity.START or Gravity.TOP
             cont.layoutParams = lp
         }
