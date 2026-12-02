@@ -551,7 +551,10 @@ class MainFragment : Fragment() {
         val areaLeft = area.left + gv.left
         val areaTop = area.top + gv.top
         val areaW = if (gv.width > 0) gv.width else area.width
-        val areaH = if (gv.height > 0) gv.height else area.height
+        // В портрете нижние бары лежат ПОВЕРХ GeckoView — высоту видео надо уменьшить на их высоту
+        val bottomBars = if (isLandscape || isBarsHidden) 0 else
+            ((controlBar?.height ?: 0).coerceAtLeast(0) + (navBar?.height ?: 0).coerceAtLeast(0))
+        val areaH = ((if (gv.height > 0) gv.height else area.height) - bottomBars).coerceAtLeast(1)
         (cont.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             lp.width = areaW
             lp.height = areaH
