@@ -45,6 +45,7 @@ class SeekBarView @JvmOverloads constructor(
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
         when (event.actionMasked) {
             android.view.MotionEvent.ACTION_DOWN -> {
+                android.util.Log.d("Sollor", "SEEKTOUCH down x=" + event.x + " w=" + width)
                 parent?.requestDisallowInterceptTouchEvent(true)
                 val f = (event.x.toDouble() / width.coerceAtLeast(1).toDouble()).coerceIn(0.0, 1.0)
                 progress = f
@@ -57,6 +58,7 @@ class SeekBarView @JvmOverloads constructor(
                 return true
             }
             android.view.MotionEvent.ACTION_UP -> {
+                android.util.Log.d("Sollor", "SEEKTOUCH up x=" + event.x)
                 val f = (event.x.toDouble() / width.coerceAtLeast(1).toDouble()).coerceIn(0.0, 1.0)
                 progress = f
                 onSeek?.invoke(f, true)

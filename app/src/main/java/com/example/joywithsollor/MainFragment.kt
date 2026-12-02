@@ -526,6 +526,7 @@ class MainFragment : Fragment() {
         if (target != null) {
             val near = Math.abs(stateFrac - target) <= 0.01
             val expired = System.currentTimeMillis() - targetSeekAt > 1200L
+            SLog.d(TAG, "SEEKHOLD target=$target state=$stateFrac near=$near expired=$expired")
             if (near || expired) {
                 targetSeekFrac = null
             } else {
@@ -619,6 +620,10 @@ class MainFragment : Fragment() {
 
         renderOverlays()
         sv.resume()
+        SLog.d(TAG, "POS cont=${scrubberOverlay?.left},${scrubberOverlay?.top},${scrubberOverlay?.width}x${scrubberOverlay?.height} " +
+                "sv=${sv.left},${sv.top},${sv.width}x${sv.height} " +
+                "seek=${seekBar?.left},${seekBar?.top},${seekBar?.width}x${seekBar?.height} " +
+                "left=$left clear=$clear")
     }
 
     fun onVideoInfo(json: org.json.JSONObject, tabId: Long = -1L, frameId: Int = -1) {
