@@ -539,7 +539,8 @@ class MainFragment : Fragment() {
 
         // overlayRoot лежит ВНУТРИ области видео и растянут на неё (match_parent),
         // поэтому все отступы — просто числа, без измерений и без обхода родителей.
-        val mirrored = barsOnLeft
+        // Сторона = фактическое направление строки (его и переключает кнопка)
+        val mirrored = (mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL) || barsOnLeft
         val clear = isBarsHidden
 
         (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
@@ -560,6 +561,10 @@ class MainFragment : Fragment() {
             videoProgress?.layoutParams = lp
         }
 
+        (fsScrim?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.gravity = (if (mirrored) Gravity.START else Gravity.END) or Gravity.TOP
+            fsScrim?.layoutParams = lp
+        }
         fsControlBar?.let { cb ->
             val lp = cb.layoutParams as? android.view.ViewGroup.MarginLayoutParams
             if (lp != null) {
