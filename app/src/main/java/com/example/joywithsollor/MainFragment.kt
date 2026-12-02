@@ -543,7 +543,10 @@ class MainFragment : Fragment() {
         // Сторона = фактическое направление строки (его и переключает кнопка)
         // ЕДИНЫЙ источник стороны — фактическое направление строки баров
         // Единственный источник стороны — направление строки баров
-        val mirrored = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val rtl = (mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL)
+        // Оверлеи живут в urlBar/videoArea: задаём ему то же направление, что у баров.
+        urlBar?.layoutDirection = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
+        val mirrored = rtl
         sv.sideLeft = mirrored
         val clear = isBarsHidden
 
