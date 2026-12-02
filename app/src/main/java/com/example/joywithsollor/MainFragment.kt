@@ -548,8 +548,10 @@ class MainFragment : Fragment() {
         // В портрете urlBar — это строка над барами, видео внутри него.
         // Берём прямоугольник GeckoView, переведённый в координаты корня.
         val area = urlBar ?: gv
-        val areaLeft = area.left + gv.left
-        val areaTop = area.top + gv.top
+        // urlBar уже в координатах корня; gv внутри него начинается с 0.
+        // Складывать их нельзя — получается двойное смещение.
+        val areaLeft = area.left
+        val areaTop = area.top
         val areaW = if (gv.width > 0) gv.width else area.width
         val areaH = if (gv.height > 0) gv.height else area.height
         (cont.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
