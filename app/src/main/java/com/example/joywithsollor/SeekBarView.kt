@@ -35,7 +35,11 @@ class SeekBarView @JvmOverloads constructor(
         canvas.drawRect(0f, cy - h / 2f, width.toFloat(), cy + h / 2f, trackPaint)
         val w = width * progress.toFloat()
         canvas.drawRect(0f, cy - h / 2f, w, cy + h / 2f, fillPaint)
-        canvas.drawCircle(w.coerceIn(thumbR, width - thumbR), cy, thumbR, fillPaint)
+        // защита от нулевой ширины на первом кадре раскладки
+        if (width <= 1) return
+        val r = thumbR.coerceAtMost(width / 2f)
+        val cx = w.coerceIn(r, width - r).coerceAtLeast(r)
+        canvas.drawCircle(cx, cy, r, fillPaint)
     }
 
     override fun onTouchEvent(event: android.view.MotionEvent): Boolean {
