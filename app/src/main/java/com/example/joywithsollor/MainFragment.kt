@@ -53,6 +53,9 @@ class MainFragment : Fragment() {
     private var seekBarLastPlaying: Boolean? = null
     private var draggingSeekBar = false
     private var pendingSeekFrac: Double? = null
+    /** Цель перемотки: держим маркер, пока плеер не подтвердит. */
+    private var targetSeekFrac: Double? = null
+    private var targetSeekAt: Long = 0L
 
     /** Пока скраббер тянется/крутится — двигаем полосы за ним (без запросов). */
     private val syncBarsRunnable = object : Runnable {
@@ -349,6 +352,7 @@ class MainFragment : Fragment() {
         renderIcons()
 
         scrubberView?.onSeekStart = {
+            targetSeekFrac = null
             view?.postOnAnimation(syncBarsRunnable)
             scrubberOverlay?.visibility = View.VISIBLE
             if (isBarsHidden && !clearFaded) scheduleFadeTimers(videoPaused == false)
@@ -367,6 +371,8 @@ class MainFragment : Fragment() {
             // один запрос на отпускание (и после инерции)
             val frac = pendingSeekFrac
             if (frac != null && (scrubberView?.duration ?: 0.0) > 0.0) {
+                targetSeekFrac = frac
+                targetSeekAt = System.currentTimeMillis()
                 SLog.d(TAG, "seek_frac commit=$frac")
                 (requireActivity() as? MainActivity)
                     ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId)
@@ -516,6 +522,17 @@ class MainFragment : Fragment() {
     private fun updateSeekBar(duration: Double, position: Double, paused: Boolean?, buffering: Boolean) {
         val sb = seekBar ?: return
         val stateFrac = if (duration > 0) position / duration else 0.0
+        val target = targetSeekFrac
+        if (target != null) {
+            val near = Math.abs(stateFrac - target) <= 0.01
+            val expired = System.currentTimeMillis() - targetSeekAt > 1200L
+            if (near || expired) {
+                targetSeekFrac = null
+            } else {
+                sb.progress = target
+                return
+            }
+        }
         val pending = pendingSeekFrac
         if (draggingSeekBar) {
             // пользователь ведёт полосу — состояние не должно её откатывать
