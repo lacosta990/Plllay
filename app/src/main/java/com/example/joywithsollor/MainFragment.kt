@@ -380,6 +380,27 @@ class MainFragment : Fragment() {
             pendingSeekFrac = null
         }
 
+        // Горизонтальная полоса: перемотка одним запросом на отпускании
+        seekBar?.onSeek = { frac, final ->
+            if (!final) {
+                targetSeekFrac = null
+                if (!(isBarsHidden && clearFaded)) {
+                    seekBarFaded = false
+                    renderOverlays()
+                }
+                return
+            }
+            targetSeekFrac = frac
+            targetSeekAt = System.currentTimeMillis()
+            if (!(isBarsHidden && clearFaded)) {
+                seekBarFaded = false
+                scheduleFadeTimers(videoPaused == false)
+            }
+            (requireActivity() as? MainActivity)
+                ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId, ownerFrameId)
+            SLog.d(TAG, "seek commit frac=$frac")
+        }
+
         urlInput?.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO) { loadUrl(); true } else false
         }
