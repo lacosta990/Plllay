@@ -536,49 +536,66 @@ class MainFragment : Fragment() {
     private fun placeScrubberInFullscreen() {
         val sv = scrubberView ?: return
         val d = resources.displayMetrics.density
-        fun dp(v: Int) = v * d
+        fun dp(v: Int) = (v * d).toInt()
+
+        // Контейнер оверлеев всегда LTR: END = справа, START = слева.
+        // Никаких формул и зависимостей от направления баров.
+        scrubberOverlay?.layoutDirection = View.LAYOUT_DIRECTION_LTR
 
         val clear = isBarsHidden
         val left = barsOnLeft
-        val W = resources.displayMetrics.widthPixels.toFloat()
+        val hg = if (left) Gravity.START else Gravity.END
 
-        // ЕДИНЫЙ механизм: только явные отступы, gravity — вертикальная.
-        fun apply(v: View?, l: Float, r: Float, grav: Int) {
-            val lp = v?.layoutParams as? FrameLayout.LayoutParams ?: return
-            lp.gravity = grav
-            lp.leftMargin = l.toInt()
-            lp.rightMargin = r.toInt()
-            v.layoutParams = lp
+        (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.width = dp(160)
+            lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+            lp.gravity = hg or Gravity.TOP
+            lp.leftMargin = 0
+            lp.rightMargin = 0
+            sv.layoutParams = lp
         }
-
-        // скраббер: 160dp, прижат к краю видео
-        sv.layoutParams?.let { p0 ->
-            val lp = p0 as? FrameLayout.LayoutParams
-            if (lp != null) lp.width = dp(160).toInt()
-        }
-        apply(sv, if (left) 0f else 0f, if (left) W - dp(160) else 0f, Gravity.TOP or Gravity.START)
         sv.sideLeft = left
 
-        // вертикальный прогресс: 4dp у края
-        apply(videoProgress, if (left) 0f else 0f, if (left) W - dp(4) else 0f, Gravity.TOP or Gravity.START)
-
-        // оверлейный бар: 56dp
-        apply(fsControlBar, if (left) dp(4) else 0f, if (left) 0f else dp(4), Gravity.TOP or Gravity.START)
-
-        // полоса: слева 60, справа 96/152 (зеркально)
-        val r0 = if (clear) dp(152) else dp(96)
-        val sb = seekBar
-        (sb?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.width = ViewGroup.LayoutParams.MATCH_PARENT
-            lp.height = dp(24).toInt()
-            lp.gravity = Gravity.BOTTOM or Gravity.START
-            lp.leftMargin = (if (left) r0 else dp(60)).toInt()
-            lp.rightMargin = (if (left) dp(60) else r0).toInt()
-            lp.bottomMargin = dp(60).toInt()
-            sb.layoutParams = lp
+        (videoProgress?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.width = dp(4)
+            lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+            lp.gravity = hg or Gravity.TOP
+            lp.leftMargin = 0
+            lp.rightMargin = 0
+            videoProgress?.layoutParams = lp
         }
 
-        // видимость скрима/бара — только ландскейп-clear-view
+        fsControlBar?.let { cb ->
+            val lp = cb.layoutParams as? android.view.ViewGroup.MarginLayoutParams
+            if (lp != null) {
+                lp.marginStart = if (left) dp(4) else 0
+                lp.marginEnd = if (left) 0 else dp(4)
+                cb.layoutParams = lp
+            }
+        }
+
+        fsScrim?.let { sc ->
+            val lp = sc.layoutParams as? FrameLayout.LayoutParams
+            if (lp != null) {
+                lp.gravity = hg or Gravity.TOP
+                sc.layoutParams = lp
+            }
+        }
+
+        // Полоса: явные числа, сторона меняется местами
+        val seekNear = dp(60)
+        val seekFar = if (clear) dp(152) else dp(96)
+        (seekBar?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+            lp.height = dp(24)
+            lp.gravity = Gravity.START or Gravity.BOTTOM
+            lp.leftMargin = if (left) seekFar else seekNear
+            lp.rightMargin = if (left) seekNear else seekFar
+            lp.topMargin = 0
+            lp.bottomMargin = dp(60)
+            seekBar?.layoutParams = lp
+        }
+
         val showBar = isPageFullscreen && isLandscape && clear
         fsScrim?.visibility = if (showBar) View.VISIBLE else View.GONE
         fsControlBar?.visibility = if (showBar) View.VISIBLE else View.GONE
