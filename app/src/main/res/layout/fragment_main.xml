@@ -9,9 +9,27 @@
         android:layout_height="match_parent" android:orientation="vertical"
         android:background="@drawable/bg_video_gradient">
 
+        <FrameLayout android:id="@+id/videoArea" android:layout_width="match_parent"
+            android:layout_height="0dp" android:layout_weight="1">
         <org.mozilla.geckoview.GeckoView android:id="@+id/geckoView"
             android:layout_width="match_parent" android:layout_height="0dp"
             android:layout_weight="1" android:background="#202020"/>
+    <FrameLayout android:id="@+id/scrubberOverlay" android:layout_width="match_parent"
+        android:layout_height="match_parent" android:visibility="gone">
+
+        <com.example.joywithsollor.VideoProgressView android:id="@+id/videoProgress"
+            android:layout_width="4dp" android:layout_height="match_parent"
+            android:layout_gravity="end"/>
+        <com.example.joywithsollor.SeekBarView android:id="@+id/seekBar"
+            android:layout_width="match_parent" android:layout_height="24dp"
+            android:layout_gravity="bottom"
+            android:layout_marginStart="40dp" android:layout_marginEnd="180dp"
+            android:layout_marginBottom="66dp"/>
+        <com.example.joywithsollor.ScrubberView android:id="@+id/scrubberView"
+            android:layout_width="160dp" android:layout_height="match_parent"
+            android:layout_gravity="end"/>
+    </FrameLayout>
+        </FrameLayout>
 
         <!-- Строка адреса: 48dp, без нижнего паддинга, поле во всю высоту -->
         <LinearLayout android:id="@+id/urlBar" android:layout_width="match_parent"
@@ -103,21 +121,6 @@
 
 
 
-    <FrameLayout android:id="@+id/scrubberOverlay" android:layout_width="match_parent"
-        android:layout_height="match_parent" android:visibility="gone">
-
-        <com.example.joywithsollor.VideoProgressView android:id="@+id/videoProgress"
-            android:layout_width="4dp" android:layout_height="match_parent"
-            android:layout_gravity="end"/>
-        <com.example.joywithsollor.SeekBarView android:id="@+id/seekBar"
-            android:layout_width="match_parent" android:layout_height="24dp"
-            android:layout_gravity="bottom"
-            android:layout_marginStart="40dp" android:layout_marginEnd="180dp"
-            android:layout_marginBottom="66dp"/>
-        <com.example.joywithsollor.ScrubberView android:id="@+id/scrubberView"
-            android:layout_width="160dp" android:layout_height="match_parent"
-            android:layout_gravity="end"/>
-    </FrameLayout>
 
     <!-- Кнопка возврата: чёрный круг без обводки -->
     <ImageButton android:id="@+id/barsRestoreButton" android:layout_width="48dp"
