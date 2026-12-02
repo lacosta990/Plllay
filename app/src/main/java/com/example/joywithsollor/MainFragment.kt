@@ -608,6 +608,10 @@ class MainFragment : Fragment() {
 
         renderOverlays()
         sv.resume()
+        SLog.d(TAG, "POS cont=${cont.left},${cont.top},${cont.width}x${cont.height} " +
+                "gv=${gv.left},${gv.top},${gv.width}x${gv.height} " +
+                "sv=${sv.left},${sv.top},${sv.width}x${sv.height} " +
+                "seek=${seekBar?.left},${seekBar?.top},${seekBar?.width} mirror=$mirrored clear=$clear")
     }
 
     fun onVideoInfo(json: org.json.JSONObject, tabId: Long = -1L, frameId: Int = -1) {
