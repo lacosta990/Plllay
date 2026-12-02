@@ -540,7 +540,9 @@ class MainFragment : Fragment() {
         // overlayRoot лежит ВНУТРИ области видео и растянут на неё (match_parent),
         // поэтому все отступы — просто числа, без измерений и без обхода родителей.
         // Сторона = фактическое направление строки (его и переключает кнопка)
+        // ЕДИНЫЙ источник стороны — фактическое направление строки баров
         val mirrored = (mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL) || barsOnLeft
+        sv.sideLeft = mirrored
         val clear = isBarsHidden
 
         (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
@@ -565,6 +567,10 @@ class MainFragment : Fragment() {
             lp.gravity = (if (mirrored) Gravity.START else Gravity.END) or Gravity.TOP
             fsScrim?.layoutParams = lp
         }
+        // Скрим и оверлейный бар живут ТОЛЬКО в ландскейп-clear-view
+        val showClearBar = isPageFullscreen && isLandscape && clear
+        fsScrim?.visibility = if (showClearBar) View.VISIBLE else View.GONE
+        fsControlBar?.visibility = if (showClearBar) View.VISIBLE else View.GONE
         fsControlBar?.let { cb ->
             val lp = cb.layoutParams as? android.view.ViewGroup.MarginLayoutParams
             if (lp != null) {
@@ -572,7 +578,6 @@ class MainFragment : Fragment() {
                 lp.marginEnd = if (mirrored) 0 else dp(4)
                 cb.layoutParams = lp
             }
-            cb.visibility = if (isLandscape && clear) View.VISIBLE else View.GONE
         }
 
         // Полоса: слева 60; справа 60 + лента(32) + прогресс(4) [+ бар 56 в clear view]
