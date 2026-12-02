@@ -799,7 +799,11 @@ class MainFragment : Fragment() {
     /** Полноэкранное состояние пришло со страницы (или от Gecko). */
     fun setPageFullscreen(fs: Boolean) {
         overlaysReadyAt = System.currentTimeMillis() + 260
-        if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays()
+        if (isPageFullscreen) {
+            placeScrubberInFullscreen()
+            view?.post { placeScrubberInFullscreen() }
+            view?.postDelayed({ if (isPageFullscreen) placeScrubberInFullscreen() }, 250)
+        } else renderOverlays()
         if (isPageFullscreen == fs) return
         // Выход из фулскрина в clear view должен возвращать ОБЫЧНЫЙ режим,
         // а не «clear view без фулскрина».
@@ -824,7 +828,11 @@ class MainFragment : Fragment() {
         // Размер контейнера не меняем, но даём странице событие resize,
         // иначе она не пересчитывает фулскрин-элемент.
         // Отступы — константы режима, измерения не нужны: можно расставлять сразу.
-        if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays()
+        if (isPageFullscreen) {
+            placeScrubberInFullscreen()
+            view?.post { placeScrubberInFullscreen() }
+            view?.postDelayed({ if (isPageFullscreen) placeScrubberInFullscreen() }, 250)
+        } else renderOverlays()
         view?.post { pulseGeckoResize() }
     }
 
@@ -1001,7 +1009,11 @@ class MainFragment : Fragment() {
     }
 
     private fun applyBars() {
-        if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays()
+        if (isPageFullscreen) {
+            placeScrubberInFullscreen()
+            view?.post { placeScrubberInFullscreen() }
+            view?.postDelayed({ if (isPageFullscreen) placeScrubberInFullscreen() }, 250)
+        } else renderOverlays()
         val hidden = isBarsHidden
         val fs = isPageFullscreen
         val land = isLandscape
