@@ -444,6 +444,13 @@ class MainFragment : Fragment() {
             clear -> if (clearFaded) 0.15f else 1f
             else -> if (seekBarFaded) 0.15f else 1f
         }
+        // скрим и оверлейный бар — только ландскейп-clear-view
+        val clearBar = fs && isLandscape && clear
+        if (fsScrim?.visibility != (if (clearBar) View.VISIBLE else View.GONE))
+            fsScrim?.visibility = if (clearBar) View.VISIBLE else View.GONE
+        if (fsControlBar?.visibility != (if (clearBar) View.VISIBLE else View.GONE))
+            fsControlBar?.visibility = if (clearBar) View.VISIBLE else View.GONE
+
         // видимость: только в фулскрине
         val v = if (fs) View.VISIBLE else View.GONE
         if (scrubberOverlay?.visibility != v) scrubberOverlay?.visibility = v
