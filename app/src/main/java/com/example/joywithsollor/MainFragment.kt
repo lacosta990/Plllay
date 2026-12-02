@@ -884,6 +884,7 @@ class MainFragment : Fragment() {
                     navBar?.alpha = if (controlsFaded) 0.15f else 1f
                     sideAnimating = false
                     applyBars()
+                    placeScrubberInFullscreen()
                 }, 240)
             }
         }, 170)
