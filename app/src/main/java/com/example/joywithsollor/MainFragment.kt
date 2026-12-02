@@ -536,67 +536,52 @@ class MainFragment : Fragment() {
     private fun placeScrubberInFullscreen() {
         val sv = scrubberView ?: return
         val d = resources.displayMetrics.density
-        fun dp(v: Int) = (v * d).toInt()
+        fun dp(v: Int) = v * d
 
-        // overlayRoot лежит ВНУТРИ области видео и растянут на неё (match_parent),
-        // поэтому все отступы — просто числа, без измерений и без обхода родителей.
-        // Сторона = фактическое направление строки (его и переключает кнопка)
-        // ЕДИНЫЙ источник стороны — фактическое направление строки баров
-        // Единственный источник стороны — направление строки баров
-        val rtl = (mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL)
-        // Оверлеи живут в urlBar/videoArea: задаём ему то же направление, что у баров.
-        urlBar?.layoutDirection = if (rtl) View.LAYOUT_DIRECTION_RTL else View.LAYOUT_DIRECTION_LTR
-        val mirrored = rtl
-        sv.sideLeft = mirrored
         val clear = isBarsHidden
+        val left = barsOnLeft
+        val W = resources.displayMetrics.widthPixels.toFloat()
 
-        (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.width = dp(160)
-            lp.height = ViewGroup.LayoutParams.MATCH_PARENT
-            lp.gravity = (if (mirrored) Gravity.START else Gravity.END) or Gravity.TOP
-            lp.leftMargin = if (mirrored) (if (clear) dp(60) else 0) else 0
-            lp.rightMargin = if (mirrored) 0 else (if (clear) dp(60) else 0)
-            sv.layoutParams = lp
+        // ЕДИНЫЙ механизм: только явные отступы, gravity — вертикальная.
+        fun apply(v: View?, l: Float, r: Float, grav: Int) {
+            val lp = v?.layoutParams as? FrameLayout.LayoutParams ?: return
+            lp.gravity = grav
+            lp.leftMargin = l.toInt()
+            lp.rightMargin = r.toInt()
+            v.layoutParams = lp
         }
 
-        (videoProgress?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.width = dp(4)
-            lp.height = ViewGroup.LayoutParams.MATCH_PARENT
-            lp.gravity = (if (mirrored) Gravity.START else Gravity.END) or Gravity.TOP
-            lp.leftMargin = 0
-            lp.rightMargin = 0
-            videoProgress?.layoutParams = lp
+        // скраббер: 160dp, прижат к краю видео
+        sv.layoutParams?.let { p0 ->
+            val lp = p0 as? FrameLayout.LayoutParams
+            if (lp != null) lp.width = dp(160).toInt()
         }
+        apply(sv, if (left) 0f else 0f, if (left) W - dp(160) else 0f, Gravity.TOP or Gravity.START)
+        sv.sideLeft = left
 
-        (fsScrim?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.gravity = (if (mirrored) Gravity.START else Gravity.END) or Gravity.TOP
-            fsScrim?.layoutParams = lp
-        }
-        // Скрим и оверлейный бар живут ТОЛЬКО в ландскейп-clear-view
-        val showClearBar = isPageFullscreen && isLandscape && clear
-        fsScrim?.visibility = if (showClearBar) View.VISIBLE else View.GONE
-        fsControlBar?.visibility = if (showClearBar) View.VISIBLE else View.GONE
-        fsControlBar?.let { cb ->
-            val lp = cb.layoutParams as? android.view.ViewGroup.MarginLayoutParams
-            if (lp != null) {
-                lp.marginStart = if (mirrored) dp(4) else 0
-                lp.marginEnd = if (mirrored) 0 else dp(4)
-                cb.layoutParams = lp
-            }
-        }
+        // вертикальный прогресс: 4dp у края
+        apply(videoProgress, if (left) 0f else 0f, if (left) W - dp(4) else 0f, Gravity.TOP or Gravity.START)
 
-        // Полоса: слева 60; справа 60 + лента(32) + прогресс(4) [+ бар 56 в clear view]
-        val seekRight = if (clear) dp(152) else dp(96)
-        (seekBar?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+        // оверлейный бар: 56dp
+        apply(fsControlBar, if (left) dp(4) else 0f, if (left) 0f else dp(4), Gravity.TOP or Gravity.START)
+
+        // полоса: слева 60, справа 96/152 (зеркально)
+        val r0 = if (clear) dp(152) else dp(96)
+        val sb = seekBar
+        (sb?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             lp.width = ViewGroup.LayoutParams.MATCH_PARENT
-            lp.height = dp(24)
-            lp.gravity = Gravity.START or Gravity.BOTTOM
-            lp.leftMargin = if (mirrored) seekRight else dp(60)
-            lp.rightMargin = if (mirrored) dp(60) else seekRight
-            lp.topMargin = 0
-            lp.bottomMargin = dp(60)
-            seekBar?.layoutParams = lp
+            lp.height = dp(24).toInt()
+            lp.gravity = Gravity.BOTTOM or Gravity.START
+            lp.leftMargin = (if (left) r0 else dp(60)).toInt()
+            lp.rightMargin = (if (left) dp(60) else r0).toInt()
+            lp.bottomMargin = dp(60).toInt()
+            sb.layoutParams = lp
         }
+
+        // видимость скрима/бара — только ландскейп-clear-view
+        val showBar = isPageFullscreen && isLandscape && clear
+        fsScrim?.visibility = if (showBar) View.VISIBLE else View.GONE
+        fsControlBar?.visibility = if (showBar) View.VISIBLE else View.GONE
 
         renderOverlays()
         sv.resume()
