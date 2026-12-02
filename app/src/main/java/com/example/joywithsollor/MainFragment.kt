@@ -84,6 +84,8 @@ class MainFragment : Fragment() {
     private var seekBarFadeScheduled = false
     private var clearFaded = false
     private var clearFadeScheduled = false
+    /** Пользователь держит палец на полосе или скраббере — таймер не идёт. */
+    private var barInteracting = false
     private var crashed: Boolean = false
     private var progressOverlay: View? = null
     private var scrubberOverlay: View? = null
@@ -352,6 +354,7 @@ class MainFragment : Fragment() {
         renderIcons()
 
         scrubberView?.onSeekStart = {
+            barInteracting = true
             targetSeekFrac = null
             view?.postOnAnimation(syncBarsRunnable)
             scrubberOverlay?.visibility = View.VISIBLE
@@ -368,6 +371,7 @@ class MainFragment : Fragment() {
             }
         }
         scrubberView?.onSeekEnd = {
+            barInteracting = false
             // один запрос на отпускание (и после инерции)
             val frac = pendingSeekFrac
             if (frac != null && (scrubberView?.duration ?: 0.0) > 0.0) {
@@ -382,6 +386,7 @@ class MainFragment : Fragment() {
 
         // Горизонтальная полоса: перемотка одним запросом на отпускании
         seekBar?.onSeek = { frac, final ->
+            barInteracting = !final
             if (!final) {
                 // пока тянешь полосу — таймер прозрачности не идёт
                 cancelFadeTimers()
@@ -518,6 +523,11 @@ class MainFragment : Fragment() {
             seekBarFaded = false
             clearFaded = false
             renderOverlays()
+            return
+        }
+        if (barInteracting) {
+            // пока палец на элементе — вообще не считаем время
+            cancelFadeTimers()
             return
         }
         if (buffering || seeking || paused == true) {
