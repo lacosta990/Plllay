@@ -50,10 +50,7 @@ class MainFragment : Fragment() {
     private var swipeAccum: Double = 0.0
     private val SWIPE_MIN_PX = 60f
     private val TAP_MAX_PX = 24f
-    private var lastProbeAt: Long = 0L
-    private var seekBarVisible: Boolean = false
     private var seekBarLastPlaying: Boolean? = null
-    private var lastSeekBarSentAt: Long = 0L
     private var draggingSeekBar = false
     private var pendingSeekFrac: Double? = null
     /** Иконки синхронизируем со страницей только в этих случаях. */
@@ -64,13 +61,11 @@ class MainFragment : Fragment() {
     /** Единый флаг стороны: true — бары и скраббер слева. */
     private var barsOnLeft = false
     /** До этого момента оверлеи не показываем: раскладка ещё перестраивается. */
-    private var overlaysReadyAt: Long = 0L
     private var seekBarFaded = false
     private var seekBarFadeScheduled = false
     private var clearFaded = false
     private var clearFadeScheduled = false
     private var crashed: Boolean = false
-    private var overlaysSuppressedUntil: Long = 0L
     private var progressOverlay: View? = null
     private var scrubberOverlay: View? = null
     private var fsOverlay: View? = null
@@ -126,13 +121,11 @@ class MainFragment : Fragment() {
         viewModel = ViewModelProvider(requireActivity()).get(TabsViewModel::class.java)
         inflateContent(view as FrameLayout)
 
-        view?.post(scrubberWatchdog)
         viewModel.activeIndex.observe(viewLifecycleOwner) { bind(it, false) }
         viewModel.closeTick.observe(viewLifecycleOwner) { bind(viewModel.activeIndex.value ?: 0, true) }
     }
 
     override fun onDestroyView() {
-        view?.removeCallbacks(scrubberWatchdog)
         (activity as? MainActivity)?.onVideoError = null
         backCallback?.remove()
         backCallback = null
@@ -425,7 +418,7 @@ class MainFragment : Fragment() {
 
     /** Единая отрисовка состояния оверлеев. */
     private fun renderOverlays() {
-        val fs = isPageFullscreen && System.currentTimeMillis() >= overlaysReadyAt
+        val fs = isPageFullscreen
         val clear = isBarsHidden
         // обычный фулскрин: скраббер и вертикальный НЕ гаснут, горизонтальная — по своему таймеру
         // clear view: все три гаснут вместе
@@ -481,20 +474,8 @@ class MainFragment : Fragment() {
     }
 
     // ===== Горизонтальный прогресс в фулскрине =====
-    private val hideSeekBarRunnable = Runnable { /* полосу прячет только режим */ }
 
-    private fun showSeekBar(temporarily: Boolean = false) {
-        val sb = seekBar ?: return
-        seekBarVisible = true
-        sb.visibility = if (isPageFullscreen) View.VISIBLE else View.GONE
-        view?.removeCallbacks(hideSeekBarRunnable)
-    }
 
-    private fun hideSeekBarNow() {
-        view?.removeCallbacks(hideSeekBarRunnable)
-        seekBarVisible = false
-        seekBar?.visibility = View.GONE
-    }
 
     /** Тап по видео: показываем или прячем только прогресс. */
     fun onVideoTap() {
@@ -519,26 +500,11 @@ class MainFragment : Fragment() {
             pendingSeekFrac = null
             sb.progress = stateFrac
         }
-        seekBarVisible = isPageFullscreen
     }
 
-    private fun suppressOverlays(ms: Long) { /* подавление не нужно: только прозрачность */ }
 
     /** Скраббер в фулскрине: учитываем ширину видимых колонок (бар/навбар). */
 
-    private val scrubberWatchdog = object : Runnable {
-        override fun run() {
-            val now = System.currentTimeMillis()
-            if (lastInfoAt > 0 && now - lastInfoAt > 2500) {
-                SLog.d(TAG, "scrubber STALE: no data for " + (now - lastInfoAt) + " ms - hiding")
-                scrubberOverlay?.visibility = View.GONE
-                progressOverlay?.visibility = View.GONE
-                scrubberView?.duration = 0.0
-                lastInfoAt = 0L
-            }
-            view?.postDelayed(this, 1000)
-        }
-    }
 
     private fun placeScrubberInFullscreen() {
         val sv = scrubberView ?: return
@@ -754,61 +720,15 @@ class MainFragment : Fragment() {
         updateControlsFade(paused, buffering)
 
         if (isPageFullscreen) {
-            // Геометрию не трогаем: она считается при входе в фулскрин и при
-            // смене баров. Иначе разметка пересобирается на каждом пакете.
-            val showOverlay = System.currentTimeMillis() >= overlaysSuppressedUntil && duration > 1.0
-            overlay.visibility = if (showOverlay) View.VISIBLE else View.GONE
+            renderOverlays()
             return
         }
-
-        val vpW = json.optDouble("vpWidth", 0.0)
-        val vpH = json.optDouble("vpHeight", 0.0)
-        val rect = json.optJSONObject("rect")
-        val gv = geckoView
-        if (rect == null || gv == null || vpW <= 0.0 || vpH <= 0.0) {
-            overlay.visibility = View.GONE
-            return
-        }
-
-        val sx = gv.width / vpW
-        val sy = gv.height / vpH
-        val d = resources.displayMetrics.density
-        val topInset = (8 * d).toInt()
-        val bottomInset = (72 * d).toInt()
-        val top = (rect.optDouble("y", 0.0) * sy).toInt() + topInset
-        val height = (rect.optDouble("h", 0.0) * sy).toInt() - topInset - bottomInset
-        if (height < 80) { overlay.visibility = View.GONE; return }
-
-        val params = sv.layoutParams as? FrameLayout.LayoutParams ?: return
-        params.height = height
-        params.topMargin = top
-        params.gravity = android.view.Gravity.START
-        val scrubberWidth = (160 * resources.displayMetrics.density).toInt()
-        params.width = scrubberWidth
-        val left = (rect.optDouble("x", 0.0) * sx).toInt()
-        val right = left + (rect.optDouble("w", 0.0) * sx).toInt()
-        val floatBar = if (isLandscape && isPageFullscreen && isBarsHidden) (64 * d).toInt() else 0
-        // 160-вью: полоса 56dp должна стоять у края видео
-        params.leftMargin = if (sv.sideLeft)
-            (left + floatBar).coerceAtLeast(0)
-        else
-            (right - scrubberWidth - floatBar).coerceAtLeast(0)
-        sv.layoutParams = params
-
-        progressOverlay?.visibility = View.GONE
-        val vis = if (isPageFullscreen && duration > 1.0 &&
-            System.currentTimeMillis() >= overlaysSuppressedUntil) View.VISIBLE else View.GONE
-        overlay.visibility = vis
-        SLog.d(TAG, "scrubber overlay=" + if (vis == View.VISIBLE) "VISIBLE" else "GONE" +
-                " dur=" + duration + " rectH=" + height + " tab=" + tabId + " frame=" + frameId)
     }
 
-    /** Скролл страницы: скраббер временно убираем, данные не трогаем. */
     fun onPageScroll(scrolling: Boolean) { /* прокрутка больше не влияет на оверлеи */ }
 
     /** Полноэкранное состояние пришло со страницы (или от Gecko). */
     fun setPageFullscreen(fs: Boolean) {
-        overlaysReadyAt = System.currentTimeMillis() + 260
         if (isPageFullscreen) {
             placeScrubberInFullscreen()
             view?.post { placeScrubberInFullscreen() }
@@ -1013,7 +933,6 @@ class MainFragment : Fragment() {
         SLog.d(TAG, "UI[$where] fs=$isPageFullscreen hidden=$isBarsHidden land=$isLandscape " +
                 "gv=${geckoView?.width}x${geckoView?.height} " +
                 "scr=${scrubberOverlay?.visibility}/a${scrubberOverlay?.alpha} " +
-                "prog=${progressOverlay?.visibility} seek=${seekBar?.visibility} vis=$seekBarVisible " +
                 "ctrl=${controlBar?.visibility} nav=${navBar?.visibility} url=${urlBar?.visibility} " +
                 "dur=${scrubberView?.duration} pos=${scrubberView?.position} " +
                 "paused=$videoPaused muted=$videoMuted")
@@ -1089,7 +1008,6 @@ class MainFragment : Fragment() {
         if (!fs) {
             scrubberOverlay?.visibility = View.GONE
             progressOverlay?.visibility = View.GONE
-            hideSeekBarNow()
         }
         if (!sideAnimating) {
             controlBar?.translationX = 0f
