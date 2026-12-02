@@ -395,8 +395,10 @@ class MainFragment : Fragment() {
             targetSeekAt = System.currentTimeMillis()
             if (!(isBarsHidden && clearFaded)) {
                 seekBarFaded = false
-                scheduleFadeTimers(videoPaused == false)
+                renderOverlays()
             }
+            // таймер НЕ запускаем: отсчёт начнётся, когда плеер реально поедет
+            cancelFadeTimers()
             (requireActivity() as? MainActivity)
                 ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId, ownerFrameId)
             SLog.d(TAG, "seek commit frac=$frac")
@@ -510,7 +512,7 @@ class MainFragment : Fragment() {
         scheduleFadeTimers(playing)
     }
 
-    private fun updateControlsFade(paused: Boolean?, buffering: Boolean) {
+    private fun updateControlsFade(paused: Boolean?, buffering: Boolean, seeking: Boolean = false) {
         if (!isPageFullscreen) {
             cancelFadeTimers()
             seekBarFaded = false
@@ -518,7 +520,7 @@ class MainFragment : Fragment() {
             renderOverlays()
             return
         }
-        if (buffering || paused == true) {
+        if (buffering || seeking || paused == true) {
             // пауза/буферизация: прозрачность НЕ меняется, отсчёт останавливается
             cancelFadeTimers()
         } else if (!seekBarFadeScheduled && !clearFadeScheduled) {
@@ -787,7 +789,7 @@ class MainFragment : Fragment() {
         val seekingFlag = json.optBoolean("seeking", false)
         sv.onPlayerFlags(paused == false, buffering, rate, seekingFlag)
         updateSeekBar(duration, position, paused, buffering)
-        updateControlsFade(paused, buffering)
+        updateControlsFade(paused, buffering, seekingNow)
 
         if (isPageFullscreen) {
             renderOverlays()
