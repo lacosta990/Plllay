@@ -1,4 +1,3 @@
-<<<<<<< HEAD
 # Plllay
 
 **A GeckoView-based Android browser with real video control.**
@@ -15,17 +14,9 @@ Plllay is not a thin wrapper around a web view. It ships a native scrubber drawn
 
 Based on Gecko, so you can install ad-blocker extensions.
 
-plllay is not a thin wrapper around a web view. It ships a native scrubber drawn on a
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
+plllay is not a thin wrapper around a web view. It ships a native scrubber drawn on a 
 Canvas, overlay control bars for fullscreen, and a page-side engine that drives video
 playback — including players that do not like being touched.
-
-<p align="center">
-<<<<<<< HEAD
-  <img src="docs/screen-portrait.png" width="30%" alt="Portrait">
-  <img src="docs/screen-fullscreen.png" width="30%" alt="Fullscreen">
-  <img src="docs/screen-landscape.png" width="30%" alt="Landscape">
-</p>
 
 ---
 =======
