@@ -536,11 +536,14 @@ class MainFragment : Fragment() {
 
         // Контейнер = прямоугольник видео. Пересчитывается на: вход/выход фулскрина,
         // смене clear view, стороны и ориентации. Больше нигде.
+        // Координаты нужны в системе КОРНЯ: gv.left — это смещение внутри urlBar,
+        // поэтому берём сам urlBar (видео занимает его целиком).
+        val area = urlBar ?: gv
         (cont.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-            lp.width = gv.width
-            lp.height = gv.height
-            lp.leftMargin = gv.left
-            lp.topMargin = gv.top
+            lp.width = area.width
+            lp.height = area.height
+            lp.leftMargin = area.left
+            lp.topMargin = area.top
             lp.gravity = Gravity.START or Gravity.TOP
             cont.layoutParams = lp
         }
