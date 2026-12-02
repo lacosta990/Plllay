@@ -12,8 +12,8 @@
         <FrameLayout android:id="@+id/videoArea" android:layout_width="match_parent"
             android:layout_height="0dp" android:layout_weight="1">
         <org.mozilla.geckoview.GeckoView android:id="@+id/geckoView"
-            android:layout_width="match_parent" android:layout_height="0dp"
-            android:layout_weight="1" android:background="#202020"/>
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="#202020"/>
     <FrameLayout android:id="@+id/scrubberOverlay" android:layout_width="match_parent"
         android:layout_height="match_parent" android:visibility="gone">
 
