@@ -383,6 +383,8 @@ class MainFragment : Fragment() {
         // Горизонтальная полоса: перемотка одним запросом на отпускании
         seekBar?.onSeek = { frac, final ->
             if (!final) {
+                // пока тянешь полосу — таймер прозрачности не идёт
+                cancelFadeTimers()
                 targetSeekFrac = null
                 if (!(isBarsHidden && clearFaded)) {
                     seekBarFaded = false
@@ -626,7 +628,7 @@ class MainFragment : Fragment() {
         val seekFar = if (clear) dp(152) else dp(96)
         (seekBar?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             lp.width = ViewGroup.LayoutParams.MATCH_PARENT
-            lp.height = dp(24)
+            lp.height = dp(48)
             lp.gravity = Gravity.START or Gravity.BOTTOM
             lp.leftMargin = if (left) seekFar else seekNear
             lp.rightMargin = if (left) seekNear else seekFar

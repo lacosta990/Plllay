@@ -26,7 +26,8 @@ class SeekBarView @JvmOverloads constructor(
     private val thumbR = 7 * density
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
-        super.onMeasure(widthMeasureSpec, MeasureSpec.makeMeasureSpec(h.toInt(), MeasureSpec.EXACTLY))
+        // высота = зона касания (48dp), линия рисуется по центру
+        super.onMeasure(widthMeasureSpec, heightMeasureSpec)
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -64,7 +65,12 @@ class SeekBarView @JvmOverloads constructor(
                 onSeek?.invoke(f, true)
                 return true
             }
-            android.view.MotionEvent.ACTION_CANCEL -> return true
+            android.view.MotionEvent.ACTION_CANCEL -> {
+                val f = (event.x.toDouble() / width.coerceAtLeast(1).toDouble()).coerceIn(0.0, 1.0)
+                progress = f
+                onSeek?.invoke(f, true)
+                return true
+            }
         }
         return super.onTouchEvent(event)
     }
