@@ -388,8 +388,7 @@ class MainFragment : Fragment() {
                     seekBarFaded = false
                     renderOverlays()
                 }
-                return
-            }
+            } else {
             targetSeekFrac = frac
             targetSeekAt = System.currentTimeMillis()
             if (!(isBarsHidden && clearFaded)) {
@@ -399,6 +398,7 @@ class MainFragment : Fragment() {
             (requireActivity() as? MainActivity)
                 ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId, ownerFrameId)
             SLog.d(TAG, "seek commit frac=$frac")
+            }
         }
 
         urlInput?.setOnEditorActionListener { _, actionId, _ ->
