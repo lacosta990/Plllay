@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '10.5';
+window.__sollorLoaded = '10.6';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1359,7 +1359,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
             const st = window.__sollorZoomState;
             if (!st || !st.v) return { ok: false };
             const val = (typeof value === 'number') ? value : 0;
-            if (cmd === 'zoom_pan_x') st.tx = val; else st.ty = val;
+            if (action === 'zoom_pan_x') st.tx = val; else st.ty = val;
             st.v.style.transform =
               'translate(' + st.tx + '%, ' + st.ty + '%) scale(' + st.scale + ')';
           } catch (e) {}
