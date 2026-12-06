@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '10.7';
+window.__sollorLoaded = '10.8';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1360,7 +1360,11 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
             if (!st || !st.v) return { ok: false };
             const val = (typeof value === 'number') ? value : 0;
             if (action === 'zoom_pan_x') st.tx = val; else st.ty = val;
-            st.v.style.transition = 'none';
+            if (st.pendingStart) {
+              st.pendingStart = false;
+            } else {
+              st.v.style.transition = 'none';
+            }
             st.v.style.transform =
               'translate(' + st.tx + '%, ' + st.ty + '%) scale(' + st.scale + ')';
           } catch (e) {}
@@ -1389,7 +1393,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
                 }
                 v.style.transformOrigin = 'center center';
                 v.style.transition = 'transform 220ms ease-out';
-                window.__sollorZoomState = { v: v, tx: 0, ty: 0, scale: zs };
+                window.__sollorZoomState = { v: v, tx: 0, ty: 0, scale: zs, pendingStart: true };
                 v.style.transform = 'translate(0%, 0%) scale(' + zs + ')';
               }
               sLog('zoom -> ' + zs + ' videos=' + all.length);
