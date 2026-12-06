@@ -13,11 +13,11 @@
         ads: BASE + '/ads.js?v=' + SOLLOR_VER
     };
     const LOCAL = {
-        js: browser.runtime.getURL('page/sollor.js'),
-        gestures: browser.runtime.getURL('page/gestures.js'),
-        ads: browser.runtime.getURL('page/ads.js')
+        js: browser.runtime.getURL('page/sollor.js') + '?v=' + SOLLOR_VER,
+        gestures: browser.runtime.getURL('page/gestures.js') + '?v=' + SOLLOR_VER,
+        ads: browser.runtime.getURL('page/ads.js') + '?v=' + SOLLOR_VER
     };
-    const JS_URLS = [CLOUD.js, CLOUD.gestures, CLOUD.ads];
+    const JS_URLS = [LOCAL.js, LOCAL.gestures, LOCAL.ads];
     const STORAGE_PREFIX = 'sollor_';
     const REFRESH = new URLSearchParams(location.search).get('sollor') === 'refresh';
 
