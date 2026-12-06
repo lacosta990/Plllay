@@ -719,7 +719,7 @@ class MainFragment : Fragment() {
             R.id.controlPlay, R.id.controlForward, R.id.controlRewind,
             R.id.controlMute, R.id.controlFullscreen, R.id.controlFit,
             R.id.fsPlay, R.id.fsForward, R.id.fsRewind,
-            R.id.fsMute, R.id.fsFullscreen, R.id.fsZoom
+            R.id.fsMute, R.id.fsFullscreen
         ).forEach { id ->
             root.findViewById<android.view.View>(id)?.isEnabled = on
         }
