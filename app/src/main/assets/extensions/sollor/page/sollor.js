@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '10.2';
+window.__sollorLoaded = '10.3';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1357,7 +1357,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           try {
             const zs = typeof value === 'number' ? value : 1.5;
             let v = null, bestA = 0;
-            const all = document.querySelectorAll('video');
+            let all = [];
+            try { all = deepQuery('video') || []; } catch (e) {}
+            const plain = document.querySelectorAll('video');
+            for (let i = 0; i < plain.length; i++) if (all.indexOf(plain[i]) < 0) all.push(plain[i]);
             for (let i = 0; i < all.length; i++) {
               const r = all[i].getBoundingClientRect();
               const a = r.width * r.height;

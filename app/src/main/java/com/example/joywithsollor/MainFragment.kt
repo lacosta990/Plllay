@@ -285,6 +285,7 @@ class MainFragment : Fragment() {
             btn?.setOnTouchListener { _, ev ->
                 when (ev.actionMasked) {
                     android.view.MotionEvent.ACTION_DOWN -> {
+                        SLog.d(TAG, "ZOOM down, send zoom")
                         zoomActive = true
                         (requireActivity() as? MainActivity)?.sendVideoCommand("zoom")
                         setControlsEnabled(false)
@@ -292,6 +293,7 @@ class MainFragment : Fragment() {
                     }
                     android.view.MotionEvent.ACTION_UP,
                     android.view.MotionEvent.ACTION_CANCEL -> {
+                        SLog.d(TAG, "ZOOM up, reset")
                         zoomActive = false
                         (requireActivity() as? MainActivity)
                             ?.sendTabCommand("zoom", 0f, ownerTabId, ownerFrameId)
