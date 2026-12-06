@@ -88,6 +88,9 @@ class MainFragment : Fragment() {
     private var barInteracting = false
     /** Активен зум: остальные элементы и жесты заблокированы. */
     private var zoomActive = false
+    private var zoomDownX = 0f
+    private var zoomDownY = 0f
+    private var zoomMoved = false
     private var crashed: Boolean = false
     private var progressOverlay: View? = null
     private var scrubberOverlay: View? = null
@@ -286,9 +289,26 @@ class MainFragment : Fragment() {
                 when (ev.actionMasked) {
                     android.view.MotionEvent.ACTION_DOWN -> {
                         SLog.d(TAG, "ZOOM down, send zoom")
+                        zoomDownX = ev.rawX
+                        zoomDownY = ev.rawY
+                        zoomMoved = false
                         zoomActive = true
                         (requireActivity() as? MainActivity)?.sendVideoCommand("zoom")
                         setControlsEnabled(false)
+                        true
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        val dx = ev.rawX - zoomDownX
+                        val dy = ev.rawY - zoomDownY
+                        if (Math.abs(dx) > 4f || Math.abs(dy) > 4f) zoomMoved = true
+                        val w = (scrubberOverlay?.width ?: 0).coerceAtLeast(1).toFloat()
+                        val h = (scrubberOverlay?.height ?: 0).coerceAtLeast(1).toFloat()
+                        // scale 1.5 → максимум 25% размера; горизонталь — 75% от него
+                        val tx = (-dx / w * 100f).coerceIn(-18.75f, 18.75f)
+                        val ty = (-dy / h * 100f).coerceIn(-25f, 25f)
+                        val act = requireActivity() as? MainActivity
+                        act?.sendTabCommand("zoom_pan_x", tx, ownerTabId, ownerFrameId)
+                        act?.sendTabCommand("zoom_pan_y", ty, ownerTabId, ownerFrameId)
                         true
                     }
                     android.view.MotionEvent.ACTION_UP,

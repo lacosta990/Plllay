@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '10.4';
+window.__sollorLoaded = '10.5';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1353,6 +1353,18 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           } catch (e) {}
           return { ok: false };
         }
+        case 'zoom_pan_x':
+        case 'zoom_pan_y': {
+          try {
+            const st = window.__sollorZoomState;
+            if (!st || !st.v) return { ok: false };
+            const val = (typeof value === 'number') ? value : 0;
+            if (cmd === 'zoom_pan_x') st.tx = val; else st.ty = val;
+            st.v.style.transform =
+              'translate(' + st.tx + '%, ' + st.ty + '%) scale(' + st.scale + ')';
+          } catch (e) {}
+          return { ok: true };
+        }
         case 'zoom': {
           try {
             const zs = (typeof value === 'number') ? value : 1.5;
@@ -1376,7 +1388,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
                 }
                 v.style.transformOrigin = 'center center';
                 v.style.transition = 'transform 220ms ease-out';
-                v.style.transform = 'scale(' + zs + ')';
+                window.__sollorZoomState = { v: v, tx: 0, ty: 0, scale: zs };
+                v.style.transform = 'translate(0%, 0%) scale(' + zs + ')';
               }
               sLog('zoom -> ' + zs + ' videos=' + all.length);
             } else {
@@ -1389,6 +1402,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
                   v.__sollorZoomed = false;
                 }
               }
+              window.__sollorZoomState = null;
               sLog('zoom -> 0 reset');
             }
           } catch (e) {}

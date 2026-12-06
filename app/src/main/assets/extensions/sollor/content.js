@@ -23,10 +23,12 @@ const VIDEO_ACTIONS = {
     'swipe_end': 'swipe_end',
     'tap_center': 'tap_center',
     'probe': 'probe',
-    'zoom': 'zoom'
+    'zoom': 'zoom',
+    'zoom_pan_x': 'zoom_pan_x',
+    'zoom_pan_y': 'zoom_pan_y'
 };
 
-const SOLLOR_VER = '10.4';
+const SOLLOR_VER = '10.5';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v2';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
