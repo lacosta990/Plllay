@@ -91,6 +91,7 @@ class MainFragment : Fragment() {
     private var zoomDownX = 0f
     private var zoomDownY = 0f
     private var zoomMoved = false
+    private var zoomBaseTx = 0f
     private var crashed: Boolean = false
     private var progressOverlay: View? = null
     private var scrubberOverlay: View? = null
@@ -297,8 +298,10 @@ class MainFragment : Fragment() {
                         act?.sendVideoCommand("zoom")
                         // В clear view места для пальца в сторону баров нет:
                         // стартуем уже смещёнными в противоположную сторону.
+                        zoomBaseTx = 0f
                         if (isLandscape && isBarsHidden) {
                             val startTx = if (barsOnLeft) 18.75f else -18.75f
+                            zoomBaseTx = startTx
                             act?.sendTabCommand("zoom_pan_x", startTx, ownerTabId, ownerFrameId)
                         }
                         setControlsEnabled(false)
@@ -311,7 +314,7 @@ class MainFragment : Fragment() {
                         val w = (scrubberOverlay?.width ?: 0).coerceAtLeast(1).toFloat()
                         val h = (scrubberOverlay?.height ?: 0).coerceAtLeast(1).toFloat()
                         // scale 1.5 → максимум 25% размера; горизонталь — 75% от него
-                        val tx = (-dx / w * 100f).coerceIn(-18.75f, 18.75f)
+                        val tx = (zoomBaseTx - dx / w * 100f).coerceIn(-18.75f, 18.75f)
                         val ty = (-dy / h * 100f).coerceIn(-25f, 25f)
                         val act = requireActivity() as? MainActivity
                         act?.sendTabCommand("zoom_pan_x", tx, ownerTabId, ownerFrameId)
