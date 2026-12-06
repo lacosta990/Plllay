@@ -20,3 +20,7 @@ app/release/app/release/
 .gradle-home/
 .android/
 local.properties.local
+
+# build artifacts
+app/release/
+.kotlin/

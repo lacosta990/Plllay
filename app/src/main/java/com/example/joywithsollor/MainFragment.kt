@@ -44,7 +44,6 @@ class MainFragment : Fragment() {
     private var controlFit: ImageButton? = null
     private var scrubberView: ScrubberView? = null
     private var videoProgress: VideoProgressView? = null
-<<<<<<< HEAD
     private var seekBar: SeekBarView? = null
     private var mainRow: android.widget.LinearLayout? = null
     private var swipeLayer: SwipeLayerView? = null
@@ -88,8 +87,6 @@ class MainFragment : Fragment() {
     /** Пользователь держит палец на полосе или скраббере — таймер не идёт. */
     private var barInteracting = false
     private var crashed: Boolean = false
-=======
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
     private var progressOverlay: View? = null
     private var scrubberOverlay: View? = null
     private var fsOverlay: View? = null
@@ -103,10 +100,7 @@ class MainFragment : Fragment() {
     private var isPageFullscreen = false
     private var fsEnteredAt: Long = 0L
     private var isBarsHidden = false
-<<<<<<< HEAD
     private var controlsFaded = false
-=======
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
     private var videoPaused: Boolean? = null
     private var videoMuted: Boolean? = null
 
@@ -114,14 +108,10 @@ class MainFragment : Fragment() {
     // от плеера ждём до 1.2 с, чтобы не мигала на рассинхроне.
     private var pendingPaused: Boolean? = null
     private var pendingMuted: Boolean? = null
-<<<<<<< HEAD
     private var pendingPausedUntil: Long = 0L
     private var pendingMutedUntil: Long = 0L
     private var mismatchPaused: Boolean? = null
     private var mismatchMuted: Boolean? = null
-=======
-    private var pendingUntil: Long = 0L
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
 
     private val isLandscape: Boolean
         get() = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
@@ -152,19 +142,11 @@ class MainFragment : Fragment() {
         viewModel = ViewModelProvider(requireActivity()).get(TabsViewModel::class.java)
         inflateContent(view as FrameLayout)
 
-<<<<<<< HEAD
-=======
-        view?.post(scrubberWatchdog)
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
         viewModel.activeIndex.observe(viewLifecycleOwner) { bind(it, false) }
         viewModel.closeTick.observe(viewLifecycleOwner) { bind(viewModel.activeIndex.value ?: 0, true) }
     }
 
     override fun onDestroyView() {
-<<<<<<< HEAD
-=======
-        view?.removeCallbacks(scrubberWatchdog)
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
         (activity as? MainActivity)?.onVideoError = null
         backCallback?.remove()
         backCallback = null
@@ -177,7 +159,6 @@ class MainFragment : Fragment() {
         val root = view as? FrameLayout ?: return
         inflateContent(root)
         bind(viewModel.activeIndex.value ?: 0, true)
-<<<<<<< HEAD
         logUi("configChanged")
         view?.postDelayed({
             geckoView?.requestLayout()
@@ -185,8 +166,6 @@ class MainFragment : Fragment() {
             pulseGeckoResize()
             logUi("configRelayout gv=${geckoView?.width}x${geckoView?.height}")
         }, 120)
-=======
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
     }
 
     private fun inflateContent(root: FrameLayout) {
@@ -223,7 +202,6 @@ class MainFragment : Fragment() {
         controlFit = content.findViewById(R.id.controlFit)
         scrubberView = content.findViewById(R.id.scrubberView)
         videoProgress = content.findViewById(R.id.videoProgress)
-<<<<<<< HEAD
         seekBar = content.findViewById(R.id.seekBar)
         swipeLayer = content.findViewById(R.id.swipeLayer)
         // Жесты ловим на самом GeckoView: слой-оверлей не отрисовывался
@@ -290,13 +268,6 @@ class MainFragment : Fragment() {
         (content as? android.view.ViewGroup)?.clipChildren = false
         scrubberOverlay = content.findViewById(R.id.scrubberOverlay)
         (scrubberOverlay as? android.view.ViewGroup)?.clipChildren = false
-=======
-        progressOverlay = content.findViewById(R.id.progressOverlay)
-        (content as? android.view.ViewGroup)?.clipChildren = false
-        scrubberOverlay = content.findViewById(R.id.scrubberOverlay)
-        (scrubberOverlay as? android.view.ViewGroup)?.clipChildren = false
-        fsOverlay = content.findViewById(R.id.fsOverlay)
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
         fsScrim = content.findViewById(R.id.fsScrim)
         fsControlBar = content.findViewById(R.id.fsControlBar)
         content.findViewById<ImageButton>(R.id.fsPlay)?.setOnClickListener { sendVideo("play-pause") }
@@ -322,7 +293,6 @@ class MainFragment : Fragment() {
                 .commit()
         }
         scrubberButton?.setOnClickListener {
-<<<<<<< HEAD
             val newSideLeft = !barsOnLeft
             barsOnLeft = newSideLeft
             scrubberView?.sideLeft = newSideLeft
@@ -370,40 +340,6 @@ class MainFragment : Fragment() {
         controlForward?.setOnClickListener { SLog.d(TAG, "tap forward"); sendVideo("forward") }
         controlMute?.setOnClickListener { SLog.d(TAG, "tap mute"); sendVideo("mute") }
         controlFullscreen?.setOnClickListener { SLog.d(TAG, "tap fullscreen"); sendVideo("fullscreen") }
-=======
-            val sv = scrubberView ?: return@setOnClickListener
-            val newSideLeft = !sv.sideLeft
-            sv.sideLeft = newSideLeft
-            prefs.edit().putBoolean("scrubber_left", newSideLeft).apply()
-            applyBars()
-            applyFsOverlay()
-        applyControlTint()
-            // сообщаем странице, чтобы её скраббер (если включён) тоже переехал
-            (requireActivity() as? MainActivity)?.toggleScrubberSide()
-        }
-        reloadButton?.setOnLongClickListener {
-            val activity = requireActivity() as? MainActivity
-            val idx = viewModel.activeIndex.value ?: 0
-            if (activity != null && viewModel.recreateTab(idx, activity.runtime)) {
-                boundSession = null
-                bind(idx, true)
-                SLog.d(TAG, "tab recreated")
-            }
-            true
-        }
-        reloadButton?.setOnClickListener {
-            if ((requireActivity() as? MainActivity)?.reloadScripts() != true)
-                SLog.w(TAG, "extension not ready")
-        }
-        barsToggleButton?.setOnClickListener { setBarsHidden(true) }
-        barsRestoreButton?.setOnClickListener { setBarsHidden(false) }
-
-        controlPlay?.setOnClickListener { sendVideo("play-pause") }
-        controlRewind?.setOnClickListener { sendVideo("rewind") }
-        controlForward?.setOnClickListener { sendVideo("forward") }
-        controlMute?.setOnClickListener { sendVideo("mute") }
-        controlFullscreen?.setOnClickListener { sendVideo("fullscreen") }
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
         controlFit?.setOnClickListener {
             val now = !prefs.getBoolean("cover", false)
             prefs.edit().putBoolean("cover", now).apply()
@@ -413,7 +349,6 @@ class MainFragment : Fragment() {
             pulseGeckoResize()
         }
 
-<<<<<<< HEAD
         barsOnLeft = prefs.getBoolean("scrubber_left", false)
         scrubberView?.sideLeft = barsOnLeft
         renderIcons()
@@ -472,25 +407,8 @@ class MainFragment : Fragment() {
             (requireActivity() as? MainActivity)
                 ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId, ownerFrameId)
             SLog.d(TAG, "seek commit frac=$frac")
-=======
-        scrubberView?.sideLeft = prefs.getBoolean("scrubber_left", false)
-
-        scrubberView?.onSeekStart = {
-            scrubberOverlay?.visibility = View.VISIBLE
-        }
-        scrubberView?.onSeek = { time ->
-            val dur = scrubberView?.duration ?: 0.0
-            if (dur > 0.0) {
-                val frac = (time / dur).coerceIn(0.0, 1.0)
-                SLog.d(TAG, "seek_frac=" + frac + " time=" + time + " dur=" + dur)
-                (requireActivity() as? MainActivity)
-                    ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId)
-            } else {
-                SLog.w(TAG, "seek skipped: duration=0")
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
             }
         }
-        scrubberView?.onSeekEnd = { }
 
         urlInput?.setOnEditorActionListener { _, actionId, _ ->
             if (actionId == EditorInfo.IME_ACTION_GO) { loadUrl(); true } else false
@@ -506,7 +424,6 @@ class MainFragment : Fragment() {
     }
     private var coverApplied = false
     private var coverBeforeHide = false
-<<<<<<< HEAD
     private var coverBeforeFullscreen: Boolean? = null
 
     /** Данные о видео из страницы: позиция, длительность, прямоугольник. */
@@ -699,28 +616,8 @@ class MainFragment : Fragment() {
             lp.leftMargin = 0
             lp.rightMargin = 0
             videoProgress?.layoutParams = lp
-=======
-
-    /** Данные о видео из страницы: позиция, длительность, прямоугольник. */
-
-    /** Скраббер в фулскрине: учитываем ширину видимых колонок (бар/навбар). */
-
-    private val scrubberWatchdog = object : Runnable {
-        override fun run() {
-            val now = System.currentTimeMillis()
-            if (lastInfoAt > 0 && now - lastInfoAt > 2500) {
-                SLog.d(TAG, "scrubber STALE: no data for " + (now - lastInfoAt) + " ms - hiding")
-                scrubberOverlay?.visibility = View.GONE
-                progressOverlay?.visibility = View.GONE
-                scrubberView?.duration = 0.0
-                lastInfoAt = 0L
-            }
-            view?.postDelayed(this, 1000)
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
         }
-    }
 
-<<<<<<< HEAD
         fsControlBar?.let { cb ->
             val lp = cb.layoutParams as? android.view.ViewGroup.MarginLayoutParams
             if (lp != null) {
@@ -762,106 +659,6 @@ class MainFragment : Fragment() {
                 "sv=${sv.left},${sv.top},${sv.width}x${sv.height} " +
                 "seek=${seekBar?.left},${seekBar?.top},${seekBar?.width}x${seekBar?.height} " +
                 "left=$left clear=$clear")
-=======
-    private fun placeScrubberInFullscreen() {
-        val sv = scrubberView ?: return
-        val overlay = scrubberOverlay ?: return
-        val d = resources.displayMetrics.density
-        val containerW = if (overlay.width > 0) overlay.width else resources.displayMetrics.widthPixels
-        val containerH = if (overlay.height > 0) overlay.height else resources.displayMetrics.heightPixels
-
-        // Ширина колонок, которые реально видны справа
-        // Берём фактические ширины: колонки могут отличаться (64 и ~56dp)
-        // Колонки справа есть только в ландскейпе; в портрете бары
-        // горизонтальные и занимают всю ширину — их вычитать нельзя.
-        var barsRight = 0
-        if (isLandscape) {
-            if (controlBar?.visibility == View.VISIBLE) {
-                barsRight += (controlBar?.width ?: 0).takeIf { it > 0 } ?: (64 * d).toInt()
-            }
-            if (navBar?.visibility == View.VISIBLE) {
-                barsRight += (navBar?.width ?: 0).takeIf { it > 0 } ?: (56 * d).toInt()
-            }
-        }
-
-        val fsBarOnLeft = isLandscape && isBarsHidden && sv.sideLeft
-        val fsBarOnRight = isLandscape && isBarsHidden && !sv.sideLeft
-        if (fsBarOnRight) {
-            barsRight += (fsControlBar?.width ?: 0).takeIf { it > 0 } ?: (64 * d).toInt()
-        }
-
-        // Область видео — это сам GeckoView, а не весь экран:
-        // иначе скраббер заезжает на нижние бары.
-        val gv = geckoView
-        val videoTop = gv?.top ?: 0
-        val videoH = (gv?.height ?: 0).takeIf { it > 0 } ?: (containerH - (2 * (64 * d).toInt()))
-
-        val p = sv.layoutParams as? FrameLayout.LayoutParams ?: return
-        p.width = (160 * d).toInt()
-        p.height = (videoH - (8 * d).toInt() - (72 * d).toInt())
-            .coerceAtLeast((120 * d).toInt())
-        p.topMargin = videoTop + (8 * d).toInt()
-        p.gravity = Gravity.START
-        p.leftMargin = if (sv.sideLeft) {
-            // слева: 0, либо отступ за оверлейным баром, если он тоже слева
-            if (fsBarOnLeft) (64 * d).toInt() else 0
-        } else {
-            (containerW - p.width - barsRight).coerceAtLeast(0)
-        }
-        sv.layoutParams = p
-
-        // индикатор прогресса — отдельный оверлей, всегда справа, на всю высоту
-        placeProgressFullscreen(containerW, videoH, barsRight, videoTop)
-
-        overlay.visibility = View.VISIBLE
-        sv.resume()
-    }
-
-
-
-    /** Прогресс в фулскрине: справа, на всю высоту контейнера. */
-    private fun placeProgressFullscreen(containerW: Int, containerH: Int, barsRight: Int, top: Int = 0) {
-        val pv = videoProgress ?: return
-        val overlay = progressOverlay ?: return
-        val d = resources.displayMetrics.density
-        val sv = scrubberView
-
-        pv.progress = if ((sv?.duration ?: 0.0) > 0) sv!!.position / sv.duration else 0.0
-
-        val lp = pv.layoutParams as? FrameLayout.LayoutParams ?: return
-        lp.width = (4 * d).toInt()
-        lp.height = containerH
-        lp.topMargin = top
-        lp.gravity = Gravity.START
-        lp.leftMargin = if (isLandscape && isBarsHidden) {
-            containerW - lp.width                       // скрыто всё: у самого края
-        } else {
-            // левее контрол-бара, вплотную к нему
-            (containerW - barsRight - lp.width).coerceAtLeast(0)
-        }
-        pv.layoutParams = lp
-        overlay.visibility = View.VISIBLE
-    }
-
-    /** Прогресс в портрете: справа от видео, на всю высоту видео. */
-    private fun placeProgressPortrait(videoRight: Int, top: Int, height: Int) {
-        val pv = videoProgress ?: return
-        val overlay = progressOverlay ?: return
-        val d = resources.displayMetrics.density
-        val sv = scrubberView
-        pv.progress = if ((sv?.duration ?: 0.0) > 0) sv!!.position / sv.duration else 0.0
-
-        val lp = pv.layoutParams as? FrameLayout.LayoutParams ?: return
-        lp.width = (4 * d).toInt()
-        lp.height = height
-        lp.topMargin = top
-        lp.gravity = Gravity.START
-        val containerW = if ((progressOverlay?.width ?: 0) > 0) progressOverlay!!.width
-                         else resources.displayMetrics.widthPixels
-        lp.leftMargin = (containerW - lp.width).coerceAtLeast(0)
-        pv.layoutParams = lp
-        overlay.visibility = View.VISIBLE
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
     }
 
     fun onVideoInfo(json: org.json.JSONObject, tabId: Long = -1L, frameId: Int = -1) {
@@ -891,7 +688,6 @@ class MainFragment : Fragment() {
         if (videoId.isNotEmpty()) {
             val incomingPaused = json.optBoolean("paused", true)
             if (ownerVideoId.isEmpty() || ownerStale) {
-<<<<<<< HEAD
                 iconsInit = false
                 allowPausedSync = true
                 allowMutedSync = true
@@ -901,16 +697,11 @@ class MainFragment : Fragment() {
                 pendingMuted = null
                 mismatchPaused = null
                 mismatchMuted = null
-=======
-                ownerVideoId = videoId
-                ownerPaused = incomingPaused
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
             } else if (videoId != ownerVideoId) {
                 val incomingDur = json.optDouble("duration", 0.0)
                 // Переключаемся, если наш элемент пустой (без длительности),
                 // а этот — настоящее видео, либо если этот играет, а наш стоит
                 if ((incomingDur > 1.0 && ownerDuration <= 1.0) || (!incomingPaused && ownerPaused)) {
-<<<<<<< HEAD
                     allowPausedSync = true
                 allowMutedSync = true
                     ownerVideoId = videoId
@@ -919,10 +710,6 @@ class MainFragment : Fragment() {
                     pendingMuted = null
                     mismatchPaused = null
                     mismatchMuted = null
-=======
-                    ownerVideoId = videoId
-                    ownerPaused = incomingPaused
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
                 } else {
                     return
                 }
@@ -939,16 +726,11 @@ class MainFragment : Fragment() {
         if (dur <= 1.0 && (scrubberView?.duration ?: 0.0) > 1.0) return
 
         val duration = json.optDouble("duration", 0.0)
-<<<<<<< HEAD
         SLog.d(TAG, "VIDEO_INFO tab=" + tabId + " frame=" + frameId + " vid=" + videoId +
                 " dur=" + duration + " pos=" + json.optDouble("position", 0.0) +
                 " paused=" + json.optBoolean("paused", false) +
                 " muted=" + json.optBoolean("muted", false) +
                 " owner=" + ownerVideoId + "/" + ownerPaused)
-=======
-        SLog.d(TAG, "VIDEO_INFO tab=" + tabId + " frame=" + frameId + " dur=" + duration + " pos=" + json.optDouble("position", 0.0) +
-                " paused=" + json.optBoolean("paused", false) + " scroll=" + json.optBoolean("scrolling", false))
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
         if (duration > 1.0 && !coverApplied && prefs.getBoolean("cover", false)) {
             coverApplied = true
             (requireActivity() as? MainActivity)?.sendVideoCommand("cover")
@@ -956,7 +738,6 @@ class MainFragment : Fragment() {
         val position = json.optDouble("position", 0.0)
         sv.duration = if (duration.isFinite()) duration else 0.0
         if (position.isFinite()) sv.onPlayerPosition(position)
-<<<<<<< HEAD
         // Вертикальная полоска обновляется на КАЖДОМ пакете состояния,
         // иначе она показывает значение, застывшее на момент пересчёта геометрии.
         videoProgress?.progress =
@@ -981,18 +762,11 @@ class MainFragment : Fragment() {
             return
         }
         if (paused != null && pausedAllowed) {
-=======
-
-        val nowMs = System.currentTimeMillis()
-        val paused = if (json.has("paused")) json.optBoolean("paused") else null
-        if (paused != null) {
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
             val pend = pendingPaused
             if (pend != null && paused == pend) {
                 pendingPaused = null
                 videoPaused = paused
                 renderIcons()
-<<<<<<< HEAD
             } else if (pend == null || nowMs > pendingPausedUntil || mismatchPaused == paused) {
                 // Несовпавшее состояние приняли дважды — значит страница права
                 pendingPaused = null
@@ -1005,22 +779,11 @@ class MainFragment : Fragment() {
         }
         val muted = if (json.has("muted")) json.optBoolean("muted") else null
         if (muted != null && mutedAllowed) {
-=======
-            } else if (pend == null || nowMs > pendingUntil) {
-                pendingPaused = null
-                videoPaused = paused
-                renderIcons()
-            }
-        }
-        val muted = if (json.has("muted")) json.optBoolean("muted") else null
-        if (muted != null) {
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
             val pend = pendingMuted
             if (pend != null && muted == pend) {
                 pendingMuted = null
                 videoMuted = muted
                 renderIcons()
-<<<<<<< HEAD
             } else if (pend == null || nowMs > pendingMutedUntil || mismatchMuted == muted) {
                 pendingMuted = null
                 mismatchMuted = null
@@ -1031,19 +794,10 @@ class MainFragment : Fragment() {
             }
         }
         iconsInit = true
-=======
-            } else if (pend == null || nowMs > pendingUntil) {
-                pendingMuted = null
-                videoMuted = muted
-                renderIcons()
-            }
-        }
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
         val rate = json.optDouble("rate", 1.0).toFloat()
         val buffering = json.optBoolean("buffering", false)
         val seekingFlag = json.optBoolean("seeking", false)
         sv.onPlayerFlags(paused == false, buffering, rate, seekingFlag)
-<<<<<<< HEAD
         updateSeekBar(duration, position, paused, buffering)
         updateControlsFade(paused, buffering, seekingNow)
 
@@ -1082,69 +836,6 @@ class MainFragment : Fragment() {
         mismatchMuted = null
         logUi("fullscreen=$fs")
         sendVideo(if (fs) "hide_player_ui" else "show_player_ui")
-=======
-
-        if (isPageFullscreen) {
-            placeScrubberInFullscreen()
-            return
-        }
-
-        val vpW = json.optDouble("vpWidth", 0.0)
-        val vpH = json.optDouble("vpHeight", 0.0)
-        val rect = json.optJSONObject("rect")
-        val gv = geckoView
-        if (rect == null || gv == null || vpW <= 0.0 || vpH <= 0.0) {
-            overlay.visibility = View.GONE
-            return
-        }
-
-        val sx = gv.width / vpW
-        val sy = gv.height / vpH
-        val d = resources.displayMetrics.density
-        val topInset = (8 * d).toInt()
-        val bottomInset = (72 * d).toInt()
-        val top = (rect.optDouble("y", 0.0) * sy).toInt() + topInset
-        val height = (rect.optDouble("h", 0.0) * sy).toInt() - topInset - bottomInset
-        if (height < 80) { overlay.visibility = View.GONE; return }
-
-        val params = sv.layoutParams as? FrameLayout.LayoutParams ?: return
-        params.height = height
-        params.topMargin = top
-        params.gravity = android.view.Gravity.START
-        val scrubberWidth = (160 * resources.displayMetrics.density).toInt()
-        params.width = scrubberWidth
-        val left = (rect.optDouble("x", 0.0) * sx).toInt()
-        val right = left + (rect.optDouble("w", 0.0) * sx).toInt()
-        val floatBar = if (isLandscape && isPageFullscreen && isBarsHidden) (64 * d).toInt() else 0
-        // 160-вью: полоса 56dp должна стоять у края видео
-        params.leftMargin = if (sv.sideLeft)
-            (left + floatBar).coerceAtLeast(0)
-        else
-            (right - scrubberWidth - floatBar).coerceAtLeast(0)
-        sv.layoutParams = params
-
-        placeProgressPortrait(right, top, height)
-        val vis = if (duration > 1.0) View.VISIBLE else View.GONE
-        overlay.visibility = vis
-        SLog.d(TAG, "scrubber overlay=" + if (vis == View.VISIBLE) "VISIBLE" else "GONE" +
-                " dur=" + duration + " rectH=" + height + " tab=" + tabId + " frame=" + frameId)
-    }
-
-    /** Скролл страницы: скраббер временно убираем, данные не трогаем. */
-    fun onPageScroll(scrolling: Boolean) {
-        if (scrolling) {
-            scrubberOverlay?.visibility = View.GONE
-            progressOverlay?.visibility = View.GONE
-        }
-        else if ((scrubberView?.duration ?: 0.0) > 1.0) scrubberOverlay?.visibility = View.VISIBLE
-    }
-
-
-    /** Полноэкранное состояние пришло со страницы (или от Gecko). */
-    fun setPageFullscreen(fs: Boolean) {
-        if (isPageFullscreen == fs) return
-        isPageFullscreen = fs
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
         fsEnteredAt = if (fs) System.currentTimeMillis() else 0L
         onFullscreenChanged(fs)
         applyBars()
@@ -1152,7 +843,6 @@ class MainFragment : Fragment() {
         // иначе на первом входе контейнер остаётся смещённым.
         // Размер контейнера не меняем, но даём странице событие resize,
         // иначе она не пересчитывает фулскрин-элемент.
-<<<<<<< HEAD
         // Отступы — константы режима, измерения не нужны: можно расставлять сразу.
         if (isPageFullscreen) {
             placeScrubberInFullscreen()
@@ -1513,222 +1203,6 @@ class MainFragment : Fragment() {
         viewModel.tabs.value.orEmpty().forEach { t ->
             t.session.setActive(t.session === tab.session)
         }
-=======
-        view?.post { pulseGeckoResize() }
-    }
-
-    private fun setBarsHidden(hidden: Boolean) {
-        if (isBarsHidden == hidden) return
-        if (hidden) {
-            coverBeforeHide = prefs.getBoolean("cover", false)
-            isBarsHidden = true
-            prefs.edit().putBoolean("cover", true).apply()
-            coverApplied = true
-            sendVideo("cover_on")
-        } else {
-            isBarsHidden = false
-            prefs.edit().putBoolean("cover", coverBeforeHide).apply()
-            coverApplied = coverBeforeHide
-            sendVideo(if (coverBeforeHide) "cover_on" else "cover_off")
-        }
-        applyBars()
-        renderIcons()
-    }
-
-    /**
-     * Матрица (зафиксирована):
-     *  Портрет обычный   : urlBar + navBar
-     *  Портрет fullscreen: controlBar + navBar
-     *  Ландскейп обычный : urlBar сверху + navBar
-     *  Ландскейп fullscr : controlBar + navBar, статус-бара нет
-     *  Скрытые бары      : всё скрыто, остаётся только круглая кнопка
-     */
-    private var coverBeforeFullscreen: Boolean? = null
-
-
-    /** Толчок размеру GeckoView: страница пересчитывает фулскрин-элемент. */
-    private fun pulseGeckoResize() {
-        val gv = geckoView ?: return
-        gv.setPadding(0, 0, 0, 1)
-        gv.requestLayout()
-        gv.post {
-            gv.setPadding(0, 0, 0, 0)
-            gv.requestLayout()
-            placeScrubberInFullscreen()
-            SLog.d(TAG, "geo h=" + gv.height + " top=" + gv.top +
-                    " root=" + (view?.height ?: 0) + " fs=" + isPageFullscreen)
-        }
-    }
-
-    /** Вход/выход из фулскрина: включаем cover, на выходе возвращаем как было. */
-    private fun onFullscreenChanged(fs: Boolean) {
-        if (fs) {
-            if (coverBeforeFullscreen == null) {
-                coverBeforeFullscreen = prefs.getBoolean("cover", false)
-                prefs.edit().putBoolean("cover", true).apply()
-                coverApplied = true
-                sendVideo("cover_on")
-            }
-        } else {
-            val prev = coverBeforeFullscreen
-            coverBeforeFullscreen = null
-            if (prev != null) {
-                prefs.edit().putBoolean("cover", prev).apply()
-                coverApplied = prev
-                sendVideo(if (prev) "cover_on" else "cover_off")
-            }
-        }
-        renderIcons()
-        pulseGeckoResize()
-    }
-
-    private fun applyBars() {
-        val hidden = isBarsHidden
-        val fs = isPageFullscreen
-        val land = isLandscape
-
-        // В ландскейпе urlBar — контейнер GeckoView, его не прячем
-        if (land) {
-            urlBar?.visibility = View.VISIBLE
-            urlInput?.visibility = if (hidden || fs) View.GONE else View.VISIBLE
-        } else {
-            urlInput?.visibility = View.VISIBLE
-            urlBar?.visibility = if (hidden || fs) View.GONE else View.VISIBLE
-        }
-
-        navBar?.visibility = if (hidden) View.GONE else View.VISIBLE
-        controlBar?.visibility = if (!hidden && fs) View.VISIBLE else View.GONE
-
-        barsToggleButton?.visibility = if (hidden) View.INVISIBLE else View.VISIBLE
-        barsRestoreButton?.let { btn ->
-            btn.visibility = if (hidden) View.VISIBLE else View.GONE
-            (btn.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
-                val d = resources.displayMetrics.density
-                val sideLeft = scrubberView?.sideLeft == true
-                if (land) {
-                    lp.gravity = if (sideLeft) Gravity.BOTTOM or Gravity.START
-                                 else Gravity.BOTTOM or Gravity.END
-                    lp.bottomMargin = (8 * d).toInt()
-                    lp.leftMargin = (4 * d).toInt()
-                    lp.rightMargin = (4 * d).toInt()
-                    lp.topMargin = 0
-                } else {
-                    // портрет: внизу по центру
-                    lp.gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-                    lp.topMargin = 0
-                    lp.leftMargin = 0
-                    lp.rightMargin = 0
-                    lp.bottomMargin = (16 * d).toInt()
-                }
-                btn.layoutParams = lp
-            }
-            btn.bringToFront()
-        }
-
-        applyStatusBar()
-        applyFsOverlay()
-        applyControlTint()
-        renderIcons()
-        if (fs) placeScrubberInFullscreen()
-        SLog.d(TAG, "bars hidden=$hidden fs=$fs land=$land")
-    }
-
-    /**
-     * Статус-бар:
-     *  - ландскейп-фулскрин: скрыт полностью;
-     *  - портрет-фулскрин: чёрный, иконки убраны;
-     *  - иначе: чёрный с иконками.
-     * decorFitsSystemWindows не трогаем — GeckoView не растягивается.
-     */
-    /** Оверлей контрол-бара в фулскрине-ландскейпе при скрытых барах. */
-    private fun applyFsOverlay() {
-        val show = isLandscape && isPageFullscreen && isBarsHidden
-        fsOverlay?.visibility = if (show) View.VISIBLE else View.GONE
-        if (!show) return
-
-        val d = resources.displayMetrics.density
-        val barWidth = (64 * d).toInt()
-        val bar = fsControlBar ?: return
-        val scrim = fsScrim ?: return
-
-        val leftSide = scrubberView?.sideLeft == true
-        val lp = bar.layoutParams as? FrameLayout.LayoutParams ?: return
-        lp.gravity = if (leftSide) Gravity.START else Gravity.END
-        lp.leftMargin = 0
-        lp.rightMargin = 0
-        bar.layoutParams = lp
-
-        val scrimLp = scrim.layoutParams as? FrameLayout.LayoutParams ?: return
-        scrimLp.gravity = if (leftSide) Gravity.START else Gravity.END
-        val measuredBar = bar.width.takeIf { it > 0 } ?: (56 * d).toInt()
-        scrimLp.width = measuredBar + (4 * d).toInt()
-        scrim.layoutParams = scrimLp
-
-        // Подложка: полная прозрачность внутрь, 50% чёрного у края
-        val colors = if (leftSide)
-            intArrayOf(0x80000000.toInt(), 0x00000000)
-        else
-            intArrayOf(0x00000000, 0x80000000.toInt())
-        scrim.background = android.graphics.drawable.GradientDrawable(
-            android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, colors
-        )
-    }
-
-    private fun applyStatusBar() {
-        val window = activity?.window ?: return
-        window.statusBarColor = "#000000".toColorInt()
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
-        controller.isAppearanceLightStatusBars = false
-        controller.isAppearanceLightNavigationBars = false
-
-        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) return
-        val insets = window.insetsController ?: return
-
-        // Ландскейп-фулскрин: убираем и статус-бар, и системный nav-бар.
-        // Портрет-фулскрин: только статус-бар (нижний бар нужен для жестов).
-        // Скрытые бары в фулскрине — те же правила.
-        val hideStatus = isPageFullscreen || isBarsHidden
-        val hideNav = isPageFullscreen && isLandscape
-
-        if (hideStatus) insets.hide(WindowInsets.Type.statusBars())
-        else insets.show(WindowInsets.Type.statusBars())
-
-        if (hideNav) insets.hide(WindowInsets.Type.navigationBars())
-        else insets.show(WindowInsets.Type.navigationBars())
-    }
-
-    private var lastActiveTabId: Long = -1L
-
-    // Владелец состояния: одна пара (вкладка, фрейм)
-    private var ownerTabId: Long = -1L
-    private var ownerFrameId: Int = -1
-    private var ownerArea: Double = 0.0
-    private var ownerSeenAt: Long = 0L
-    private var ownerVideoId: String = ""
-    private var ownerPaused: Boolean = true
-    private var ownerDuration: Double = 0.0
-    private var lastInfoAt: Long = 0L
-
-    private fun pausePreviousTab() {
-        if (lastActiveTabId >= 0) sendTabCommandToOwner("pause")
-    }
-
-    /** Команда той вкладке, чьё видео мы сейчас показываем (по id Gecko). */
-    private fun sendTabCommandToOwner(action: String) {
-        val activity = requireActivity() as? MainActivity ?: return
-        if (ownerTabId >= 0) activity.sendTabCommand(action, null, ownerTabId)
-        else activity.sendVideoCommand(action)
-    }
-
-    private fun bind(index: Int, force: Boolean) {
-        val tab = viewModel.tabs.value?.getOrNull(index) ?: return
-        // Активна ровно одна сессия: текущая. Остальные спят, чтобы не
-        // декодировать видео и не слать состояние. Делаем это на каждом
-        // bind, иначе после смены вкладки можно остаться с «белой» сессией.
-        viewModel.tabs.value.orEmpty().forEach { t ->
-            t.session.setActive(t.session === tab.session)
-        }
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
         if (tab.id != lastActiveTabId) {
             // Выводим страницу из фулскрина ДО переключения, иначе при
             // возврате плеер будет в фулскрине, а интерфейс — с адресной строкой.
@@ -1736,14 +1210,11 @@ class MainFragment : Fragment() {
                 // Просим страницу выйти из фулскрина; флаг обновит она сама
                 sendTabCommandToOwner("fullscreen")
             }
-<<<<<<< HEAD
             if (isBarsHidden) setBarsStage(0)
             pendingPaused = null
             pendingMuted = null
             mismatchPaused = null
             mismatchMuted = null
-=======
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
             pausePreviousTab()
             lastActiveTabId = tab.id
             // Скреббер не должен показывать данные прошлой вкладки
@@ -1755,7 +1226,6 @@ class MainFragment : Fragment() {
             ownerVideoId = ""
         }
         if (force || boundSession !== tab.session) {
-<<<<<<< HEAD
             // Сначала отвязываем прошлую сессию: иначе её последний кадр
             // остаётся на поверхности и «просвечивает» поверх новой вкладки.
             if (boundSession != null && boundSession !== tab.session) {
@@ -1764,8 +1234,6 @@ class MainFragment : Fragment() {
                 geckoView?.visibility = View.INVISIBLE
                 geckoView?.postDelayed({ geckoView?.visibility = View.VISIBLE }, 60)
             }
-=======
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
             geckoView?.setSession(tab.session)
             attachDelegates(tab.session, tab.id)
             boundSession = tab.session
@@ -1837,7 +1305,6 @@ class MainFragment : Fragment() {
                 }
                 if (url == "about:blank") return
                 if (isActive(tabId)) { setUrl(tabId, url); updateField(url) }
-<<<<<<< HEAD
             }
             override fun onPageStop(s: GeckoSession, success: Boolean) {
                 crashed = !success
@@ -1847,20 +1314,14 @@ class MainFragment : Fragment() {
                     )
                 }
                 updateBack()
-=======
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
             }
-            override fun onPageStop(s: GeckoSession, success: Boolean) { updateBack() }
         }
 
         session.contentDelegate = object : GeckoSession.ContentDelegate {
             override fun onCrash(s: GeckoSession) {
                 SLog.w(TAG, "content process crashed, reloading tab")
-<<<<<<< HEAD
                 crashed = true
                 view?.post { reloadButton?.setImageResource(R.drawable.ic_refresh_24px) }
-=======
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
                 s.reload()
             }
         }
@@ -1929,7 +1390,6 @@ class MainFragment : Fragment() {
     }
 
     private fun sendVideo(action: String) {
-<<<<<<< HEAD
         traceTap("send:$action")
         when (action) {
             "play-pause" -> {
@@ -1938,44 +1398,22 @@ class MainFragment : Fragment() {
                 videoPaused = next
                 pendingPaused = next
                 pendingPausedUntil = System.currentTimeMillis() + 400L
-=======
-        when (action) {
-            "play-pause" -> {
-                val next = (videoPaused ?: false).not()
-                videoPaused = next
-                pendingPaused = next
-                pendingUntil = System.currentTimeMillis() + 1200L
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
                 if (next) scrubberView?.onPlayerFlags(false, false, 1f, false)  // пауза: стоп сразу
                 renderIcons()
             }
             "mute" -> {
-<<<<<<< HEAD
                 allowMutedSync = true
                 val next = (videoMuted ?: false).not()
                 videoMuted = next
                 pendingMuted = next
                 pendingMutedUntil = System.currentTimeMillis() + 400L
-=======
-                val next = (videoMuted ?: false).not()
-                videoMuted = next
-                pendingMuted = next
-                pendingUntil = System.currentTimeMillis() + 1200L
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
                 renderIcons()
             }
         }
         val ok = (requireActivity() as? MainActivity)
             ?.sendTabCommand(action, null, ownerTabId, ownerFrameId) ?: false
         if (!ok) SLog.w(TAG, "extension not ready: " + action)
-<<<<<<< HEAD
         logUi("sendVideo $action")
-=======
-        when (action) {
-            "play-pause" -> { videoPaused = (videoPaused ?: false).not(); renderIcons() }
-            "mute" -> { videoMuted = (videoMuted ?: false).not(); renderIcons() }
-        }
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
     }
 
     fun onVideoState(paused: Boolean?, muted: Boolean?) {
@@ -1984,7 +1422,6 @@ class MainFragment : Fragment() {
         renderIcons()
     }
 
-<<<<<<< HEAD
     private var lastLoggedPaused: Boolean? = null
     private var lastLoggedMuted: Boolean? = null
 
@@ -1996,8 +1433,6 @@ class MainFragment : Fragment() {
         }
     }
 
-=======
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
     private fun applyControlTint() {
         val tint = if (isBarsHidden) 0xBFFFFFFF.toInt()
                    else requireContext().getColor(R.color.icon_tint)
@@ -2022,10 +1457,7 @@ class MainFragment : Fragment() {
         if (state == lastIconState) return          // ничего не изменилось — не трогаем вью
         lastIconState = state
 
-<<<<<<< HEAD
         SLog.d(TAG, "ICON render paused=${state.paused} muted=${state.muted} fs=${state.fullscreen}")
-=======
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
         val playIcon = if (state.paused == false) R.drawable.ic_pause_24px else R.drawable.ic_play_arrow_24px
         val muteIcon = if (state.muted == true) R.drawable.ic_volume_off_24px else R.drawable.ic_volume_up_24px
         val fsIcon = if (state.fullscreen) R.drawable.ic_fullscreen_exit_24px else R.drawable.ic_fullscreen_24px

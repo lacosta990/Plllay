@@ -20,11 +20,7 @@ class TabsViewModel : ViewModel() {
     private var nextId = 1L
 
     companion object {
-<<<<<<< HEAD
         const val HOME_URL = "https://cntrl.digital/plllay-app-v1-3-0"
-=======
-        const val HOME_URL = "https://cntrl.digital/plllay-app"
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
         private const val NEW_TAB_URL = "https://google.com"
     }
 

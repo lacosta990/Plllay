@@ -99,15 +99,12 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
-<<<<<<< HEAD
     if (message.type === 'VIDEO_TAP') {
         try { if (nativePort) nativePort.postMessage({ type: 'VIDEO_TAP' }); } catch (e) {}
         sendResponse({ ok: true });
         return true;
     }
 
-=======
->>>>>>> 620c37e0a45b8b4c001f803a30757edf3d53b863
     if (message.type === 'VIDEO_SCROLL') {
         try {
             if (nativePort) nativePort.postMessage({ type: 'VIDEO_SCROLL', scrolling: !!message.scrolling });
