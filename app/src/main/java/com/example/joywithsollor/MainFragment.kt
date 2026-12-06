@@ -293,7 +293,14 @@ class MainFragment : Fragment() {
                         zoomDownY = ev.rawY
                         zoomMoved = false
                         zoomActive = true
-                        (requireActivity() as? MainActivity)?.sendVideoCommand("zoom")
+                        val act = requireActivity() as? MainActivity
+                        act?.sendVideoCommand("zoom")
+                        // В clear view места для пальца в сторону баров нет:
+                        // стартуем уже смещёнными в противоположную сторону.
+                        if (isLandscape && isBarsHidden) {
+                            val startTx = if (barsOnLeft) 18.75f else -18.75f
+                            act?.sendTabCommand("zoom_pan_x", startTx, ownerTabId, ownerFrameId)
+                        }
                         setControlsEnabled(false)
                         true
                     }
