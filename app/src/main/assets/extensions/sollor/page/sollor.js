@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.0';
+window.__sollorLoaded = '11.1';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1363,7 +1363,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
             if (st.pendingStart) {
               st.pendingStart = false;
             } else {
-              st.v.style.transition = 'none';
+              // короткий сглаживающий переход: без рывков, но и без отставания
+              st.v.style.transition = 'transform 70ms linear';
             }
             st.v.style.transform =
               'translate(' + st.tx + '%, ' + st.ty + '%) scale(' + st.scale + ')';
