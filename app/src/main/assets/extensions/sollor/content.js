@@ -22,7 +22,8 @@ const VIDEO_ACTIONS = {
     'swipe_move': 'swipe_move',
     'swipe_end': 'swipe_end',
     'tap_center': 'tap_center',
-    'probe': 'probe'
+    'probe': 'probe',
+    'zoom': 'zoom'
 };
 
 const SOLLOR_VER = '10.1';

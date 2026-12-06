@@ -86,6 +86,8 @@ class MainFragment : Fragment() {
     private var clearFadeScheduled = false
     /** Пользователь держит палец на полосе или скраббере — таймер не идёт. */
     private var barInteracting = false
+    /** Активен зум: остальные элементы и жесты заблокированы. */
+    private var zoomActive = false
     private var crashed: Boolean = false
     private var progressOverlay: View? = null
     private var scrubberOverlay: View? = null
@@ -209,6 +211,7 @@ class MainFragment : Fragment() {
         var touchDownY = 0f
         var swipeActive = false
         geckoView?.setOnTouchListener { _, ev ->
+            if (zoomActive) return@setOnTouchListener true
             if (!isPageFullscreen) return@setOnTouchListener false
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
@@ -274,8 +277,33 @@ class MainFragment : Fragment() {
         content.findViewById<ImageButton>(R.id.fsForward)?.setOnClickListener { sendVideo("forward") }
         content.findViewById<ImageButton>(R.id.fsRewind)?.setOnClickListener { sendVideo("rewind") }
         content.findViewById<ImageButton>(R.id.fsMute)?.setOnClickListener { sendVideo("mute") }
-        content.findViewById<ImageButton>(R.id.fsFit)?.setOnClickListener { sendVideo("cover") }
         content.findViewById<ImageButton>(R.id.fsFullscreen)?.setOnClickListener { sendVideo("fullscreen") }
+
+
+        // Зум: нажал и держишь → 1.5×, отпустил → назад
+        fun bindZoom(btn: ImageButton?) {
+            btn?.setOnTouchListener { _, ev ->
+                when (ev.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        zoomActive = true
+                        (requireActivity() as? MainActivity)?.sendVideoCommand("zoom")
+                        setControlsEnabled(false)
+                        true
+                    }
+                    android.view.MotionEvent.ACTION_UP,
+                    android.view.MotionEvent.ACTION_CANCEL -> {
+                        zoomActive = false
+                        (requireActivity() as? MainActivity)
+                            ?.sendTabCommand("zoom", 0f, ownerTabId, ownerFrameId)
+                        setControlsEnabled(true)
+                        true
+                    }
+                    else -> true
+                }
+            }
+        }
+        bindZoom(content.findViewById(R.id.controlZoom))
+        bindZoom(content.findViewById(R.id.fsZoom))
 
         backButton?.setOnClickListener {
             (requireActivity() as? MainActivity)?.goBackInActiveTab()
@@ -659,6 +687,22 @@ class MainFragment : Fragment() {
                 "sv=${sv.left},${sv.top},${sv.width}x${sv.height} " +
                 "seek=${seekBar?.left},${seekBar?.top},${seekBar?.width}x${seekBar?.height} " +
                 "left=$left clear=$clear")
+    }
+
+
+    /** Блокировка управляющих элементов на время зума. */
+    private fun setControlsEnabled(on: Boolean) {
+        val root = view ?: return
+        intArrayOf(
+            R.id.controlPlay, R.id.controlForward, R.id.controlRewind,
+            R.id.controlMute, R.id.controlFullscreen, R.id.controlFit,
+            R.id.fsPlay, R.id.fsForward, R.id.fsRewind,
+            R.id.fsMute, R.id.fsFullscreen, R.id.fsZoom
+        ).forEach { id ->
+            root.findViewById<android.view.View>(id)?.isEnabled = on
+        }
+        scrubberView?.isEnabled = on
+        seekBar?.isEnabled = on
     }
 
     fun onVideoInfo(json: org.json.JSONObject, tabId: Long = -1L, frameId: Int = -1) {
@@ -1442,7 +1486,7 @@ class MainFragment : Fragment() {
             R.id.controlPlay, R.id.controlRewind, R.id.controlForward,
             R.id.controlMute, R.id.controlFullscreen, R.id.controlFit,
             R.id.fsPlay, R.id.fsRewind, R.id.fsForward,
-            R.id.fsMute, R.id.fsFullscreen, R.id.fsFit
+            R.id.fsMute, R.id.fsFullscreen, R.id.fsZoom
         ).forEach { id -> (content.findViewById<ImageButton>(id))?.imageTintList = list }
     }
 
@@ -1473,7 +1517,6 @@ class MainFragment : Fragment() {
             v.findViewById<ImageButton>(R.id.fsPlay)?.setImageResource(playIcon)
             v.findViewById<ImageButton>(R.id.fsMute)?.setImageResource(muteIcon)
             v.findViewById<ImageButton>(R.id.fsFullscreen)?.setImageResource(fsIcon)
-            v.findViewById<ImageButton>(R.id.fsFit)?.setImageResource(fitIcon)
         }
     }
 

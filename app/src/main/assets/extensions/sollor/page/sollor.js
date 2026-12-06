@@ -1353,6 +1353,25 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           } catch (e) {}
           return { ok: false };
         }
+        case 'zoom': {
+          try {
+            const zs = typeof value === 'number' ? value : 1.5;
+            const vids = deepQuery('video');
+            const v = __sollorOwnerVideo || (vids.length ? vids[0] : null);
+            if (v) {
+              if (!v.__sollorPrevTransform) v.__sollorPrevTransform = v.style.transform || '';
+              if (zs > 1) {
+                v.style.transformOrigin = 'center center';
+                v.style.transition = 'transform 220ms ease-out';
+                v.style.transform = 'scale(' + zs + ')';
+              } else {
+                v.style.transform = v.__sollorPrevTransform;
+              }
+            }
+            sLog('zoom -> ' + zs);
+          } catch (e) {}
+          return { ok: true };
+        }
         case 'probe': {
           probeOverlay();
           return { ok: true };
