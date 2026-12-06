@@ -28,7 +28,7 @@ const VIDEO_ACTIONS = {
     'zoom_pan_y': 'zoom_pan_y'
 };
 
-const SOLLOR_VER = '10.9';
+const SOLLOR_VER = '11.0';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v2';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
