@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '10.3';
+window.__sollorLoaded = '10.4';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1355,28 +1355,42 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         }
         case 'zoom': {
           try {
-            const zs = typeof value === 'number' ? value : 1.5;
-            let v = null, bestA = 0;
+            const zs = (typeof value === 'number') ? value : 1.5;
             let all = [];
             try { all = deepQuery('video') || []; } catch (e) {}
             const plain = document.querySelectorAll('video');
             for (let i = 0; i < plain.length; i++) if (all.indexOf(plain[i]) < 0) all.push(plain[i]);
-            for (let i = 0; i < all.length; i++) {
-              const r = all[i].getBoundingClientRect();
-              const a = r.width * r.height;
-              if (a > bestA) { bestA = a; v = all[i]; }
-            }
-            if (v) {
-              if (!v.__sollorPrevTransform) v.__sollorPrevTransform = v.style.transform || '';
-              if (zs > 1) {
+
+            if (zs > 1) {
+              let v = null, bestA = 0;
+              for (let i = 0; i < all.length; i++) {
+                const r = all[i].getBoundingClientRect();
+                const a = r.width * r.height;
+                if (a > bestA) { bestA = a; v = all[i]; }
+              }
+              if (v) {
+                if (!v.__sollorZoomed) {
+                  v.__sollorPrevTransform = v.style.transform || '';
+                  v.__sollorPrevOrigin = v.style.transformOrigin || '';
+                  v.__sollorZoomed = true;
+                }
                 v.style.transformOrigin = 'center center';
                 v.style.transition = 'transform 220ms ease-out';
                 v.style.transform = 'scale(' + zs + ')';
-              } else {
-                v.style.transform = v.__sollorPrevTransform;
               }
+              sLog('zoom -> ' + zs + ' videos=' + all.length);
+            } else {
+              // снимаем со ВСЕХ, кого увеличивали (плеер мог пересоздать элемент)
+              for (let i = 0; i < all.length; i++) {
+                const v = all[i];
+                if (v.__sollorZoomed) {
+                  v.style.transform = v.__sollorPrevTransform || '';
+                  v.style.transformOrigin = v.__sollorPrevOrigin || '';
+                  v.__sollorZoomed = false;
+                }
+              }
+              sLog('zoom -> 0 reset');
             }
-            sLog('zoom -> ' + zs);
           } catch (e) {}
           return { ok: true };
         }
