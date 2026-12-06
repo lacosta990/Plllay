@@ -37,7 +37,7 @@
                 android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
             <ImageButton android:id="@+id/fsZoom" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
-                android:src="@drawable/ic_fit_24px" app:tint="@color/icon_tint"
+                android:src="@drawable/ic_zoom_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
             <ImageButton android:id="@+id/fsMute" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
