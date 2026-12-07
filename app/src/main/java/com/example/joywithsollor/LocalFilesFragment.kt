@@ -56,7 +56,12 @@ class LocalFilesFragment : Fragment() {
                 setTextColor(0xFFFFFFFF.toInt())
                 textSize = 16f
                 setPadding(24, 32, 24, 32)
-                setOnClickListener { /* шаг 2: открыть плеер */ }
+                setOnClickListener {
+                    parentFragmentManager.beginTransaction()
+                        .replace(R.id.fragmentContainer, LocalPlayerFragment.create(uri))
+                        .addToBackStack(null)
+                        .commit()
+                }
             }
             box.addView(tv)
         }
