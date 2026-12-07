@@ -945,6 +945,8 @@ class MainFragment : Fragment() {
         val distance = (bars.firstOrNull()?.width ?: (root.width / 6)).toFloat().coerceAtLeast(80f)
 
         sideAnimating = true
+        // видео прячем на время перестройки, иначе виден мгновенный скачок ширины
+        geckoView?.animate()?.alpha(0f)?.setDuration(110L)?.start()
 
         // 1. бары уезжают в свою текущую сторону
         bars.forEach { bar ->
@@ -993,6 +995,7 @@ class MainFragment : Fragment() {
                     sideAnimating = false
                     applyBars()
                     placeScrubberInFullscreen()
+                    geckoView?.animate()?.alpha(1f)?.setDuration(220L)?.start()
                 }, 240)
             }
         }, 170)
