@@ -42,7 +42,10 @@ class LocalPlayerFragment : Fragment() {
         player = p
         pv.player = p
         p.setMediaItem(MediaItem.fromUri(Uri.parse(uri)))
-        val saved = PickedFiles.positions[uri]
+        val prefs = requireContext().getSharedPreferences("local_player", 0)
+        val savedPos = prefs.getLong("pos_" + uri, 0L)
+        val savedPaused = prefs.getBoolean("paused_" + uri, false)
+        val saved = PickedFiles.positions[uri] ?: if (savedPos > 0) (savedPos to savedPaused) else null
         if (saved != null && saved.first > 0) p.seekTo(saved.first)
         p.prepare()
         p.playWhenReady = saved?.second?.not() ?: true
@@ -82,6 +85,63 @@ class LocalPlayerFragment : Fragment() {
             p.playWhenReady = !p.playWhenReady
             render()
         }
+        // Зум: держишь кнопку — 1.5x, ведёшь палец — смещение, отпустил — сброс
+        var zoomBaseX = 0f
+        var zoomBaseY = 0f
+        var zoomX = 0f
+        var zoomY = 0f
+        view.findViewById<ImageButton>(R.id.localZoom).setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    zoomBaseX = ev.rawX; zoomBaseY = ev.rawY; zoomX = 0f; zoomY = 0f
+                    pv.animate().scaleX(1.5f).scaleY(1.5f).setDuration(220L).start()
+                    true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val d = resources.displayMetrics.density
+                    zoomX = (zoomBaseX - ev.rawX).coerceIn(-pv.width * 0.1875f, pv.width * 0.1875f)
+                    zoomY = (zoomBaseY - ev.rawY).coerceIn(-pv.height * 0.25f, pv.height * 0.25f)
+                    pv.translationX = zoomX
+                    pv.translationY = zoomY
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    pv.animate().scaleX(1f).scaleY(1f)
+                        .setDuration(220L).start()
+                    pv.animate().translationX(0f).translationY(0f).setDuration(220L).start()
+                    true
+                }
+                else -> true
+            }
+        }
+        // Зум: держишь — 1.5x, ведёшь палец — смещение, отпустил — сброс
+        var zBaseX = 0f
+        var zBaseY = 0f
+        view.findViewById<ImageButton>(R.id.localZoom).setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    zBaseX = ev.rawX; zBaseY = ev.rawY
+                    pv.animate().scaleX(1.5f).scaleY(1.5f).setDuration(220L).start()
+                    true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    val dx = zBaseX - ev.rawX
+                    val dy = zBaseY - ev.rawY
+                    pv.translationX = dx.coerceIn(-pv.width * 0.1875f, pv.width * 0.1875f)
+                    pv.translationY = dy.coerceIn(-pv.height * 0.25f, pv.height * 0.25f)
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    pv.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
+                        .setDuration(220L).start()
+                    true
+                }
+                else -> true
+            }
+        }
+
         view.findViewById<ImageButton>(R.id.localFullscreen).setOnClickListener {
             toggleFullscreen()
         }
@@ -125,6 +185,10 @@ class LocalPlayerFragment : Fragment() {
         val uri = arguments?.getString(ARG_URI)
         if (p != null && uri != null) {
             PickedFiles.positions[uri] = p.currentPosition to p.playWhenReady.not()
+            requireContext().getSharedPreferences("local_player", 0).edit()
+                .putLong("pos_" + uri, p.currentPosition)
+                .putBoolean("paused_" + uri, p.playWhenReady.not())
+                .apply()
         }
         p?.release()
         player = null

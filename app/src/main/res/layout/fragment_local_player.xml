@@ -29,6 +29,12 @@
         android:src="@drawable/ic_play_arrow_24px" app:tint="@color/icon_tint"
         android:scaleType="centerInside"/>
 
+    <ImageButton android:id="@+id/localZoom" android:layout_width="48dp"
+        android:layout_height="48dp" android:layout_gravity="center_vertical|end"
+        android:layout_marginEnd="16dp" android:background="@drawable/bg_circle"
+        android:src="@drawable/ic_zoom_24px" app:tint="@color/icon_tint"
+        android:scaleType="centerInside"/>
+
     <ImageButton android:id="@+id/localFullscreen" android:layout_width="48dp"
         android:layout_height="48dp" android:layout_gravity="top|end"
         android:layout_margin="16dp" android:background="@drawable/bg_circle"
