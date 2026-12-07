@@ -29,7 +29,7 @@ const VIDEO_ACTIONS = {
 };
 
 const SOLLOR_VER = '11.2';
-const BASE = 'https://storage.yandexcloud.net/sollor/injection-v2';
+const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
     BASE + '/ads.js?v=' + SOLLOR_VER,
