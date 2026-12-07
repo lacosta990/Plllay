@@ -345,6 +345,13 @@ class MainFragment : Fragment() {
             forcePortraitIfFsLandscape()
             (requireActivity() as? MainActivity)?.createNewTab()
         }
+        content.findViewById<ImageButton>(R.id.localFilesButton)?.setOnClickListener {
+            forcePortraitIfFsLandscape()
+            parentFragmentManager.beginTransaction()
+                .replace(R.id.fragmentContainer, LocalFilesFragment())
+                .addToBackStack(null)
+                .commit()
+        }
         tabsButton?.setOnClickListener {
             forcePortraitIfFsLandscape()
             parentFragmentManager.beginTransaction()
