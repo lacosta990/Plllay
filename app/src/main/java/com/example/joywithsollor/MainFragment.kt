@@ -934,19 +934,20 @@ class MainFragment : Fragment() {
 
     /** Бары уезжают за край и выезжают с другой стороны. */
     private fun animateBarsToSide(newSideLeft: Boolean) {
-        val root = view ?: return
+        val row = mainRow ?: return
         if (sideAnimating) return
         sideAnimating = true
 
-        // Кроссфейд всей сцены: скрывает мгновенную смену ширины видео и баров.
-        root.animate().alpha(0f).setDuration(130L).withEndAction {
+        row.animate().alpha(0f).setDuration(120L).withEndAction {
             applyLandscapeMirror()
             applyBars()
             placeScrubberInFullscreen()
-            root.animate().alpha(1f).setDuration(190L).withEndAction {
+            // сначала выставляем прозрачность оверлеям, затем проявляем
+            scrubberOverlay?.alpha = 0f
+            row.animate().alpha(1f).setDuration(180L).withEndAction {
                 sideAnimating = false
-                applyBars()
                 placeScrubberInFullscreen()
+                scrubberOverlay?.animate()?.alpha(1f)?.setDuration(120L)?.start()
             }.start()
         }.start()
     }
