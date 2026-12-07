@@ -948,58 +948,66 @@ class MainFragment : Fragment() {
 
     private fun animateBarsToSide(newSideLeft: Boolean) {
         val root = view ?: return
-        val area = urlBar ?: return
+        val video = urlBar ?: return
         if (sideAnimating) return
         sideAnimating = true
         dumpSide("start")
 
-        // Непрозрачная шторка поверх видео: скрывает перестройку раскладки.
-        // GeckoView на SurfaceView, поэтому анимировать его alpha нельзя — только шторку.
-        val curtain = android.view.View(requireContext()).apply {
-            setBackgroundColor(0xFF17171A.toInt())
-            alpha = 0f
-        }
-        (area as android.view.ViewGroup).addView(curtain, android.widget.FrameLayout.LayoutParams(
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-            android.view.ViewGroup.LayoutParams.MATCH_PARENT))
-
-        val bars = listOfNotNull(controlBar, navBar)
         val barsOnLeftNow = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val bars = listOfNotNull(controlBar, navBar)
         val distance = (bars.firstOrNull()?.width ?: (root.width / 6)).toFloat().coerceAtLeast(80f)
+        val oldVideoX = if (isLandscape) video.x else null
 
-        curtain.animate().alpha(1f).setDuration(130L).withEndAction {
-            // бары уезжают
-            bars.forEach { bar ->
-                bar.animate().translationX(if (barsOnLeftNow) -distance else distance)
-                    .alpha(0f).setDuration(150L).start()
-            }
-            root.postDelayed({
-                applyBars()
-                dumpSide("afterLayout")
-                root.post {
-                    val nowLeft = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
-                    listOfNotNull(controlBar, navBar).forEach { bar ->
-                        bar.translationX = if (nowLeft) -distance else distance
-                        bar.alpha = 0f
-                        bar.animate().translationX(0f)
-                            .alpha(if (controlsFaded) 0.15f else 1f)
-                            .setDuration(190L).start()
+        // 1. бары уезжают в свою сторону
+        bars.forEach { bar ->
+            bar.animate().translationX(if (barsOnLeftNow) -distance else distance)
+                .alpha(0f).setDuration(150L).start()
+        }
+
+        root.postDelayed({
+            applyBars()
+            dumpSide("afterLayout")
+
+            // 2. видео перетекает без скачка: ставим сдвиг до первого кадра
+            if (isLandscape && oldVideoX != null) {
+                val vto = root.viewTreeObserver
+                vto.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        vto.removeOnPreDrawListener(this)
+                        val shift = oldVideoX - video.x
+                        if (shift != 0f) {
+                            video.translationX = shift
+                            video.animate().translationX(0f).setDuration(260L)
+                                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                        }
+                        return true
                     }
-                    placeScrubberInFullscreen()
-                    root.postDelayed({
-                        controlBar?.translationX = 0f
-                        navBar?.translationX = 0f
-                        sideAnimating = false
-                        applyBars()
-                        placeScrubberInFullscreen()
-                        curtain.animate().alpha(0f).setDuration(200L).withEndAction {
-                            (curtain.parent as? android.view.ViewGroup)?.removeView(curtain)
-                        }.start()
-                        dumpSide("final")
-                    }, 210)
+                })
+            }
+
+            root.post {
+                // 3. бары въезжают с новой стороны
+                val nowLeft = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                listOfNotNull(controlBar, navBar).forEach { bar ->
+                    bar.translationX = if (nowLeft) -distance else distance
+                    bar.alpha = 0f
+                    bar.animate().translationX(0f)
+                        .alpha(if (controlsFaded) 0.15f else 1f)
+                        .setDuration(200L).start()
                 }
-            }, 160)
-        }.start()
+                placeScrubberInFullscreen()
+
+                root.postDelayed({
+                    controlBar?.translationX = 0f
+                    navBar?.translationX = 0f
+                    video.translationX = 0f
+                    sideAnimating = false
+                    applyBars()
+                    placeScrubberInFullscreen()
+                    dumpSide("final")
+                }, 240)
+            }
+        }, 160)
     }
 
     private fun applyLandscapeMirror() {
