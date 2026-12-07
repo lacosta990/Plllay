@@ -1,43 +1,68 @@
 <?xml version="1.0" encoding="utf-8"?>
-<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
-    android:id="@+id/localPlayerRoot"
     android:layout_width="match_parent" android:layout_height="match_parent"
-    android:background="#000000">
+    android:orientation="vertical" android:background="#000000">
 
-    <androidx.media3.ui.PlayerView android:id="@+id/playerView"
-        android:layout_width="match_parent" android:layout_height="match_parent"
-        android:background="#000000"/>
+    <FrameLayout android:id="@+id/localVideoArea"
+        android:layout_width="match_parent" android:layout_height="0dp"
+        android:layout_weight="1" android:background="#000000">
 
-    <com.example.joywithsollor.VideoProgressView android:id="@+id/localProgress"
-        android:layout_width="4dp" android:layout_height="match_parent"
-        android:layout_gravity="end"/>
+        <androidx.media3.ui.PlayerView android:id="@+id/playerView"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="#000000"/>
 
-    <com.example.joywithsollor.ScrubberView android:id="@+id/localScrubber"
-        android:layout_width="160dp" android:layout_height="match_parent"
-        android:layout_gravity="end"/>
+        <com.example.joywithsollor.VideoProgressView android:id="@+id/localProgress"
+            android:layout_width="4dp" android:layout_height="match_parent"
+            android:layout_gravity="end"/>
 
-    <com.example.joywithsollor.SeekBarView android:id="@+id/localSeekBar"
-        android:layout_width="match_parent" android:layout_height="48dp"
-        android:layout_gravity="bottom"
-        android:layout_marginStart="60dp" android:layout_marginEnd="96dp"
-        android:layout_marginBottom="60dp"/>
+        <com.example.joywithsollor.ScrubberView android:id="@+id/localScrubber"
+            android:layout_width="160dp" android:layout_height="match_parent"
+            android:layout_gravity="end"/>
 
-    <ImageButton android:id="@+id/localPlay" android:layout_width="48dp"
-        android:layout_height="48dp" android:layout_gravity="center_vertical|start"
-        android:layout_marginStart="16dp" android:background="@drawable/bg_circle"
-        android:src="@drawable/ic_play_arrow_24px" app:tint="@color/icon_tint"
-        android:scaleType="centerInside"/>
+        <com.example.joywithsollor.SeekBarView android:id="@+id/localSeekBar"
+            android:layout_width="match_parent" android:layout_height="48dp"
+            android:layout_gravity="bottom"
+            android:layout_marginStart="60dp" android:layout_marginEnd="96dp"
+            android:layout_marginBottom="60dp"/>
 
-    <ImageButton android:id="@+id/localZoom" android:layout_width="48dp"
-        android:layout_height="48dp" android:layout_gravity="center_vertical|end"
-        android:layout_marginEnd="16dp" android:background="@drawable/bg_circle"
-        android:src="@drawable/ic_zoom_24px" app:tint="@color/icon_tint"
-        android:scaleType="centerInside"/>
+        <ImageButton android:id="@+id/localFullscreen" android:layout_width="48dp"
+            android:layout_height="48dp" android:layout_gravity="top|end"
+            android:layout_margin="16dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_fullscreen_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside"/>
+    </FrameLayout>
 
-    <ImageButton android:id="@+id/localFullscreen" android:layout_width="48dp"
-        android:layout_height="48dp" android:layout_gravity="top|end"
-        android:layout_margin="16dp" android:background="@drawable/bg_circle"
-        android:src="@drawable/ic_fullscreen_24px" app:tint="@color/icon_tint"
-        android:scaleType="centerInside"/>
-</FrameLayout>
+    <LinearLayout android:id="@+id/localControlBar"
+        android:layout_width="match_parent" android:layout_height="64dp"
+        android:orientation="horizontal" android:background="#17171A"
+        android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+
+        <ImageButton android:id="@+id/localPlay" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_play_arrow_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside"/>
+
+        <ImageButton android:id="@+id/localRewind" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_replay_10_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside"/>
+
+        <ImageButton android:id="@+id/localForward" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_forward_10_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside"/>
+
+        <ImageButton android:id="@+id/localZoom" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_zoom_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside"/>
+
+        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+
+        <ImageButton android:id="@+id/localBack" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_back_24px" app:tint="@color/back_icon_tint"
+            android:scaleType="centerInside"/>
+    </LinearLayout>
+</LinearLayout>

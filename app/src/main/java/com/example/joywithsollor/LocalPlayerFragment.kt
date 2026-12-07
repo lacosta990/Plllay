@@ -142,6 +142,15 @@ class LocalPlayerFragment : Fragment() {
             }
         }
 
+        view.findViewById<ImageButton>(R.id.localRewind).setOnClickListener {
+            p.seekTo((p.currentPosition - 10_000).coerceAtLeast(0))
+        }
+        view.findViewById<ImageButton>(R.id.localForward).setOnClickListener {
+            p.seekTo((p.currentPosition + 10_000).coerceAtMost(p.duration.coerceAtLeast(0)))
+        }
+        view.findViewById<ImageButton>(R.id.localBack).setOnClickListener {
+            (activity as? MainActivity)?.onBackPressed()
+        }
         view.findViewById<ImageButton>(R.id.localFullscreen).setOnClickListener {
             toggleFullscreen()
         }
