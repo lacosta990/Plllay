@@ -933,6 +933,19 @@ class MainFragment : Fragment() {
     private var sideAnimating = false
 
     /** Бары уезжают за край и выезжают с другой стороны. */
+
+    private fun dumpSide(tag: String) {
+        val d = resources.displayMetrics.density
+        fun r(v: android.view.View?): String {
+            v ?: return "null"
+            return "x=${v.x.toInt()},w=${v.width},tx=${v.translationX.toInt()},a=${v.alpha}"
+        }
+        SLog.d(TAG, "SIDE[$tag] dir=${mainRow?.layoutDirection} row=${r(mainRow)} " +
+                "url=${r(urlBar)} cb=${r(controlBar)} nav=${r(navBar)} " +
+                "ov=${r(scrubberOverlay)} sv=${r(scrubberView)} seek=${r(seekBar)} " +
+                "mirror=${barsOnLeft} land=$isLandscape fs=$isPageFullscreen hidden=$isBarsHidden")
+    }
+
     private fun animateBarsToSide(newSideLeft: Boolean) {
         val root = view ?: return
         if (sideAnimating) return
@@ -945,6 +958,7 @@ class MainFragment : Fragment() {
         val distance = (bars.firstOrNull()?.width ?: (root.width / 6)).toFloat().coerceAtLeast(80f)
 
         sideAnimating = true
+        dumpSide("start")
         // видео прячем на время перестройки, иначе виден мгновенный скачок ширины
         geckoView?.animate()?.alpha(0f)?.setDuration(110L)?.start()
 
@@ -956,6 +970,7 @@ class MainFragment : Fragment() {
 
         root.postDelayed({
             applyBars()
+            dumpSide("afterLayout")
 
             // 2. видео плавно переезжает: сдвиг ставим до первого кадра новой разметки
             if (isLandscape && video != null && oldVideoX != null) {
@@ -993,9 +1008,11 @@ class MainFragment : Fragment() {
                     controlBar?.alpha = if (controlsFaded) 0.15f else 1f
                     navBar?.alpha = if (controlsFaded) 0.15f else 1f
                     sideAnimating = false
+                    dumpSide("beforeFinal")
                     applyBars()
                     placeScrubberInFullscreen()
                     geckoView?.animate()?.alpha(1f)?.setDuration(220L)?.start()
+                    dumpSide("final")
                 }, 240)
             }
         }, 170)
