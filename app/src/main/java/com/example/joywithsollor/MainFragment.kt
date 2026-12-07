@@ -945,6 +945,7 @@ class MainFragment : Fragment() {
         val distance = (bars.firstOrNull()?.width ?: (root.width / 6)).toFloat().coerceAtLeast(80f)
 
         sideAnimating = true
+        scrubberOverlay?.animate()?.alpha(0f)?.setDuration(120L)?.start()
 
         // 1. бары уезжают в свою текущую сторону
         bars.forEach { bar ->
@@ -993,6 +994,7 @@ class MainFragment : Fragment() {
                     sideAnimating = false
                     applyBars()
                     placeScrubberInFullscreen()
+                    scrubberOverlay?.animate()?.alpha(1f)?.setDuration(200L)?.start()
                 }, 240)
             }
         }, 170)
