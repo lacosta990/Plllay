@@ -959,7 +959,7 @@ class MainFragment : Fragment() {
             setBackgroundColor(0xFF17171A.toInt())
             alpha = 0f
         }
-        area.addView(curtain, android.widget.FrameLayout.LayoutParams(
+        (area as android.view.ViewGroup).addView(curtain, android.widget.FrameLayout.LayoutParams(
             android.view.ViewGroup.LayoutParams.MATCH_PARENT,
             android.view.ViewGroup.LayoutParams.MATCH_PARENT))
 
