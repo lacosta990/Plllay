@@ -2,8 +2,8 @@
 (function () {
     'use strict';
 
-    const SOLLOR_VER = '10.1';
-    const BASE = 'https://storage.yandexcloud.net/sollor/injection-v2';
+    const SOLLOR_VER = '11.2';
+    const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
     // Скрипты грузим с сервера разом, затем берём из кэша (storage.local).
     // Кнопка обновления скриптов перекачивает всё заново.
@@ -13,9 +13,9 @@
         ads: BASE + '/ads.js?v=' + SOLLOR_VER
     };
     const LOCAL = {
-        js: browser.runtime.getURL('page/sollor.js'),
-        gestures: browser.runtime.getURL('page/gestures.js'),
-        ads: browser.runtime.getURL('page/ads.js')
+        js: browser.runtime.getURL('page/sollor.js') + '?v=' + SOLLOR_VER,
+        gestures: browser.runtime.getURL('page/gestures.js') + '?v=' + SOLLOR_VER,
+        ads: browser.runtime.getURL('page/ads.js') + '?v=' + SOLLOR_VER
     };
     const JS_URLS = [CLOUD.js, CLOUD.gestures, CLOUD.ads];
     const STORAGE_PREFIX = 'sollor_';

@@ -22,11 +22,14 @@ const VIDEO_ACTIONS = {
     'swipe_move': 'swipe_move',
     'swipe_end': 'swipe_end',
     'tap_center': 'tap_center',
-    'probe': 'probe'
+    'probe': 'probe',
+    'zoom': 'zoom',
+    'zoom_pan_x': 'zoom_pan_x',
+    'zoom_pan_y': 'zoom_pan_y'
 };
 
-const SOLLOR_VER = '10.1';
-const BASE = 'https://storage.yandexcloud.net/sollor/injection-v2';
+const SOLLOR_VER = '11.2';
+const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
     BASE + '/ads.js?v=' + SOLLOR_VER,

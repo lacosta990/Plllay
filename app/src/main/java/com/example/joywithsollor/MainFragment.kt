@@ -86,6 +86,12 @@ class MainFragment : Fragment() {
     private var clearFadeScheduled = false
     /** Пользователь держит палец на полосе или скраббере — таймер не идёт. */
     private var barInteracting = false
+    /** Активен зум: остальные элементы и жесты заблокированы. */
+    private var zoomActive = false
+    private var zoomDownX = 0f
+    private var zoomDownY = 0f
+    private var zoomMoved = false
+    private var zoomBaseTx = 0f
     private var crashed: Boolean = false
     private var progressOverlay: View? = null
     private var scrubberOverlay: View? = null
@@ -209,6 +215,7 @@ class MainFragment : Fragment() {
         var touchDownY = 0f
         var swipeActive = false
         geckoView?.setOnTouchListener { _, ev ->
+            if (zoomActive) return@setOnTouchListener true
             if (!isPageFullscreen) return@setOnTouchListener false
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
@@ -273,9 +280,62 @@ class MainFragment : Fragment() {
         content.findViewById<ImageButton>(R.id.fsPlay)?.setOnClickListener { sendVideo("play-pause") }
         content.findViewById<ImageButton>(R.id.fsForward)?.setOnClickListener { sendVideo("forward") }
         content.findViewById<ImageButton>(R.id.fsRewind)?.setOnClickListener { sendVideo("rewind") }
-        content.findViewById<ImageButton>(R.id.fsMute)?.setOnClickListener { sendVideo("mute") }
-        content.findViewById<ImageButton>(R.id.fsFit)?.setOnClickListener { sendVideo("cover") }
+        content.findViewById<ImageButton>(R.id.fsCover)?.setOnClickListener { sendVideo("cover") }
         content.findViewById<ImageButton>(R.id.fsFullscreen)?.setOnClickListener { sendVideo("fullscreen") }
+
+
+        // Зум: нажал и держишь → 1.5×, отпустил → назад
+        fun bindZoom(btn: ImageButton?) {
+            btn?.setOnTouchListener { _, ev ->
+                when (ev.actionMasked) {
+                    android.view.MotionEvent.ACTION_DOWN -> {
+                        SLog.d(TAG, "ZOOM down, send zoom")
+                        zoomDownX = ev.rawX
+                        zoomDownY = ev.rawY
+                        zoomMoved = false
+                        zoomActive = true
+                        val act = requireActivity() as? MainActivity
+                        act?.sendVideoCommand("zoom")
+                        // В clear view места для пальца в сторону баров нет:
+                        // стартуем уже смещёнными в противоположную сторону.
+                        zoomBaseTx = 0f
+                        if (isLandscape && isBarsHidden) {
+                            val startTx = if (barsOnLeft) 18.75f else -18.75f
+                            zoomBaseTx = startTx
+                            act?.sendTabCommand("zoom_pan_x", startTx, ownerTabId, ownerFrameId)
+                        }
+                        setControlsEnabled(false)
+                        true
+                    }
+                    android.view.MotionEvent.ACTION_MOVE -> {
+                        val dx = ev.rawX - zoomDownX
+                        val dy = ev.rawY - zoomDownY
+                        if (Math.abs(dx) > 4f || Math.abs(dy) > 4f) zoomMoved = true
+                        val w = (scrubberOverlay?.width ?: 0).coerceAtLeast(1).toFloat()
+                        val h = (scrubberOverlay?.height ?: 0).coerceAtLeast(1).toFloat()
+                        // scale 1.5 → максимум 25% размера; горизонталь — 75% от него
+                        val tx = (zoomBaseTx - dx / w * 200f).coerceIn(-18.75f, 18.75f)
+                        val ty = (-dy / h * 100f).coerceIn(-25f, 25f)
+                        val act = requireActivity() as? MainActivity
+                        act?.sendTabCommand("zoom_pan_x", tx, ownerTabId, ownerFrameId)
+                        act?.sendTabCommand("zoom_pan_y", ty, ownerTabId, ownerFrameId)
+                        true
+                    }
+                    android.view.MotionEvent.ACTION_UP,
+                    android.view.MotionEvent.ACTION_CANCEL -> {
+                        SLog.d(TAG, "ZOOM up, reset")
+                        zoomActive = false
+                        (requireActivity() as? MainActivity)
+                            ?.sendTabCommand("zoom", 0f, ownerTabId, ownerFrameId)
+                        setControlsEnabled(true)
+                        true
+                    }
+                    else -> true
+                }
+            }
+        }
+        bindZoom(content.findViewById(R.id.controlZoom))
+        bindZoom(content.findViewById(R.id.fsZoom))
 
         backButton?.setOnClickListener {
             (requireActivity() as? MainActivity)?.goBackInActiveTab()
@@ -299,7 +359,7 @@ class MainFragment : Fragment() {
             prefs.edit().putBoolean("scrubber_left", newSideLeft).apply()
             // В портрете бары снизу — двигается ТОЛЬКО скраббер
             if (isLandscape) {
-                applyLandscapeMirror()      // сначала направление строки
+                // направление меняем ВНУТРИ анимации, иначе раскладка прыгает сразу
                 animateBarsToSide(newSideLeft)
             } else {
                 placeScrubberInFullscreen()
@@ -661,6 +721,22 @@ class MainFragment : Fragment() {
                 "left=$left clear=$clear")
     }
 
+
+    /** Блокировка управляющих элементов на время зума. */
+    private fun setControlsEnabled(on: Boolean) {
+        val root = view ?: return
+        intArrayOf(
+            R.id.controlPlay, R.id.controlForward, R.id.controlRewind,
+            R.id.controlMute, R.id.controlFullscreen, R.id.controlFit,
+            R.id.fsPlay, R.id.fsForward, R.id.fsRewind,
+            R.id.fsCover, R.id.fsFullscreen
+        ).forEach { id ->
+            root.findViewById<android.view.View>(id)?.isEnabled = on
+        }
+        scrubberView?.isEnabled = on
+        seekBar?.isEnabled = on
+    }
+
     fun onVideoInfo(json: org.json.JSONObject, tabId: Long = -1L, frameId: Int = -1) {
         val sv = scrubberView ?: return
         val overlay = scrubberOverlay ?: return
@@ -857,30 +933,43 @@ class MainFragment : Fragment() {
     private var sideAnimating = false
 
     /** Бары уезжают за край и выезжают с другой стороны. */
+
+    private fun dumpSide(tag: String) {
+        val d = resources.displayMetrics.density
+        fun r(v: android.view.View?): String {
+            v ?: return "null"
+            return "x=${v.x.toInt()},w=${v.width},tx=${v.translationX.toInt()},a=${v.alpha}"
+        }
+        SLog.d(TAG, "SIDE[$tag] dir=${mainRow?.layoutDirection} row=${r(mainRow)} " +
+                "url=${r(urlBar)} cb=${r(controlBar)} nav=${r(navBar)} " +
+                "ov=${r(scrubberOverlay)} sv=${r(scrubberView)} seek=${r(seekBar)} " +
+                "mirror=${barsOnLeft} land=$isLandscape fs=$isPageFullscreen hidden=$isBarsHidden")
+    }
+
     private fun animateBarsToSide(newSideLeft: Boolean) {
         val root = view ?: return
+        val video = urlBar ?: return
         if (sideAnimating) return
-
-        val barsOnLeft = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
-        val video = urlBar
-        val oldVideoX = if (isLandscape) video?.x else null
-        val bars = listOfNotNull(controlBar, navBar)
-        val barsWidthGuess = bars.sumOf { it.width.coerceAtLeast(0) }
-        val distance = (bars.firstOrNull()?.width ?: (root.width / 6)).toFloat().coerceAtLeast(80f)
-
         sideAnimating = true
+        dumpSide("start")
 
-        // 1. бары уезжают в свою текущую сторону
+        val barsOnLeftNow = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val bars = listOfNotNull(controlBar, navBar)
+        val distance = (bars.firstOrNull()?.width ?: (root.width / 6)).toFloat().coerceAtLeast(80f)
+        val oldVideoX = if (isLandscape) video.x else null
+
+        // 1. бары уезжают в свою сторону
         bars.forEach { bar ->
-            val dx = if (barsOnLeft) -distance else distance
-            bar.animate().translationX(dx).alpha(0f).setDuration(160L).start()
+            bar.animate().translationX(if (barsOnLeftNow) -distance else distance)
+                .alpha(0f).setDuration(150L).start()
         }
 
         root.postDelayed({
             applyBars()
+            dumpSide("afterLayout")
 
-            // 2. видео плавно переезжает: сдвиг ставим до первого кадра новой разметки
-            if (isLandscape && video != null && oldVideoX != null) {
+            // 2. видео перетекает без скачка: ставим сдвиг до первого кадра
+            if (isLandscape && oldVideoX != null) {
                 val vto = root.viewTreeObserver
                 vto.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
                     override fun onPreDraw(): Boolean {
@@ -888,7 +977,7 @@ class MainFragment : Fragment() {
                         val shift = oldVideoX - video.x
                         if (shift != 0f) {
                             video.translationX = shift
-                            video.animate().translationX(0f).setDuration(300L)
+                            video.animate().translationX(0f).setDuration(260L)
                                 .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
                         }
                         return true
@@ -897,29 +986,28 @@ class MainFragment : Fragment() {
             }
 
             root.post {
-
-                // 3. бары выезжают с той стороны, где теперь стоят
+                // 3. бары въезжают с новой стороны
                 val nowLeft = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
-                val bars2 = listOfNotNull(controlBar, navBar)
-                bars2.forEach { bar ->
+                listOfNotNull(controlBar, navBar).forEach { bar ->
                     bar.translationX = if (nowLeft) -distance else distance
                     bar.alpha = 0f
-                    val targetAlpha = if (controlsFaded) 0.15f else 1f
-                    bar.animate().translationX(0f).alpha(targetAlpha).setDuration(200L).start()
+                    bar.animate().translationX(0f)
+                        .alpha(if (controlsFaded) 0.15f else 1f)
+                        .setDuration(200L).start()
                 }
+                placeScrubberInFullscreen()
 
                 root.postDelayed({
                     controlBar?.translationX = 0f
                     navBar?.translationX = 0f
-                    urlBar?.translationX = 0f
-                    controlBar?.alpha = if (controlsFaded) 0.15f else 1f
-                    navBar?.alpha = if (controlsFaded) 0.15f else 1f
+                    video.translationX = 0f
                     sideAnimating = false
                     applyBars()
                     placeScrubberInFullscreen()
+                    dumpSide("final")
                 }, 240)
             }
-        }, 170)
+        }, 160)
     }
 
     private fun applyLandscapeMirror() {
@@ -1442,7 +1530,7 @@ class MainFragment : Fragment() {
             R.id.controlPlay, R.id.controlRewind, R.id.controlForward,
             R.id.controlMute, R.id.controlFullscreen, R.id.controlFit,
             R.id.fsPlay, R.id.fsRewind, R.id.fsForward,
-            R.id.fsMute, R.id.fsFullscreen, R.id.fsFit
+            R.id.fsCover, R.id.fsFullscreen, R.id.fsZoom
         ).forEach { id -> (content.findViewById<ImageButton>(id))?.imageTintList = list }
     }
 
@@ -1471,9 +1559,7 @@ class MainFragment : Fragment() {
         val v = view
         if (v != null) {
             v.findViewById<ImageButton>(R.id.fsPlay)?.setImageResource(playIcon)
-            v.findViewById<ImageButton>(R.id.fsMute)?.setImageResource(muteIcon)
             v.findViewById<ImageButton>(R.id.fsFullscreen)?.setImageResource(fsIcon)
-            v.findViewById<ImageButton>(R.id.fsFit)?.setImageResource(fitIcon)
         }
     }
 

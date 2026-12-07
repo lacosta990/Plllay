@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '10.1';
+window.__sollorLoaded = '11.2';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1352,6 +1352,68 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
             }
           } catch (e) {}
           return { ok: false };
+        }
+        case 'zoom_pan_x':
+        case 'zoom_pan_y': {
+          try {
+            const st = window.__sollorZoomState;
+            if (!st || !st.v) return { ok: false };
+            const val = (typeof value === 'number') ? value : 0;
+            if (action === 'zoom_pan_x') st.tx = val; else st.ty = val;
+            if (st.pendingStart) {
+              st.pendingStart = false;
+            } else {
+              // короткий сглаживающий переход: без рывков, но и без отставания
+              st.v.style.transition = 'transform 70ms linear';
+            }
+            st.v.style.transform =
+              'translate(' + st.tx + '%, ' + st.ty + '%) scale(' + st.scale + ')';
+          } catch (e) {}
+          return { ok: true };
+        }
+        case 'zoom': {
+          try {
+            const zs = (typeof value === 'number') ? value : 1.5;
+            let all = [];
+            try { all = deepQuery('video') || []; } catch (e) {}
+            const plain = document.querySelectorAll('video');
+            for (let i = 0; i < plain.length; i++) if (all.indexOf(plain[i]) < 0) all.push(plain[i]);
+
+            if (zs > 1) {
+              let v = null, bestA = 0;
+              for (let i = 0; i < all.length; i++) {
+                const r = all[i].getBoundingClientRect();
+                const a = r.width * r.height;
+                if (a > bestA) { bestA = a; v = all[i]; }
+              }
+              if (v) {
+                if (!v.__sollorZoomed) {
+                  v.__sollorPrevTransform = v.style.transform || '';
+                  v.__sollorPrevOrigin = v.style.transformOrigin || '';
+                  v.__sollorZoomed = true;
+                }
+                v.style.transformOrigin = 'center center';
+                v.style.transition = 'transform 350ms cubic-bezier(0.22, 1, 0.36, 1)';
+                window.__sollorZoomState = { v: v, tx: 0, ty: 0, scale: zs, pendingStart: true };
+                v.style.transform = 'translate(0%, 0%) scale(' + zs + ')';
+              }
+              sLog('zoom -> ' + zs + ' videos=' + all.length);
+            } else {
+              // снимаем со ВСЕХ, кого увеличивали (плеер мог пересоздать элемент)
+              for (let i = 0; i < all.length; i++) {
+                const v = all[i];
+                if (v.__sollorZoomed) {
+                  v.style.transition = 'transform 350ms cubic-bezier(0.22, 1, 0.36, 1)';
+                  v.style.transform = v.__sollorPrevTransform || '';
+                  v.style.transformOrigin = v.__sollorPrevOrigin || '';
+                  v.__sollorZoomed = false;
+                }
+              }
+              window.__sollorZoomState = null;
+              sLog('zoom -> 0 reset');
+            }
+          } catch (e) {}
+          return { ok: true };
         }
         case 'probe': {
           probeOverlay();

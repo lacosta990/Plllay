@@ -35,13 +35,13 @@
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
                 android:src="@drawable/ic_replay_10_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
-            <ImageButton android:id="@+id/fsFit" android:layout_width="48dp"
+            <ImageButton android:id="@+id/fsZoom" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="@drawable/bg_circle"
+                android:src="@drawable/ic_zoom_24px" app:tint="@color/icon_tint"
+                android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+            <ImageButton android:id="@+id/fsCover" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
                 android:src="@drawable/ic_fit_24px" app:tint="@color/icon_tint"
-                android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
-            <ImageButton android:id="@+id/fsMute" android:layout_width="48dp"
-                android:layout_height="48dp" android:background="@drawable/bg_circle"
-                android:src="@drawable/ic_volume_up_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
             <ImageButton android:id="@+id/fsFullscreen" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
@@ -78,19 +78,25 @@
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
                 android:src="@drawable/ic_replay_10_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+            <ImageButton android:id="@+id/controlZoom" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="@drawable/bg_circle"
+                android:src="@drawable/ic_zoom_24px" app:tint="@color/icon_tint"
+                android:scaleType="centerInside" android:contentDescription="Zoom"
+                android:layout_marginBottom="4dp"/>
             <ImageButton android:id="@+id/controlFit" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
                 android:src="@drawable/ic_fit_24px" app:tint="@color/icon_tint"
-                android:scaleType="centerInside" android:contentDescription="Fill screen"
-                android:layout_marginBottom="4dp"/>
-            <ImageButton android:id="@+id/controlMute" android:layout_width="48dp"
-                android:layout_height="48dp" android:background="@drawable/bg_circle"
-                android:src="@drawable/ic_volume_up_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
             <ImageButton android:id="@+id/controlFullscreen" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
                 android:src="@drawable/ic_fullscreen_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside"/>
+
+            <ImageButton android:id="@+id/controlMute" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="@drawable/bg_circle"
+                android:src="@drawable/ic_volume_up_24px" app:tint="@color/icon_tint"
+                android:scaleType="centerInside" android:contentDescription="Fill screen"
+                android:layout_marginBottom="4dp"/>
         </LinearLayout>
     <com.example.joywithsollor.SwipeLayerView android:id="@+id/swipeLayer"
         android:layout_width="1dp" android:layout_height="1dp"
