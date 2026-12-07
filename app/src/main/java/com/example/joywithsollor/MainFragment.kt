@@ -280,7 +280,7 @@ class MainFragment : Fragment() {
         content.findViewById<ImageButton>(R.id.fsPlay)?.setOnClickListener { sendVideo("play-pause") }
         content.findViewById<ImageButton>(R.id.fsForward)?.setOnClickListener { sendVideo("forward") }
         content.findViewById<ImageButton>(R.id.fsRewind)?.setOnClickListener { sendVideo("rewind") }
-        content.findViewById<ImageButton>(R.id.fsMute)?.setOnClickListener { sendVideo("mute") }
+        content.findViewById<ImageButton>(R.id.fsCover)?.setOnClickListener { sendVideo("cover") }
         content.findViewById<ImageButton>(R.id.fsFullscreen)?.setOnClickListener { sendVideo("fullscreen") }
 
 
@@ -314,7 +314,7 @@ class MainFragment : Fragment() {
                         val w = (scrubberOverlay?.width ?: 0).coerceAtLeast(1).toFloat()
                         val h = (scrubberOverlay?.height ?: 0).coerceAtLeast(1).toFloat()
                         // scale 1.5 → максимум 25% размера; горизонталь — 75% от него
-                        val tx = (zoomBaseTx - dx / w * 100f).coerceIn(-18.75f, 18.75f)
+                        val tx = (zoomBaseTx - dx / w * 200f).coerceIn(-18.75f, 18.75f)
                         val ty = (-dy / h * 100f).coerceIn(-25f, 25f)
                         val act = requireActivity() as? MainActivity
                         act?.sendTabCommand("zoom_pan_x", tx, ownerTabId, ownerFrameId)
@@ -729,7 +729,7 @@ class MainFragment : Fragment() {
             R.id.controlPlay, R.id.controlForward, R.id.controlRewind,
             R.id.controlMute, R.id.controlFullscreen, R.id.controlFit,
             R.id.fsPlay, R.id.fsForward, R.id.fsRewind,
-            R.id.fsMute, R.id.fsFullscreen
+            R.id.fsCover, R.id.fsFullscreen
         ).forEach { id ->
             root.findViewById<android.view.View>(id)?.isEnabled = on
         }
@@ -1518,7 +1518,7 @@ class MainFragment : Fragment() {
             R.id.controlPlay, R.id.controlRewind, R.id.controlForward,
             R.id.controlMute, R.id.controlFullscreen, R.id.controlFit,
             R.id.fsPlay, R.id.fsRewind, R.id.fsForward,
-            R.id.fsMute, R.id.fsFullscreen, R.id.fsZoom
+            R.id.fsCover, R.id.fsFullscreen, R.id.fsZoom
         ).forEach { id -> (content.findViewById<ImageButton>(id))?.imageTintList = list }
     }
 
@@ -1547,7 +1547,6 @@ class MainFragment : Fragment() {
         val v = view
         if (v != null) {
             v.findViewById<ImageButton>(R.id.fsPlay)?.setImageResource(playIcon)
-            v.findViewById<ImageButton>(R.id.fsMute)?.setImageResource(muteIcon)
             v.findViewById<ImageButton>(R.id.fsFullscreen)?.setImageResource(fsIcon)
         }
     }
