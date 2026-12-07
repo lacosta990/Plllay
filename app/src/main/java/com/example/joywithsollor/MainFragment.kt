@@ -359,7 +359,7 @@ class MainFragment : Fragment() {
             prefs.edit().putBoolean("scrubber_left", newSideLeft).apply()
             // В портрете бары снизу — двигается ТОЛЬКО скраббер
             if (isLandscape) {
-                applyLandscapeMirror()      // сначала направление строки
+                // направление меняем ВНУТРИ анимации, иначе раскладка прыгает сразу
                 animateBarsToSide(newSideLeft)
             } else {
                 placeScrubberInFullscreen()
