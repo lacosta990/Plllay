@@ -58,7 +58,7 @@ class LocalPlayerFragment : Fragment() {
                     sb.progress = frac
                     vp.progress = frac
                     sc.duration = d / 1000.0
-                    sc.onPlayerPosition(pl.currentPosition / 1000.0)
+                    if (!sc.isInteracting) sc.onPlayerPosition(pl.currentPosition / 1000.0)
                 }
                 render()
             }
@@ -147,6 +147,18 @@ class LocalPlayerFragment : Fragment() {
         }
         view.findViewById<ImageButton>(R.id.localForward).setOnClickListener {
             p.seekTo((p.currentPosition + 10_000).coerceAtMost(p.duration.coerceAtLeast(0)))
+        }
+        view.findViewById<ImageButton>(R.id.localFiles).setOnClickListener {
+            parentFragmentManager.beginTransaction()
+                .replace(R.id.fragmentContainer, LocalFilesFragment())
+                .addToBackStack(null)
+                .commit()
+        }
+        view.findViewById<ImageButton>(R.id.localTabs).setOnClickListener {
+            parentFragmentManager.beginTransaction()
+                .replace(R.id.fragmentContainer, TabsFragment())
+                .addToBackStack(null)
+                .commit()
         }
         view.findViewById<ImageButton>(R.id.localBack).setOnClickListener {
             (activity as? MainActivity)?.onBackPressed()
