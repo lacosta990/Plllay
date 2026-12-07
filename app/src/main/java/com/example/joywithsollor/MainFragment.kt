@@ -934,22 +934,68 @@ class MainFragment : Fragment() {
 
     /** Бары уезжают за край и выезжают с другой стороны. */
     private fun animateBarsToSide(newSideLeft: Boolean) {
-        val row = mainRow ?: return
+        val root = view ?: return
         if (sideAnimating) return
+
+        val barsOnLeft = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
+        val video = urlBar
+        val oldVideoX = if (isLandscape) video?.x else null
+        val bars = listOfNotNull(controlBar, navBar)
+        val barsWidthGuess = bars.sumOf { it.width.coerceAtLeast(0) }
+        val distance = (bars.firstOrNull()?.width ?: (root.width / 6)).toFloat().coerceAtLeast(80f)
+
         sideAnimating = true
 
-        row.animate().alpha(0f).setDuration(120L).withEndAction {
-            applyLandscapeMirror()
+        // 1. бары уезжают в свою текущую сторону
+        bars.forEach { bar ->
+            val dx = if (barsOnLeft) -distance else distance
+            bar.animate().translationX(dx).alpha(0f).setDuration(160L).start()
+        }
+
+        root.postDelayed({
             applyBars()
-            placeScrubberInFullscreen()
-            // сначала выставляем прозрачность оверлеям, затем проявляем
-            scrubberOverlay?.alpha = 0f
-            row.animate().alpha(1f).setDuration(180L).withEndAction {
-                sideAnimating = false
-                placeScrubberInFullscreen()
-                scrubberOverlay?.animate()?.alpha(1f)?.setDuration(120L)?.start()
-            }.start()
-        }.start()
+
+            // 2. видео плавно переезжает: сдвиг ставим до первого кадра новой разметки
+            if (isLandscape && video != null && oldVideoX != null) {
+                val vto = root.viewTreeObserver
+                vto.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                    override fun onPreDraw(): Boolean {
+                        vto.removeOnPreDrawListener(this)
+                        val shift = oldVideoX - video.x
+                        if (shift != 0f) {
+                            video.translationX = shift
+                            video.animate().translationX(0f).setDuration(300L)
+                                .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                        }
+                        return true
+                    }
+                })
+            }
+
+            root.post {
+
+                // 3. бары выезжают с той стороны, где теперь стоят
+                val nowLeft = mainRow?.layoutDirection == View.LAYOUT_DIRECTION_RTL
+                val bars2 = listOfNotNull(controlBar, navBar)
+                bars2.forEach { bar ->
+                    bar.translationX = if (nowLeft) -distance else distance
+                    bar.alpha = 0f
+                    val targetAlpha = if (controlsFaded) 0.15f else 1f
+                    bar.animate().translationX(0f).alpha(targetAlpha).setDuration(200L).start()
+                }
+
+                root.postDelayed({
+                    controlBar?.translationX = 0f
+                    navBar?.translationX = 0f
+                    urlBar?.translationX = 0f
+                    controlBar?.alpha = if (controlsFaded) 0.15f else 1f
+                    navBar?.alpha = if (controlsFaded) 0.15f else 1f
+                    sideAnimating = false
+                    applyBars()
+                    placeScrubberInFullscreen()
+                }, 240)
+            }
+        }, 170)
     }
 
     private fun applyLandscapeMirror() {
