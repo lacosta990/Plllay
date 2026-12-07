@@ -80,4 +80,7 @@ class LocalFilesFragment : Fragment() {
 /** Список выбранных файлов (на время сессии приложения). */
 object PickedFiles {
     val items = mutableListOf<Uri>()
+
+    /** Сохранённые позиции и пауза: uri -> (ms, paused). */
+    val positions = mutableMapOf<String, Pair<Long, Boolean>>()
 }

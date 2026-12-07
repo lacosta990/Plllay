@@ -42,8 +42,10 @@ class LocalPlayerFragment : Fragment() {
         player = p
         pv.player = p
         p.setMediaItem(MediaItem.fromUri(Uri.parse(uri)))
+        val saved = PickedFiles.positions[uri]
+        if (saved != null && saved.first > 0) p.seekTo(saved.first)
         p.prepare()
-        p.playWhenReady = true
+        p.playWhenReady = saved?.second?.not() ?: true
 
         p.addListener(object : Player.Listener {
             override fun onEvents(pl: Player, events: Player.Events) {
@@ -119,7 +121,12 @@ class LocalPlayerFragment : Fragment() {
     }
 
     override fun onStop() {
-        player?.release()
+        val p = player
+        val uri = arguments?.getString(ARG_URI)
+        if (p != null && uri != null) {
+            PickedFiles.positions[uri] = p.currentPosition to p.playWhenReady.not()
+        }
+        p?.release()
         player = null
         super.onStop()
     }
