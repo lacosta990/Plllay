@@ -112,18 +112,18 @@ class LocalPlayerFragment : Fragment() {
             SLog.d("LocalPlayer", "SC start")
             wasPlaying = p.playWhenReady
             p.playWhenReady = false
-            setScrubMode(p, true)
+            p.setScrubbingModeEnabled(true)
             p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
         }
         sc.onSeek = { seconds ->
             SLog.d("LocalPlayer", "SC seek=$seconds -> target=${(seconds*1000).toLong()} dur=${p.duration} cur=${p.currentPosition}")
-            // кадры обновляет сам плеер, пока играет
+            // scrubbing mode сам отдаёт кадры
             val d = p.duration
             if (d > 0) seekTo(p, (seconds * 1000).toLong(), false)
         }
         sc.onSeekEnd = {
             SLog.d("LocalPlayer", "SC end scpos=${sc.position} cur=${p.currentPosition}")
-            setScrubMode(p, false)
+            p.setScrubbingModeEnabled(false)
             p.playWhenReady = wasPlaying
             val d = p.duration
             if (d > 0) seekTo(p, (sc.position * 1000).toLong(), true)
