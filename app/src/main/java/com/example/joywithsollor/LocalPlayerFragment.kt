@@ -42,8 +42,11 @@ class LocalPlayerFragment : Fragment() {
         val sv = view.findViewById<SurfaceView>(R.id.mpvSurface)
         surface = sv
 
-        MPVLib.create(requireContext())
-        MPVLib.init()
+        if (!initialized) {
+            MPVLib.create(requireContext())
+            MPVLib.init()
+            initialized = true
+        }
         MPVLib.setOptionString("vo", "gpu")
         MPVLib.setOptionString("hwdec", "no")
         MPVLib.setOptionString("vd-lavc-threads", "4")
@@ -230,12 +233,13 @@ class LocalPlayerFragment : Fragment() {
 
     override fun onDestroyView() {
         ticker?.let { view?.removeCallbacks(it) }
-        runCatching { MPVLib.command(arrayOf("quit")) }
-        runCatching { MPVLib.destroy() }
+        runCatching { MPVLib.detachSurface() }
+        runCatching { MPVLib.setPropertyBoolean("pause", true) }
         super.onDestroyView()
     }
 
     companion object {
+        private var initialized = false
         private const val ARG_URI = "uri"
         fun create(uri: Uri): LocalPlayerFragment = LocalPlayerFragment().apply {
             arguments = Bundle().apply { putString(ARG_URI, uri.toString()) }
