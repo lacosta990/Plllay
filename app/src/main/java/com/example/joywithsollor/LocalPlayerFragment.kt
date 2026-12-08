@@ -24,6 +24,9 @@ class LocalPlayerFragment : Fragment() {
     private var ticker: Runnable? = null
     private var playBtn: ImageButton? = null
     private var started = false
+    private var wasPlaying = false
+    private var pendingSeek: Double? = null
+    private var seekScheduled = false
     private var mpvPfd: android.os.ParcelFileDescriptor? = null
 
     override fun onCreateView(
@@ -84,10 +87,28 @@ class LocalPlayerFragment : Fragment() {
 
         sc.seekImmediate = true
         sc.fullTouch = true
-        sc.onSeek = { seconds ->
-            MPVLib.command(arrayOf("seek", seconds.toString(), "absolute", "exact"))
+        sc.onSeekStart = {
+            wasPlaying = MPVLib.getPropertyBoolean("pause")?.not() ?: false
+            MPVLib.setPropertyBoolean("pause", true)
         }
-        sc.onSeekEnd = { MPVLib.setPropertyBoolean("pause", false) }
+        sc.onSeek = { seconds ->
+            pendingSeek = seconds
+            if (!seekScheduled) {
+                seekScheduled = true
+                view.postDelayed({
+                    seekScheduled = false
+                    pendingSeek?.let { t ->
+                        pendingSeek = null
+                        MPVLib.command(arrayOf("seek", t.toString(), "absolute", "exact"))
+                    }
+                }, 40L)
+            }
+        }
+        sc.onSeekEnd = {
+            pendingSeek?.let { t -> MPVLib.command(arrayOf("seek", t.toString(), "absolute", "exact")) }
+            pendingSeek = null
+            MPVLib.setPropertyBoolean("pause", !wasPlaying)
+        }
         sb.onSeek = { frac, _ ->
             if (durationMs > 0) MPVLib.command(arrayOf("seek", (frac * durationMs / 1000.0).toString(), "absolute", "exact"))
         }
