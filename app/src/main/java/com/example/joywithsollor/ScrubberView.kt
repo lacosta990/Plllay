@@ -80,6 +80,9 @@ class ScrubberView @JvmOverloads constructor(
 
     var pxPerSecond: Float = dp(12f)
 
+    var seekImmediate: Boolean = false
+    var fullTouch: Boolean = false
+
     var onSeek: ((Double) -> Unit)? = null
     var onSeekStart: (() -> Unit)? = null
     var onSeekEnd: (() -> Unit)? = null
@@ -277,8 +280,10 @@ class ScrubberView @JvmOverloads constructor(
     /** Ширина видимой ленты у края вью (точка старта и тики). */
     private val tapeStripDp = 48f
 
-    private fun inTapeStrip(x: Float): Boolean =
-        if (sideLeft) x <= dp(tapeStripDp) else x >= width - dp(tapeStripDp)
+    private fun inTapeStrip(x: Float): Boolean {
+        if (fullTouch) return true
+        return if (sideLeft) x <= dp(tapeStripDp) else x >= width - dp(tapeStripDp)
+    }
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
         if (event.actionMasked == MotionEvent.ACTION_DOWN && !inTapeStrip(event.x)) {
@@ -365,6 +370,12 @@ class ScrubberView @JvmOverloads constructor(
 
     private fun scheduleSeek() {
         cancelSeek()
+        if (seekImmediate) {
+            expectedSeek = position
+            expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs
+            onSeek?.invoke(position)
+            return
+        }
         val r = Runnable {
             expectedSeek = position
             expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs

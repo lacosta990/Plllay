@@ -82,9 +82,11 @@ class LocalPlayerFragment : Fragment() {
         mp.play()
         if (saved > 0) view.postDelayed({ mp.time = saved }, 300L)
 
+        sc.seekImmediate = true
+        sc.fullTouch = true
         sc.onSeekStart = { mp.pause() }
         sc.onSeek = { seconds ->
-            if (durationMs > 0) mp.time = (seconds * 1000).toLong().coerceIn(0L, durationMs)
+            if (durationMs > 0) mp.setTime((seconds * 1000).toLong().coerceIn(0L, durationMs), true)
         }
         sc.onSeekEnd = {
             mp.play()
@@ -123,7 +125,11 @@ class LocalPlayerFragment : Fragment() {
         var zx = 0f; var zy = 0f
         zoom.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> { zx = ev.rawX; zy = ev.rawY; true }
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    zx = ev.rawX; zy = ev.rawY
+                    vlayout.animate().scaleX(1.5f).scaleY(1.5f).setDuration(250L).start()
+                    true
+                }
                 android.view.MotionEvent.ACTION_MOVE -> {
                     vlayout.translationX = (zx - ev.rawX).coerceIn(-300f, 300f)
                     vlayout.translationY = (zy - ev.rawY).coerceIn(-300f, 300f)
@@ -131,8 +137,8 @@ class LocalPlayerFragment : Fragment() {
                 }
                 android.view.MotionEvent.ACTION_UP,
                 android.view.MotionEvent.ACTION_CANCEL -> {
-                    vlayout.translationX = 0f
-                    vlayout.translationY = 0f
+                    vlayout.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
+                        .setDuration(250L).start()
                     true
                 }
                 else -> true
@@ -142,10 +148,10 @@ class LocalPlayerFragment : Fragment() {
         ticker = object : Runnable {
             override fun run() {
                 render()
-                view.postDelayed(this, 200L)
+                view.postDelayed(this, 40L)
             }
         }
-        view.postDelayed(ticker!!, 200L)
+        view.postDelayed(ticker!!, 40L)
         render()
     }
 
