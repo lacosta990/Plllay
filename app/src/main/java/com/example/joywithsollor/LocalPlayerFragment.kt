@@ -4,6 +4,8 @@ import android.content.pm.ActivityInfo
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
+import android.view.SurfaceHolder
+import android.view.SurfaceView
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
@@ -11,22 +13,17 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
-import org.videolan.libvlc.LibVLC
-import org.videolan.libvlc.Media
-import org.videolan.libvlc.MediaPlayer
-import org.videolan.libvlc.util.VLCVideoLayout
+import dev.jdtech.mpv.MPVLib
 
-/** Экран локального плеера на libVLC. */
+/** Экран локального плеера на libmpv. */
 class LocalPlayerFragment : Fragment() {
 
-    private var libVlc: LibVLC? = null
-    private var player: MediaPlayer? = null
-    private var durationMs = 0L
+    private var surface: SurfaceView? = null
+    private var durationMs = 0.0
     private var fullscreen = false
     private var ticker: Runnable? = null
     private var playBtn: ImageButton? = null
-    private var videoLayout: VLCVideoLayout? = null
-    private var descriptor: android.os.ParcelFileDescriptor? = null
+    private var started = false
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -38,78 +35,76 @@ class LocalPlayerFragment : Fragment() {
         val sc = view.findViewById<com.example.joywithsollor.ScrubberView>(R.id.localScrubber)
         val vp = view.findViewById<com.example.joywithsollor.VideoProgressView>(R.id.localProgress)
         playBtn = view.findViewById(R.id.localPlay)
-        val vlayout: VLCVideoLayout = view.findViewById(R.id.playerView)
+        val sv = view.findViewById<SurfaceView>(R.id.mpvSurface)
+        surface = sv
 
-        val options = arrayListOf("--no-drop-late-frames", "--no-skip-frames",
-            "--avcodec-hw=any", "--verbose=2")
-        val vlc = LibVLC(requireContext(), options)
-        libVlc = vlc
-        val mp = MediaPlayer(vlc)
-        player = mp
-        mp.attachViews(vlayout, null, false, false)
-
-        // VLC не открывает content:// — передаём файловый дескриптор
-        val pfd = try {
-            requireContext().contentResolver.openFileDescriptor(Uri.parse(uri), "r")
-        } catch (e: Throwable) { null }
-        val media = if (pfd != null) Media(vlc, pfd.fileDescriptor) else Media(vlc, Uri.parse(uri))
-        media.setHWDecoderEnabled(true, true)
-        mp.media = media
-        media.release()
-        descriptor = pfd
-
-        val saved = requireContext().getSharedPreferences("local_player", 0)
-            .getLong("pos_" + uri, 0L)
-        mp.setEventListener { e ->
-            SLog.d("VLC", "event type=${e.type} len=${e.lengthChanged} time=${e.timeChanged} ")
-            when (e.type) {
-                MediaPlayer.Event.LengthChanged -> durationMs = e.lengthChanged
-                MediaPlayer.Event.TimeChanged -> {
-                    val t = e.timeChanged
-                    if (durationMs > 0) {
-                        val frac = (t.toDouble() / durationMs).coerceIn(0.0, 1.0)
-                        sb.progress = frac
-                        vp.progress = frac
-                        if (!sc.isInteracting) {
-                            sc.duration = durationMs / 1000.0
-                            sc.onPlayerPosition(t / 1000.0)
-                        }
+        MPVLib.create(requireContext())
+        MPVLib.init()
+        MPVLib.setOptionString("vo", "gpu")
+        MPVLib.setOptionString("hwdec", "auto")
+        MPVLib.setOptionString("keep-open", "yes")
+        MPVLib.addObserver(object : MPVLib.EventObserver {
+            override fun eventProperty(property: String) {}
+            override fun eventProperty(property: String, value: Boolean) {}
+            override fun eventProperty(property: String, value: String) {}
+            override fun event(type: Int) {}
+            override fun eventProperty(property: String, value: Long) {
+                if (property == "duration") durationMs = value * 1000.0
+            }
+            override fun eventProperty(property: String, value: Double) {
+                if (property == "time-pos" && durationMs > 0) {
+                    val frac = ((value * 1000) / durationMs).coerceIn(0.0, 1.0)
+                    vp.progress = frac
+                    sb.progress = frac
+                    if (!sc.isInteracting) {
+                        sc.duration = durationMs / 1000.0
+                        sc.onPlayerPosition(value)
                     }
                 }
-                MediaPlayer.Event.Playing, MediaPlayer.Event.Paused -> render()
+                if (property == "duration") durationMs = value * 1000.0
             }
-        }
-        mp.play()
-        if (saved > 0) view.postDelayed({ mp.time = saved }, 300L)
+        })
+        MPVLib.observeProperty("time-pos", 1)
+        MPVLib.observeProperty("duration", 1)
+
+        sv.holder.addCallback(object : SurfaceHolder.Callback {
+            override fun surfaceCreated(h: SurfaceHolder) {
+                MPVLib.attachSurface(h.surface)
+                if (!started) {
+                    started = true
+                    open(uri, view)
+                }
+            }
+            override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, hh: Int) {}
+            override fun surfaceDestroyed(h: SurfaceHolder) { MPVLib.detachSurface() }
+        })
 
         sc.seekImmediate = true
         sc.fullTouch = true
-        sc.onSeekStart = { /* не паузим: плеер рендерит кадры, пока играет */ }
         sc.onSeek = { seconds ->
-            if (durationMs > 0) mp.setTime((seconds * 1000).toLong().coerceIn(0L, durationMs), false)
+            MPVLib.command(arrayOf("seek", seconds.toString(), "absolute", "exact"))
         }
-        sc.onSeekEnd = {
-            if (!mp.isPlaying) mp.play()
-        }
-        sb.onSeek = { frac, final ->
-            if (durationMs > 0) mp.time = (frac * durationMs).toLong()
+        sc.onSeekEnd = { MPVLib.setPropertyBoolean("pause", false) }
+        sb.onSeek = { frac, _ ->
+            if (durationMs > 0) MPVLib.command(arrayOf("seek", (frac * durationMs / 1000.0).toString(), "absolute", "exact"))
         }
 
         view.findViewById<ImageButton>(R.id.localPlay).setOnClickListener {
-            if (mp.isPlaying) mp.pause() else mp.play()
+            val paused = MPVLib.getPropertyBoolean("pause") ?: false
+            MPVLib.setPropertyBoolean("pause", !paused)
+            render()
         }
         view.findViewById<ImageButton>(R.id.localRewind).setOnClickListener {
-            mp.time = (mp.time - 10_000).coerceAtLeast(0)
+            MPVLib.command(arrayOf("seek", "-10", "relative"))
         }
         view.findViewById<ImageButton>(R.id.localForward).setOnClickListener {
-            mp.time = (mp.time + 10_000).coerceAtMost(durationMs)
+            MPVLib.command(arrayOf("seek", "10", "relative"))
         }
         view.findViewById<ImageButton>(R.id.localFullscreen).setOnClickListener {
             if (fullscreen) retToPortrait() else toLandscape()
         }
         view.findViewById<ImageButton>(R.id.localBack).setOnClickListener {
-            if (fullscreen) retToPortrait()
-            else (activity as? MainActivity)?.onBackPressed()
+            if (fullscreen) retToPortrait() else (activity as? MainActivity)?.onBackPressed()
         }
         view.findViewById<ImageButton>(R.id.localFiles).setOnClickListener {
             parentFragmentManager.beginTransaction()
@@ -127,52 +122,51 @@ class LocalPlayerFragment : Fragment() {
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     zx = ev.rawX; zy = ev.rawY
-                    vlayout.animate().scaleX(1.5f).scaleY(1.5f).setDuration(250L).start()
+                    sv.animate().scaleX(1.5f).scaleY(1.5f).setDuration(250L).start()
                     true
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
-                    vlayout.translationX = (zx - ev.rawX).coerceIn(-300f, 300f)
-                    vlayout.translationY = (zy - ev.rawY).coerceIn(-300f, 300f)
+                    sv.translationX = (zx - ev.rawX).coerceIn(-sv.width * 0.2f, sv.width * 0.2f)
+                    sv.translationY = (zy - ev.rawY).coerceIn(-sv.height * 0.25f, sv.height * 0.25f)
                     true
                 }
-                android.view.MotionEvent.ACTION_UP,
-                android.view.MotionEvent.ACTION_CANCEL -> {
-                    vlayout.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
+                else -> {
+                    sv.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
                         .setDuration(250L).start()
                     true
                 }
-                else -> true
             }
         }
 
         ticker = object : Runnable {
             override fun run() {
-                val mp2 = player
-                if (mp2 != null) {
-                    val d = durationMs
-                    if (d > 0) {
-                        val t = mp2.time
-                        val frac = (t.toDouble() / d).coerceIn(0.0, 1.0)
-                        sb.progress = frac
-                        vp.progress = frac
-                        if (!sc.isInteracting) {
-                            sc.duration = d / 1000.0
-                            sc.onPlayerPosition(t / 1000.0)
-                        }
-                    }
-                    render()
-                }
-                view.postDelayed(this, 40L)
+                render()
+                view.postDelayed(this, 100L)
             }
         }
-        view.postDelayed(ticker!!, 40L)
+        view.postDelayed(ticker!!, 100L)
         render()
     }
 
+    private fun open(uri: String, view: View) {
+        val pfd = runCatching {
+            requireContext().contentResolver.openFileDescriptor(Uri.parse(uri), "r")
+        }.getOrNull()
+        val path = if (pfd != null) "/proc/self/fd/${pfd.fd}" else uri
+        MPVLib.command(arrayOf("loadfile", path))
+        val saved = requireContext().getSharedPreferences("local_player", 0)
+            .getLong("pos_" + uri, 0L)
+        if (saved > 0) {
+            view.postDelayed({
+                MPVLib.command(arrayOf("seek", (saved / 1000.0).toString(), "absolute", "exact"))
+            }, 400L)
+        }
+    }
+
     private fun render() {
-        val p = player ?: return
+        val paused = MPVLib.getPropertyBoolean("pause") ?: false
         playBtn?.setImageResource(
-            if (p.isPlaying) R.drawable.ic_pause_24px else R.drawable.ic_play_arrow_24px
+            if (paused) R.drawable.ic_play_arrow_24px else R.drawable.ic_pause_24px
         )
     }
 
@@ -193,36 +187,10 @@ class LocalPlayerFragment : Fragment() {
         act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 
-    override fun onStart() {
-        super.onStart()
-        val mp = player ?: return
-        val vl = view?.findViewById<VLCVideoLayout>(R.id.playerView) ?: return
-        try { mp.attachViews(vl, null, false, false) } catch (e: Throwable) {}
-        if (!mp.isPlaying) mp.play()
-    }
-
-    override fun onPause() {
-        super.onPause()
-        try { player?.pause() } catch (e: Throwable) {}
-        try { player?.detachViews() } catch (e: Throwable) {}
-    }
-
     override fun onDestroyView() {
-        val uri = arguments?.getString(ARG_URI)
-        val p = player
-        if (p != null && uri != null) {
-            requireContext().getSharedPreferences("local_player", 0).edit()
-                .putLong("pos_" + uri, p.time).apply()
-        }
         ticker?.let { view?.removeCallbacks(it) }
-        p?.stop()
-        p?.detachViews()
-        p?.release()
-        player = null
-        try { descriptor?.close() } catch (e: Throwable) {}
-        descriptor = null
-        libVlc?.release()
-        libVlc = null
+        runCatching { MPVLib.command(arrayOf("quit")) }
+        runCatching { MPVLib.destroy() }
         super.onDestroyView()
     }
 

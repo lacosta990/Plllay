@@ -7,9 +7,8 @@
     <FrameLayout android:id="@+id/localVideoArea"
         android:layout_width="match_parent" android:layout_height="0dp"
         android:layout_weight="1" android:background="#000000">
-        <org.videolan.libvlc.util.VLCVideoLayout android:id="@+id/playerView"
-            android:layout_width="match_parent" android:layout_height="match_parent"
-            android:background="#000000"/>
+        <SurfaceView android:id="@+id/mpvSurface"
+            android:layout_width="match_parent" android:layout_height="match_parent"/>
         <com.example.joywithsollor.VideoProgressView android:id="@+id/localProgress"
             android:layout_width="4dp" android:layout_height="match_parent"
             android:layout_gravity="end"/>
