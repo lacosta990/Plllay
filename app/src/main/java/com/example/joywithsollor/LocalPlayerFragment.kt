@@ -40,7 +40,7 @@ class LocalPlayerFragment : Fragment() {
         val vlayout: VLCVideoLayout = view.findViewById(R.id.playerView)
 
         val options = arrayListOf("--no-drop-late-frames", "--no-skip-frames",
-            "--avcodec-hw=any", "--quiet")
+            "--avcodec-hw=any", "--verbose=2")
         val vlc = LibVLC(requireContext(), options)
         libVlc = vlc
         val mp = MediaPlayer(vlc)
@@ -55,6 +55,7 @@ class LocalPlayerFragment : Fragment() {
         val saved = requireContext().getSharedPreferences("local_player", 0)
             .getLong("pos_" + uri, 0L)
         mp.setEventListener { e ->
+            SLog.d("VLC", "event type=${e.type} len=${e.lengthChanged} time=${e.timeChanged} err=${e.encounteredError}")
             when (e.type) {
                 MediaPlayer.Event.LengthChanged -> durationMs = e.lengthChanged
                 MediaPlayer.Event.TimeChanged -> {
