@@ -66,6 +66,7 @@ class LocalPlayerFragment : Fragment() {
         val p = ExoPlayer.Builder(requireContext()).build()
         player = p
         pv.useController = false
+        pv.setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
         pv.player = p
         grabber = FrameGrabber(Uri.parse(uri))
         p.setMediaItem(MediaItem.fromUri(Uri.parse(uri)))
@@ -124,7 +125,7 @@ class LocalPlayerFragment : Fragment() {
         var lastExactAt = 0L
         sc.onSeek = { seconds ->
             SLog.d("LocalPlayer", "SC seek=$seconds -> target=${(seconds*1000).toLong()} dur=${p.duration} cur=${p.currentPosition}")
-            // кадры отдаёт сам плеер в режиме скраббинга
+            grabber?.request((seconds * 1000).toLong())
             val now = android.os.SystemClock.uptimeMillis()
             if (now - lastExactAt >= 150L) {
                 lastExactAt = now
