@@ -69,6 +69,14 @@ class LocalPlayerFragment : Fragment() {
         pv.setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
         pv.player = p
         grabber = FrameGrabber(Uri.parse(uri))
+        try {
+            p.setScrubbingModeParameters(
+                androidx.media3.exoplayer.ScrubbingModeParameters.Builder()
+                    .setShouldIncreaseCodecOperatingRate(true)
+                    .setFractionalSeekTolerance(0.0, 0.0)
+                    .build()
+            )
+        } catch (e: Throwable) { SLog.d("LocalPlayer", "scrub params: ${e.message}") }
         p.setMediaItem(MediaItem.fromUri(Uri.parse(uri)))
         val prefs = requireContext().getSharedPreferences("local_player", 0)
         val savedPos = prefs.getLong("pos_" + uri, 0L)
@@ -116,16 +124,16 @@ class LocalPlayerFragment : Fragment() {
             SLog.d("LocalPlayer", "SC start")
             wasPlaying = p.playWhenReady
             p.playWhenReady = false
+            try { p.setScrubbingModeEnabled(true) } catch (e: Throwable) {}
             previewShown = true
-            view?.findViewById<android.widget.ImageView>(R.id.localFramePreview)?.visibility =
-                android.view.View.VISIBLE
+
             p.setSeekParameters(SeekParameters.EXACT)
             p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
         }
         var lastExactAt = 0L
         sc.onSeek = { seconds ->
             SLog.d("LocalPlayer", "SC seek=$seconds -> target=${(seconds*1000).toLong()} dur=${p.duration} cur=${p.currentPosition}")
-            grabber?.request((seconds * 1000).toLong())
+            // кадры даёт scrubbing mode
             val now = android.os.SystemClock.uptimeMillis()
             if (now - lastExactAt >= 150L) {
                 lastExactAt = now
@@ -138,6 +146,7 @@ class LocalPlayerFragment : Fragment() {
 
         }
         sc.onSeekEnd = {
+            try { p.setScrubbingModeEnabled(false) } catch (e: Throwable) {}
             view?.findViewById<android.widget.ImageView>(R.id.localFramePreview)?.visibility =
                 android.view.View.GONE
             previewShown = false
