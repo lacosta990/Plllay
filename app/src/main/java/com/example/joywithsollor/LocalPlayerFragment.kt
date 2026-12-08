@@ -152,12 +152,19 @@ class LocalPlayerFragment : Fragment() {
     }
 
     private fun open(uri: String, view: View) {
-        val pfd = runCatching {
-            requireContext().contentResolver.openFileDescriptor(Uri.parse(uri), "r")
-        }.getOrNull()
-        mpvPfd = pfd
-        val path = if (pfd != null) "/proc/self/fd/${pfd.fd}" else uri
-        SLog.d("MPV", "loadfile path=$path fd=${pfd?.fd}")
+        // mpv не может читать content:// и /proc/self/fd — копируем во временный файл
+        val cacheFile = java.io.File(requireContext().cacheDir,
+            "mpv_" + uri.hashCode() + ".mp4")
+        if (!cacheFile.exists() || cacheFile.length() == 0L) {
+            runCatching {
+                requireContext().contentResolver.openInputStream(Uri.parse(uri))?.use { input ->
+                    cacheFile.outputStream().use { out -> input.copyTo(out, 1 shl 16) }
+                }
+            }
+        }
+        val pfd: android.os.ParcelFileDescriptor? = null
+        val path = cacheFile.absolutePath
+        SLog.d("MPV", "loadfile path=$path size=${cacheFile.length()}")
         MPVLib.command(arrayOf("loadfile", path))
         val saved = requireContext().getSharedPreferences("local_player", 0)
             .getLong("pos_" + uri, 0L)
