@@ -67,8 +67,8 @@ class LocalPlayerFragment : Fragment() {
                 if (property == "duration") durationMs = value * 1000.0
             }
         })
-        MPVLib.observeProperty("time-pos", 1)
-        MPVLib.observeProperty("duration", 1)
+        MPVLib.observeProperty("time-pos", 5)
+        MPVLib.observeProperty("duration", 5)
 
         sv.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(h: SurfaceHolder) {
