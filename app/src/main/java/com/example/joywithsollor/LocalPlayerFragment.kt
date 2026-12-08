@@ -160,6 +160,24 @@ class LocalPlayerFragment : Fragment() {
                 .addToBackStack(null)
                 .commit()
         }
+        view.findViewById<ImageButton>(R.id.localMute)?.setOnClickListener { btn ->
+            val muted = p.volume > 0f
+            p.volume = if (muted) 0f else 1f
+            (btn as ImageButton).setImageResource(
+                if (muted) R.drawable.ic_volume_off_24px else R.drawable.ic_volume_up_24px
+            )
+        }
+        view.findViewById<ImageButton>(R.id.localCover)?.setOnClickListener {
+            pv.resizeMode = if (pv.resizeMode == androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM)
+                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
+            else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+        }
+        view.findViewById<ImageButton>(R.id.localSwap)?.setOnClickListener { btn ->
+            val root = view
+            val rtl = root.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+            root.layoutDirection =
+                if (rtl) android.view.View.LAYOUT_DIRECTION_LTR else android.view.View.LAYOUT_DIRECTION_RTL
+        }
         view.findViewById<ImageButton>(R.id.localBack).setOnClickListener {
             (activity as? MainActivity)?.onBackPressed()
         }
