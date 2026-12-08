@@ -88,6 +88,11 @@ class LocalPlayerFragment : Fragment() {
             }
         })
 
+        // скраббер должен быть выше поверхности плеера и перехватывать касания
+        sc.bringToFront()
+        pv.isClickable = false
+        pv.isFocusable = false
+
         // горизонтальная полоса
         sb.onSeek = { frac, final ->
             val d = p.duration
@@ -103,13 +108,13 @@ class LocalPlayerFragment : Fragment() {
             p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
         }
         sc.onSeek = { seconds ->
-            SLog.d("LocalPlayer", "SC seek=$seconds dur=${p.duration}")
+            SLog.d("LocalPlayer", "SC seek=$seconds -> target=${(seconds*1000).toLong()} dur=${p.duration} cur=${p.currentPosition}")
             // кадры обновляет сам плеер, пока играет
             val d = p.duration
             if (d > 0) seekTo(p, (seconds * 1000).toLong(), false)
         }
         sc.onSeekEnd = {
-            SLog.d("LocalPlayer", "SC end pos=${sc.position}")
+            SLog.d("LocalPlayer", "SC end scpos=${sc.position} cur=${p.currentPosition}")
             setScrubMode(p, false)
             p.playWhenReady = wasPlaying
             val d = p.duration
@@ -219,7 +224,8 @@ class LocalPlayerFragment : Fragment() {
         view.findViewById<ImageButton>(R.id.localFullscreen).setOnClickListener {
             toggleFullscreen()
         }
-        pv.setOnClickListener {
+        // тап по видео обрабатываем на самой области, чтобы не мешать скрабберу
+        view.findViewById<android.view.View>(R.id.localVideoArea)?.setOnClickListener {
             p.playWhenReady = !p.playWhenReady
             render()
         }
