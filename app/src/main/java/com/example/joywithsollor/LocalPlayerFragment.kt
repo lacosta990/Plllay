@@ -25,6 +25,23 @@ class LocalPlayerFragment : Fragment() {
     private var player: ExoPlayer? = null
     private var playBtn: ImageButton? = null
     private var fullscreen = false
+    private val ticker = object : Runnable {
+        override fun run() {
+            val p = player ?: return
+            val d = p.duration
+            if (d > 0) {
+                val frac = (p.currentPosition.toDouble() / d).coerceIn(0.0, 1.0)
+                view?.findViewById<com.example.joywithsollor.SeekBarView>(R.id.localSeekBar)?.progress = frac
+                view?.findViewById<com.example.joywithsollor.VideoProgressView>(R.id.localProgress)?.progress = frac
+                val sc = view?.findViewById<com.example.joywithsollor.ScrubberView>(R.id.localScrubber)
+                if (sc != null && !sc.isInteracting) {
+                    sc.duration = d / 1000.0
+                    sc.onPlayerPosition(p.currentPosition / 1000.0)
+                }
+            }
+            view?.postDelayed(this, 100L)
+        }
+    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -200,6 +217,7 @@ class LocalPlayerFragment : Fragment() {
         }
         render()
         applyBarsOrientation()
+        view.postDelayed(ticker, 100L)
     }
 
 
@@ -285,6 +303,7 @@ class LocalPlayerFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        view?.removeCallbacks(ticker)
         player?.release()
         player = null
         super.onDestroyView()
