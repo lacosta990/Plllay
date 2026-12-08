@@ -25,6 +25,8 @@ class LocalPlayerFragment : Fragment() {
     private var player: ExoPlayer? = null
     private var playBtn: ImageButton? = null
     private var fullscreen = false
+    private var wasPlaying = false
+    private var scrubModeOk = false
     private val ticker = object : Runnable {
         override fun run() {
             val p = player ?: return
@@ -95,16 +97,21 @@ class LocalPlayerFragment : Fragment() {
         // скраббер: тянем — keyframe, отпустили — точно
         sc.onSeekStart = {
             SLog.d("LocalPlayer", "SC start")
+            wasPlaying = p.playWhenReady
             p.playWhenReady = false
+            setScrubMode(p, true)
             p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
         }
         sc.onSeek = { seconds ->
             SLog.d("LocalPlayer", "SC seek=$seconds dur=${p.duration}")
+            if (!scrubModeOk) pumpFrame(p)
             val d = p.duration
             if (d > 0) seekTo(p, (seconds * 1000).toLong(), false)
         }
         sc.onSeekEnd = {
             SLog.d("LocalPlayer", "SC end pos=${sc.position}")
+            setScrubMode(p, false)
+            p.playWhenReady = wasPlaying
             val d = p.duration
             if (d > 0) seekTo(p, (sc.position * 1000).toLong(), true)
         }
@@ -263,6 +270,27 @@ class LocalPlayerFragment : Fragment() {
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         applyBarsOrientation()
+    }
+
+    /** Пробует включить scrubbing mode (есть только в новых Media3). */
+    private fun setScrubMode(p: ExoPlayer, on: Boolean) {
+        try {
+            val m = p.javaClass.getMethod("setScrubbingModeEnabled", Boolean::class.javaPrimitiveType)
+            m.invoke(p, on)
+            scrubModeOk = true
+        } catch (e: Throwable) {
+            scrubModeOk = false
+        }
+    }
+
+    /** Короткий толчок воспроизведения: без него декодер не отдаёт кадр на паузе. */
+    private fun pumpFrame(p: ExoPlayer) {
+        if (p.playWhenReady) return
+        p.playWhenReady = true
+        val v = view ?: return
+        v.postDelayed({
+            if (!scrubModeOk && isAdded && player === p) p.playWhenReady = false
+        }, 90L)
     }
 
     private fun seekTo(p: ExoPlayer, targetMs: Long, exact: Boolean) {
