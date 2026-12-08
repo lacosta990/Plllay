@@ -30,6 +30,7 @@ class LocalPlayerFragment : Fragment() {
     private var grabber: FrameGrabber? = null
     private var previewShown = false
     private var seekSent = 0
+    private var framesOut = 0
     private var seekDone = 0
     private var lastSeekAt = 0L
     private var lastSeekTarget = 0L
@@ -95,6 +96,12 @@ class LocalPlayerFragment : Fragment() {
         p.prepare()
         p.playWhenReady = saved?.second?.not() ?: true
 
+        p.setVideoFrameMetadataListener { _, _, _, _ ->
+            framesOut++
+            if (framesOut % 5 == 0 || framesOut < 5) {
+                SLog.d("LocalPlayer", "FRAMEOUT #$framesOut seekSent=$seekSent seekDone=$seekDone")
+            }
+        }
         p.addListener(object : Player.Listener {
             override fun onPositionDiscontinuity(
                 oldPosition: Player.PositionInfo,
