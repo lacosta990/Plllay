@@ -84,12 +84,12 @@ class LocalPlayerFragment : Fragment() {
 
         sc.seekImmediate = true
         sc.fullTouch = true
-        sc.onSeekStart = { mp.pause() }
+        sc.onSeekStart = { /* не паузим: плеер рендерит кадры, пока играет */ }
         sc.onSeek = { seconds ->
             if (durationMs > 0) mp.setTime((seconds * 1000).toLong().coerceIn(0L, durationMs), false)
         }
         sc.onSeekEnd = {
-            mp.play()
+            if (!mp.isPlaying) mp.play()
         }
         sb.onSeek = { frac, final ->
             if (durationMs > 0) mp.time = (frac * durationMs).toLong()
