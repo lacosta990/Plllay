@@ -47,6 +47,11 @@ class LocalPlayerFragment : Fragment() {
         MPVLib.setOptionString("vo", "gpu")
         MPVLib.setOptionString("hwdec", "auto")
         MPVLib.setOptionString("keep-open", "yes")
+        MPVLib.setOptionString("hr-seek", "yes")
+        MPVLib.setOptionString("hr-seek-framedrop", "no")
+        MPVLib.setOptionString("cache", "yes")
+        MPVLib.setOptionString("demuxer-max-bytes", "256MiB")
+        MPVLib.setOptionString("demuxer-max-back-bytes", "128MiB")
         MPVLib.addObserver(object : MPVLib.EventObserver {
             override fun eventProperty(property: String) {}
             override fun eventProperty(property: String, value: Boolean) {}
@@ -101,7 +106,7 @@ class LocalPlayerFragment : Fragment() {
                         pendingSeek = null
                         MPVLib.command(arrayOf("seek", t.toString(), "absolute", "exact"))
                     }
-                }, 40L)
+                }, 60L)
             }
         }
         sc.onSeekEnd = {
