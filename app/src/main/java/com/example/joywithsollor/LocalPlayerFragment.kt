@@ -76,12 +76,17 @@ class LocalPlayerFragment : Fragment() {
         }
 
         // скраббер: тянем — keyframe, отпустили — точно
-        sc.onSeekStart = { p.setSeekParameters(SeekParameters.CLOSEST_SYNC) }
+        sc.onSeekStart = {
+            SLog.d("LocalPlayer", "SC start")
+            p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
+        }
         sc.onSeek = { seconds ->
+            SLog.d("LocalPlayer", "SC seek=$seconds dur=${p.duration}")
             val d = p.duration
             if (d > 0) seekTo(p, (seconds * 1000).toLong(), false)
         }
         sc.onSeekEnd = {
+            SLog.d("LocalPlayer", "SC end pos=${sc.position}")
             val d = p.duration
             if (d > 0) seekTo(p, (sc.position * 1000).toLong(), true)
         }

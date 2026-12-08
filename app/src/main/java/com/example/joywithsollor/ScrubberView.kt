@@ -281,6 +281,7 @@ class ScrubberView @JvmOverloads constructor(
         if (sideLeft) x <= dp(tapeStripDp) else x >= width - dp(tapeStripDp)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
+        SLog.d("ScrubberView", "SC touch a=${event.actionMasked} x=${event.x.toInt()} w=$width h=$height sideLeft=$sideLeft dur=$duration")
         if (event.actionMasked == MotionEvent.ACTION_DOWN && !inTapeStrip(event.x)) {
             return false
         }
