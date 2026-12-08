@@ -83,6 +83,9 @@ class ScrubberView @JvmOverloads constructor(
     /** Для локального плеера: отдавать onSeek сразу, без дебаунса. */
     var seekImmediate: Boolean = false
 
+    /** Локальный плеер: принимать касание по всей ширине скраббера, а не только по ленте. */
+    var fullTouch: Boolean = false
+
     var onSeek: ((Double) -> Unit)? = null
     var onSeekStart: (() -> Unit)? = null
     var onSeekEnd: (() -> Unit)? = null
@@ -280,8 +283,10 @@ class ScrubberView @JvmOverloads constructor(
     /** Ширина видимой ленты у края вью (точка старта и тики). */
     private val tapeStripDp = 48f
 
-    private fun inTapeStrip(x: Float): Boolean =
-        if (sideLeft) x <= dp(tapeStripDp) else x >= width - dp(tapeStripDp)
+    private fun inTapeStrip(x: Float): Boolean {
+        if (fullTouch) return true
+        return if (sideLeft) x <= dp(tapeStripDp) else x >= width - dp(tapeStripDp)
+    }
 
     override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
         super.onSizeChanged(w, h, ow, oh)

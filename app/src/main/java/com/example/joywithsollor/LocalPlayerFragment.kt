@@ -94,6 +94,7 @@ class LocalPlayerFragment : Fragment() {
         }
 
         sc.seekImmediate = true
+        sc.fullTouch = true
 
         // скраббер должен быть выше поверхности плеера и перехватывать касания
         sc.bringToFront()
