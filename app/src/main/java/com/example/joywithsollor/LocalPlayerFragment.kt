@@ -147,7 +147,21 @@ class LocalPlayerFragment : Fragment() {
 
         ticker = object : Runnable {
             override fun run() {
-                render()
+                val mp2 = player
+                if (mp2 != null) {
+                    val d = durationMs
+                    if (d > 0) {
+                        val t = mp2.time
+                        val frac = (t.toDouble() / d).coerceIn(0.0, 1.0)
+                        sb.progress = frac
+                        vp.progress = frac
+                        if (!sc.isInteracting) {
+                            sc.duration = d / 1000.0
+                            sc.onPlayerPosition(t / 1000.0)
+                        }
+                    }
+                    render()
+                }
                 view.postDelayed(this, 40L)
             }
         }
