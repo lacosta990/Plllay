@@ -80,12 +80,6 @@ class ScrubberView @JvmOverloads constructor(
 
     var pxPerSecond: Float = dp(12f)
 
-    /** Для локального плеера: отдавать onSeek сразу, без дебаунса. */
-    var seekImmediate: Boolean = false
-
-    /** Локальный плеер: принимать касание по всей ширине скраббера, а не только по ленте. */
-    var fullTouch: Boolean = false
-
     var onSeek: ((Double) -> Unit)? = null
     var onSeekStart: (() -> Unit)? = null
     var onSeekEnd: (() -> Unit)? = null
@@ -283,18 +277,10 @@ class ScrubberView @JvmOverloads constructor(
     /** Ширина видимой ленты у края вью (точка старта и тики). */
     private val tapeStripDp = 48f
 
-    private fun inTapeStrip(x: Float): Boolean {
-        if (fullTouch) return true
-        return if (sideLeft) x <= dp(tapeStripDp) else x >= width - dp(tapeStripDp)
-    }
-
-    override fun onSizeChanged(w: Int, h: Int, ow: Int, oh: Int) {
-        super.onSizeChanged(w, h, ow, oh)
-        SLog.d("ScrubberView", "SC size w=$w h=$h sideLeft=$sideLeft dur=$duration")
-    }
+    private fun inTapeStrip(x: Float): Boolean =
+        if (sideLeft) x <= dp(tapeStripDp) else x >= width - dp(tapeStripDp)
 
     override fun onTouchEvent(event: MotionEvent): Boolean {
-        SLog.d("ScrubberView", "SC touch a=${event.actionMasked} x=${event.x.toInt()} w=$width h=$height sideLeft=$sideLeft dur=$duration")
         if (event.actionMasked == MotionEvent.ACTION_DOWN && !inTapeStrip(event.x)) {
             return false
         }
@@ -379,12 +365,6 @@ class ScrubberView @JvmOverloads constructor(
 
     private fun scheduleSeek() {
         cancelSeek()
-        if (seekImmediate) {
-            expectedSeek = position
-            expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs
-            onSeek?.invoke(position)
-            return
-        }
         val r = Runnable {
             expectedSeek = position
             expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs

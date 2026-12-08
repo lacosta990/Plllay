@@ -25,34 +25,6 @@ class LocalPlayerFragment : Fragment() {
     private var player: ExoPlayer? = null
     private var playBtn: ImageButton? = null
     private var fullscreen = false
-    private var wasPlaying = false
-    private var scrubModeOk = false
-    private var grabber: FrameGrabber? = null
-    private var previewShown = false
-    private var seekSent = 0
-    private var framesOut = 0
-    private var seekDone = 0
-    private var lastSeekAt = 0L
-    private var lastSeekTarget = 0L
-    private var lastScrubMs = 0L
-    private var fastDrag = false
-    private val ticker = object : Runnable {
-        override fun run() {
-            val p = player ?: return
-            val d = p.duration
-            if (d > 0) {
-                val frac = (p.currentPosition.toDouble() / d).coerceIn(0.0, 1.0)
-                view?.findViewById<com.example.joywithsollor.SeekBarView>(R.id.localSeekBar)?.progress = frac
-                view?.findViewById<com.example.joywithsollor.VideoProgressView>(R.id.localProgress)?.progress = frac
-                val sc = view?.findViewById<com.example.joywithsollor.ScrubberView>(R.id.localScrubber)
-                if (sc != null && !sc.isInteracting) {
-                    sc.duration = d / 1000.0
-                    sc.onPlayerPosition(p.currentPosition / 1000.0)
-                }
-            }
-            view?.postDelayed(this, 40L)
-        }
-    }
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -60,10 +32,6 @@ class LocalPlayerFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val uri = arguments?.getString(ARG_URI) ?: return
-        if (savedInstanceState == null) {
-            fullscreen = requireContext().getSharedPreferences("local_player", 0)
-                .getBoolean("fullscreen", false)
-        }
         val pv = view.findViewById<PlayerView>(R.id.playerView)
         val sb = view.findViewById<com.example.joywithsollor.SeekBarView>(R.id.localSeekBar)
         val sc = view.findViewById<com.example.joywithsollor.ScrubberView>(R.id.localScrubber)
@@ -72,23 +40,7 @@ class LocalPlayerFragment : Fragment() {
 
         val p = ExoPlayer.Builder(requireContext()).build()
         player = p
-        pv.useController = false
-        pv.setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
         pv.player = p
-        grabber = FrameGrabber(Uri.parse(uri))
-        try {
-            p.setScrubbingModeParameters(
-                androidx.media3.exoplayer.ScrubbingModeParameters.Builder()
-                    .setShouldIncreaseCodecOperatingRate(true)
-                    // 1% допуска: чаще попадаем в keyframe — кадры идут быстрее
-                    .setFractionalSeekTolerance(0.0, 0.0)
-                    // на драге аудиодорожка не нужна — декодеру легче
-                    .setDisabledTrackTypes(
-                        setOf(androidx.media3.common.C.TRACK_TYPE_AUDIO)
-                    )
-                    .build()
-            )
-        } catch (e: Throwable) { SLog.d("LocalPlayer", "scrub params: ${e.message}") }
         p.setMediaItem(MediaItem.fromUri(Uri.parse(uri)))
         val prefs = requireContext().getSharedPreferences("local_player", 0)
         val savedPos = prefs.getLong("pos_" + uri, 0L)
@@ -98,25 +50,7 @@ class LocalPlayerFragment : Fragment() {
         p.prepare()
         p.playWhenReady = saved?.second?.not() ?: true
 
-        p.setVideoFrameMetadataListener { _, _, _, _ ->
-            framesOut++
-            if (framesOut % 5 == 0 || framesOut < 5) {
-                SLog.d("LocalPlayer", "FRAMEOUT #$framesOut seekSent=$seekSent seekDone=$seekDone")
-            }
-        }
         p.addListener(object : Player.Listener {
-            override fun onPositionDiscontinuity(
-                oldPosition: Player.PositionInfo,
-                newPosition: Player.PositionInfo,
-                reason: Int
-            ) {
-                if (reason == Player.DISCONTINUITY_REASON_SEEK) {
-                    seekDone++
-                    val lat = android.os.SystemClock.uptimeMillis() - lastSeekAt
-                    SLog.d("LocalPlayer", "SEEKDONE #$seekDone target=$lastSeekTarget pos=${newPosition.positionMs} latency=${lat}ms inflight=${seekSent - seekDone}")
-                }
-            }
-
             override fun onEvents(pl: Player, events: Player.Events) {
                 val d = pl.duration
                 if (d > 0) {
@@ -130,19 +64,6 @@ class LocalPlayerFragment : Fragment() {
             }
         })
 
-        view.findViewById<android.view.View>(R.id.localVideoArea)?.setOnTouchListener { _, e ->
-            SLog.d("LocalPlayer", "AREA touch a=${e.actionMasked} x=${e.x.toInt()} y=${e.y.toInt()} w=${e.x.toInt()} ${resources.displayMetrics.widthPixels}")
-            false
-        }
-
-        sc.seekImmediate = true
-        sc.fullTouch = true
-
-        // скраббер должен быть выше поверхности плеера и перехватывать касания
-        sc.bringToFront()
-        pv.isClickable = false
-        pv.isFocusable = false
-
         // горизонтальная полоса
         sb.onSeek = { frac, final ->
             val d = p.duration
@@ -150,48 +71,12 @@ class LocalPlayerFragment : Fragment() {
         }
 
         // скраббер: тянем — keyframe, отпустили — точно
-        sc.onSeekStart = {
-            SLog.d("LocalPlayer", "SC start")
-            wasPlaying = p.playWhenReady
-            p.playWhenReady = false
-            try { p.setScrubbingModeEnabled(true) } catch (e: Throwable) {}
-            previewShown = true
-
-            p.setSeekParameters(SeekParameters.EXACT)
-            p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
-        }
-        var lastExactAt = 0L
+        sc.onSeekStart = { p.setSeekParameters(SeekParameters.CLOSEST_SYNC) }
         sc.onSeek = { seconds ->
-            SLog.d("LocalPlayer", "SC seek=$seconds -> target=${(seconds*1000).toLong()} dur=${p.duration} cur=${p.currentPosition}")
-            // кадры даёт scrubbing mode
-            val now = android.os.SystemClock.uptimeMillis()
-            if (now - lastExactAt >= 100L) {
-                lastExactAt = now
-                val d = p.duration
-                if (d > 0) {
-                    val target = (seconds * 1000).toLong().coerceIn(0L, d)
-                    // на быстром движении перематываем реже: иначе декодер не успевает
-                    val jump = kotlin.math.abs(target - lastScrubMs)
-                    lastScrubMs = target
-                    fastDrag = jump > 1500L
-                    val throttle = if (fastDrag) 260L else 100L
-                    seekSent++
-                    lastSeekAt = android.os.SystemClock.uptimeMillis()
-                    lastSeekTarget = target
-                    SLog.d("LocalPlayer", "SEEKSENT #$seekSent t=$target inflight=${seekSent - seekDone}")
-                    p.seekTo(target)
-                }
-            }
-
+            val d = p.duration
+            if (d > 0) seekTo(p, (seconds * 1000).toLong(), false)
         }
         sc.onSeekEnd = {
-            try { p.setScrubbingModeEnabled(false) } catch (e: Throwable) {}
-            view?.findViewById<android.widget.ImageView>(R.id.localFramePreview)?.visibility =
-                android.view.View.GONE
-            previewShown = false
-            SLog.d("LocalPlayer", "SC end scpos=${sc.position} cur=${p.currentPosition}")
-
-            p.playWhenReady = wasPlaying
             val d = p.duration
             if (d > 0) seekTo(p, (sc.position * 1000).toLong(), true)
         }
@@ -275,146 +160,17 @@ class LocalPlayerFragment : Fragment() {
                 .addToBackStack(null)
                 .commit()
         }
-        view.findViewById<ImageButton>(R.id.localMute)?.setOnClickListener { btn ->
-            val muted = p.volume > 0f
-            p.volume = if (muted) 0f else 1f
-            (btn as ImageButton).setImageResource(
-                if (muted) R.drawable.ic_volume_off_24px else R.drawable.ic_volume_up_24px
-            )
-        }
-        view.findViewById<ImageButton>(R.id.localCover)?.setOnClickListener {
-            pv.resizeMode = if (pv.resizeMode == androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM)
-                androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_FIT
-            else androidx.media3.ui.AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-        }
-        view.findViewById<ImageButton>(R.id.localSwap)?.setOnClickListener { btn ->
-            val root = view
-            val rtl = root.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
-            root.layoutDirection =
-                if (rtl) android.view.View.LAYOUT_DIRECTION_LTR else android.view.View.LAYOUT_DIRECTION_RTL
-        }
         view.findViewById<ImageButton>(R.id.localBack).setOnClickListener {
-            if (fullscreen) toggleFullscreen() else (activity as? MainActivity)?.onBackPressed()
+            (activity as? MainActivity)?.onBackPressed()
         }
         view.findViewById<ImageButton>(R.id.localFullscreen).setOnClickListener {
             toggleFullscreen()
         }
-        // тап по видео обрабатываем на самой области, чтобы не мешать скрабберу
-        view.findViewById<android.view.View>(R.id.localVideoArea)?.setOnClickListener {
+        pv.setOnClickListener {
             p.playWhenReady = !p.playWhenReady
             render()
         }
         render()
-        applyBarsOrientation()
-        view.postDelayed(ticker, 40L)
-    }
-
-
-    /** Перестраивает бары под текущую ориентацию (без layout-land). */
-    private fun applyBarsOrientation() {
-        val v = view ?: return
-        val land = resources.configuration.orientation ==
-            android.content.res.Configuration.ORIENTATION_LANDSCAPE
-        val root = v as? android.widget.LinearLayout ?: return
-        val cb = v.findViewById<android.widget.LinearLayout>(R.id.localControlBar) ?: return
-        val nb = v.findViewById<android.widget.LinearLayout>(R.id.localNavBar) ?: return
-        val area = v.findViewById<android.view.View>(R.id.localVideoArea) ?: return
-
-        root.orientation = if (land) android.widget.LinearLayout.HORIZONTAL
-                           else android.widget.LinearLayout.VERTICAL
-
-        fun lp(w: Int, h: Int, weight: Float): android.widget.LinearLayout.LayoutParams {
-            val p = android.widget.LinearLayout.LayoutParams(w, h)
-            p.weight = weight
-            return p
-        }
-        if (land) {
-            area.layoutParams = lp(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1f)
-            cb.orientation = android.widget.LinearLayout.VERTICAL
-            cb.layoutParams = lp((64 * resources.displayMetrics.density).toInt(),
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0f)
-            nb.orientation = android.widget.LinearLayout.VERTICAL
-            nb.layoutParams = lp((56 * resources.displayMetrics.density).toInt(),
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0f)
-        } else {
-            area.layoutParams = lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
-            cb.orientation = android.widget.LinearLayout.HORIZONTAL
-            cb.layoutParams = lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                (64 * resources.displayMetrics.density).toInt(), 0f)
-            nb.orientation = android.widget.LinearLayout.HORIZONTAL
-            nb.layoutParams = lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                (64 * resources.displayMetrics.density).toInt(), 0f)
-        }
-        root.requestLayout()
-    }
-
-    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
-        super.onConfigurationChanged(newConfig)
-        applyBarsOrientation()
-    }
-
-    /** Пробует включить scrubbing mode (есть только в новых Media3). */
-    private fun setScrubMode(p: ExoPlayer, on: Boolean) {
-        try {
-            val m = p.javaClass.getMethod("setScrubbingModeEnabled", Boolean::class.javaPrimitiveType)
-            m.invoke(p, on)
-            scrubModeOk = true
-        } catch (e: Throwable) {
-            scrubModeOk = false
-        }
-    }
-
-    /** Короткий толчок воспроизведения: без него декодер не отдаёт кадр на паузе. */
-    private fun pumpFrame(p: ExoPlayer) {
-        if (p.playWhenReady) return
-        p.playWhenReady = true
-        val v = view ?: return
-        v.postDelayed({
-            if (!scrubModeOk && isAdded && player === p) p.playWhenReady = false
-        }, 90L)
-    }
-
-
-    /** Кадры для превью при протягивании (не трогают плеер). */
-    private inner class FrameGrabber(private val uri: android.net.Uri) {
-        private val retriever = android.media.MediaMetadataRetriever()
-        private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
-        private var lastMs = -1L
-        @Volatile private var closed = false
-
-        init {
-            try { retriever.setDataSource(requireContext(), uri) } catch (e: Throwable) {}
-        }
-
-        fun request(ms: Long) {
-            if (closed || ms == lastMs) return
-            lastMs = ms
-            executor.execute {
-                val bmp = try {
-                    // уменьшенный кадр декодируется в разы быстрее
-                    retriever.getScaledFrameAtTime(
-                        ms * 1000,
-                        android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                        480, 270
-                    )
-                } catch (e: Throwable) { null } ?: return@execute
-                if (closed) return@execute
-                view?.post {
-                    if (!closed) {
-                        view?.findViewById<android.widget.ImageView>(R.id.localFramePreview)?.apply {
-                            setImageBitmap(bmp)
-                            visibility = android.view.View.VISIBLE
-                        }
-                    }
-                }
-            }
-        }
-
-        fun close() {
-            closed = true
-            try { retriever.release() } catch (e: Throwable) {}
-            executor.shutdown()
-        }
     }
 
     private fun seekTo(p: ExoPlayer, targetMs: Long, exact: Boolean) {
@@ -432,8 +188,6 @@ class LocalPlayerFragment : Fragment() {
     private fun toggleFullscreen() {
         val act = activity ?: return
         fullscreen = !fullscreen
-        requireContext().getSharedPreferences("local_player", 0).edit()
-            .putBoolean("fullscreen", fullscreen).apply()
         val window = act.window
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         if (fullscreen) {
@@ -441,27 +195,10 @@ class LocalPlayerFragment : Fragment() {
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            // Пересоздаём только фрагмент: activity.recreate() создал бы второй GeckoRuntime
-            view?.postDelayed({ applyBarsOrientation() }, 300)
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
             act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            view?.postDelayed({ applyBarsOrientation() }, 300)
         }
-    }
-
-    override fun onPause() {
-        player?.pause()
-        super.onPause()
-    }
-
-    override fun onDestroyView() {
-        grabber?.close()
-        grabber = null
-        view?.removeCallbacks(ticker)
-        player?.release()
-        player = null
-        super.onDestroyView()
     }
 
     override fun onStop() {
@@ -474,16 +211,9 @@ class LocalPlayerFragment : Fragment() {
                 .putBoolean("paused_" + uri, p.playWhenReady.not())
                 .apply()
         }
+        p?.release()
+        player = null
         super.onStop()
-    }
-
-    /** Пересоздаёт вью фрагмента, чтобы применилась разметка другой ориентации. */
-    private fun reattach() {
-        val fm = parentFragmentManager
-        fm.beginTransaction()
-            .detach(this)
-            .attach(this)
-            .commitAllowingStateLoss()
     }
 
     companion object {

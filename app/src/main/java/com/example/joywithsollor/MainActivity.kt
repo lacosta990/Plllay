@@ -40,7 +40,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        /** Единственный GeckoRuntime на процесс. */
         private var sharedRuntime: GeckoRuntime? = null
 
         private const val TAG = "Sollor"
@@ -97,14 +96,8 @@ class MainActivity : AppCompatActivity() {
             add("--setpref=media.videocontrols.always.enabled=false")
         }
 
-        // GeckoRuntime — синглтон на процесс: при пересоздании активити
-        // создавать второй нельзя (IllegalStateException), переиспользуем.
         val shared = sharedRuntime
-        runtime = if (shared != null) {
-            shared
-        } else {
-            GeckoRuntime.create(this, settings).also { sharedRuntime = it }
-        }
+        runtime = if (shared != null) shared else GeckoRuntime.create(this, settings).also { sharedRuntime = it }
         registerSollorExtension()
 
         viewModel = ViewModelProvider(this).get(TabsViewModel::class.java)
