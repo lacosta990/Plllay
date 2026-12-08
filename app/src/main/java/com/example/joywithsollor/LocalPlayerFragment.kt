@@ -11,20 +11,21 @@ import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
-import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.exoplayer.SeekParameters
-import androidx.media3.ui.PlayerView
+import org.videolan.libvlc.LibVLC
+import org.videolan.libvlc.Media
+import org.videolan.libvlc.MediaPlayer
+import org.videolan.libvlc.util.VLCVideoLayout
 
-/** Экран локального плеера: Media3 + наши скраббер и полосы. */
-@androidx.annotation.OptIn(UnstableApi::class)
+/** Экран локального плеера на libVLC. */
 class LocalPlayerFragment : Fragment() {
 
-    private var player: ExoPlayer? = null
-    private var playBtn: ImageButton? = null
+    private var libVlc: LibVLC? = null
+    private var player: MediaPlayer? = null
+    private var durationMs = 0L
     private var fullscreen = false
+    private var ticker: Runnable? = null
+    private var playBtn: ImageButton? = null
+    private var videoLayout: VLCVideoLayout? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -32,193 +33,158 @@ class LocalPlayerFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val uri = arguments?.getString(ARG_URI) ?: return
-        val pv = view.findViewById<PlayerView>(R.id.playerView)
         val sb = view.findViewById<com.example.joywithsollor.SeekBarView>(R.id.localSeekBar)
         val sc = view.findViewById<com.example.joywithsollor.ScrubberView>(R.id.localScrubber)
         val vp = view.findViewById<com.example.joywithsollor.VideoProgressView>(R.id.localProgress)
         playBtn = view.findViewById(R.id.localPlay)
+        val vlayout: VLCVideoLayout = view.findViewById(R.id.playerView)
 
-        val p = ExoPlayer.Builder(requireContext()).build()
-        player = p
-        pv.player = p
-        p.setMediaItem(MediaItem.fromUri(Uri.parse(uri)))
-        val prefs = requireContext().getSharedPreferences("local_player", 0)
-        val savedPos = prefs.getLong("pos_" + uri, 0L)
-        val savedPaused = prefs.getBoolean("paused_" + uri, false)
-        val saved = PickedFiles.positions[uri] ?: if (savedPos > 0) (savedPos to savedPaused) else null
-        if (saved != null && saved.first > 0) p.seekTo(saved.first)
-        p.prepare()
-        p.playWhenReady = saved?.second?.not() ?: true
+        val options = arrayListOf("--no-drop-late-frames", "--no-skip-frames",
+            "--avcodec-hw=any", "--quiet")
+        val vlc = LibVLC(requireContext(), options)
+        libVlc = vlc
+        val mp = MediaPlayer(vlc)
+        player = mp
+        mp.attachViews(vlayout, null, false, false)
 
-        p.addListener(object : Player.Listener {
-            override fun onEvents(pl: Player, events: Player.Events) {
-                val d = pl.duration
-                if (d > 0) {
-                    val frac = (pl.currentPosition.toDouble() / d).coerceIn(0.0, 1.0)
-                    sb.progress = frac
-                    vp.progress = frac
-                    sc.duration = d / 1000.0
-                    if (!sc.isInteracting) sc.onPlayerPosition(pl.currentPosition / 1000.0)
+        val media = Media(vlc, Uri.parse(uri))
+        media.setHWDecoderEnabled(true, true)
+        mp.media = media
+        media.release()
+
+        val saved = requireContext().getSharedPreferences("local_player", 0)
+            .getLong("pos_" + uri, 0L)
+        mp.setEventListener { e ->
+            when (e.type) {
+                MediaPlayer.Event.LengthChanged -> durationMs = e.lengthChanged
+                MediaPlayer.Event.TimeChanged -> {
+                    val t = e.timeChanged
+                    if (durationMs > 0) {
+                        val frac = (t.toDouble() / durationMs).coerceIn(0.0, 1.0)
+                        sb.progress = frac
+                        vp.progress = frac
+                        if (!sc.isInteracting) {
+                            sc.duration = durationMs / 1000.0
+                            sc.onPlayerPosition(t / 1000.0)
+                        }
+                    }
                 }
-                render()
+                MediaPlayer.Event.Playing, MediaPlayer.Event.Paused -> render()
             }
-        })
-
-        // горизонтальная полоса
-        sb.onSeek = { frac, final ->
-            val d = p.duration
-            if (d > 0) seekTo(p, (frac * d).toLong(), final)
         }
+        mp.play()
+        if (saved > 0) view.postDelayed({ mp.time = saved }, 300L)
 
-        // скраббер: тянем — keyframe, отпустили — точно
-        sc.onSeekStart = { p.setSeekParameters(SeekParameters.CLOSEST_SYNC) }
+        sc.onSeekStart = { mp.pause() }
         sc.onSeek = { seconds ->
-            val d = p.duration
-            if (d > 0) seekTo(p, (seconds * 1000).toLong(), false)
+            if (durationMs > 0) mp.time = (seconds * 1000).toLong().coerceIn(0L, durationMs)
         }
         sc.onSeekEnd = {
-            val d = p.duration
-            if (d > 0) seekTo(p, (sc.position * 1000).toLong(), true)
+            mp.play()
+        }
+        sb.onSeek = { frac, final ->
+            if (durationMs > 0) mp.time = (frac * durationMs).toLong()
         }
 
         view.findViewById<ImageButton>(R.id.localPlay).setOnClickListener {
-            p.playWhenReady = !p.playWhenReady
-            render()
+            if (mp.isPlaying) mp.pause() else mp.play()
         }
-        // Зум: держишь кнопку — 1.5x, ведёшь палец — смещение, отпустил — сброс
-        var zoomBaseX = 0f
-        var zoomBaseY = 0f
-        var zoomX = 0f
-        var zoomY = 0f
-        view.findViewById<ImageButton>(R.id.localZoom).setOnTouchListener { _, ev ->
-            when (ev.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    zoomBaseX = ev.rawX; zoomBaseY = ev.rawY; zoomX = 0f; zoomY = 0f
-                    pv.animate().scaleX(1.5f).scaleY(1.5f).setDuration(220L).start()
-                    true
-                }
-                android.view.MotionEvent.ACTION_MOVE -> {
-                    val d = resources.displayMetrics.density
-                    zoomX = (zoomBaseX - ev.rawX).coerceIn(-pv.width * 0.1875f, pv.width * 0.1875f)
-                    zoomY = (zoomBaseY - ev.rawY).coerceIn(-pv.height * 0.25f, pv.height * 0.25f)
-                    pv.translationX = zoomX
-                    pv.translationY = zoomY
-                    true
-                }
-                android.view.MotionEvent.ACTION_UP,
-                android.view.MotionEvent.ACTION_CANCEL -> {
-                    pv.animate().scaleX(1f).scaleY(1f)
-                        .setDuration(220L).start()
-                    pv.animate().translationX(0f).translationY(0f).setDuration(220L).start()
-                    true
-                }
-                else -> true
-            }
-        }
-        // Зум: держишь — 1.5x, ведёшь палец — смещение, отпустил — сброс
-        var zBaseX = 0f
-        var zBaseY = 0f
-        view.findViewById<ImageButton>(R.id.localZoom).setOnTouchListener { _, ev ->
-            when (ev.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    zBaseX = ev.rawX; zBaseY = ev.rawY
-                    pv.animate().scaleX(1.5f).scaleY(1.5f).setDuration(220L).start()
-                    true
-                }
-                android.view.MotionEvent.ACTION_MOVE -> {
-                    val dx = zBaseX - ev.rawX
-                    val dy = zBaseY - ev.rawY
-                    pv.translationX = dx.coerceIn(-pv.width * 0.1875f, pv.width * 0.1875f)
-                    pv.translationY = dy.coerceIn(-pv.height * 0.25f, pv.height * 0.25f)
-                    true
-                }
-                android.view.MotionEvent.ACTION_UP,
-                android.view.MotionEvent.ACTION_CANCEL -> {
-                    pv.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
-                        .setDuration(220L).start()
-                    true
-                }
-                else -> true
-            }
-        }
-
         view.findViewById<ImageButton>(R.id.localRewind).setOnClickListener {
-            p.seekTo((p.currentPosition - 10_000).coerceAtLeast(0))
+            mp.time = (mp.time - 10_000).coerceAtLeast(0)
         }
         view.findViewById<ImageButton>(R.id.localForward).setOnClickListener {
-            p.seekTo((p.currentPosition + 10_000).coerceAtMost(p.duration.coerceAtLeast(0)))
+            mp.time = (mp.time + 10_000).coerceAtMost(durationMs)
+        }
+        view.findViewById<ImageButton>(R.id.localFullscreen).setOnClickListener {
+            if (fullscreen) retToPortrait() else toLandscape()
+        }
+        view.findViewById<ImageButton>(R.id.localBack).setOnClickListener {
+            if (fullscreen) retToPortrait()
+            else (activity as? MainActivity)?.onBackPressed()
         }
         view.findViewById<ImageButton>(R.id.localFiles).setOnClickListener {
             parentFragmentManager.beginTransaction()
                 .replace(R.id.fragmentContainer, LocalFilesFragment())
-                .addToBackStack(null)
-                .commit()
+                .addToBackStack(null).commit()
         }
         view.findViewById<ImageButton>(R.id.localTabs).setOnClickListener {
             parentFragmentManager.beginTransaction()
                 .replace(R.id.fragmentContainer, TabsFragment())
-                .addToBackStack(null)
-                .commit()
+                .addToBackStack(null).commit()
         }
-        view.findViewById<ImageButton>(R.id.localBack).setOnClickListener {
-            (activity as? MainActivity)?.onBackPressed()
+        val zoom = view.findViewById<ImageButton>(R.id.localZoom)
+        var zx = 0f; var zy = 0f
+        zoom.setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> { zx = ev.rawX; zy = ev.rawY; true }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    vlayout.translationX = (zx - ev.rawX).coerceIn(-300f, 300f)
+                    vlayout.translationY = (zy - ev.rawY).coerceIn(-300f, 300f)
+                    true
+                }
+                android.view.MotionEvent.ACTION_UP,
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    vlayout.translationX = 0f
+                    vlayout.translationY = 0f
+                    true
+                }
+                else -> true
+            }
         }
-        view.findViewById<ImageButton>(R.id.localFullscreen).setOnClickListener {
-            toggleFullscreen()
-        }
-        pv.setOnClickListener {
-            p.playWhenReady = !p.playWhenReady
-            render()
-        }
-        render()
-    }
 
-    private fun seekTo(p: ExoPlayer, targetMs: Long, exact: Boolean) {
-        p.setSeekParameters(if (exact) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)
-        p.seekTo(targetMs.coerceIn(0, p.duration.coerceAtLeast(1)))
+        ticker = object : Runnable {
+            override fun run() {
+                render()
+                view.postDelayed(this, 200L)
+            }
+        }
+        view.postDelayed(ticker!!, 200L)
+        render()
     }
 
     private fun render() {
         val p = player ?: return
         playBtn?.setImageResource(
-            if (p.playWhenReady) R.drawable.ic_pause_24px else R.drawable.ic_play_arrow_24px
+            if (p.isPlaying) R.drawable.ic_pause_24px else R.drawable.ic_play_arrow_24px
         )
     }
 
-    private fun toggleFullscreen() {
+    private fun toLandscape() {
         val act = activity ?: return
-        fullscreen = !fullscreen
-        val window = act.window
-        val controller = WindowCompat.getInsetsController(window, window.decorView)
-        if (fullscreen) {
-            controller.hide(WindowInsetsCompat.Type.systemBars())
-            controller.systemBarsBehavior =
-                WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-        } else {
-            controller.show(WindowInsetsCompat.Type.systemBars())
-            act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
+        fullscreen = true
+        val c = WindowCompat.getInsetsController(act.window, act.window.decorView)
+        c.hide(WindowInsetsCompat.Type.systemBars())
+        c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+        act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
     }
 
-    override fun onStop() {
-        val p = player
+    private fun retToPortrait() {
+        val act = activity ?: return
+        fullscreen = false
+        val c = WindowCompat.getInsetsController(act.window, act.window.decorView)
+        c.show(WindowInsetsCompat.Type.systemBars())
+        act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    override fun onDestroyView() {
         val uri = arguments?.getString(ARG_URI)
+        val p = player
         if (p != null && uri != null) {
-            PickedFiles.positions[uri] = p.currentPosition to p.playWhenReady.not()
             requireContext().getSharedPreferences("local_player", 0).edit()
-                .putLong("pos_" + uri, p.currentPosition)
-                .putBoolean("paused_" + uri, p.playWhenReady.not())
-                .apply()
+                .putLong("pos_" + uri, p.time).apply()
         }
+        ticker?.let { view?.removeCallbacks(it) }
+        p?.stop()
+        p?.detachViews()
         p?.release()
         player = null
-        super.onStop()
+        libVlc?.release()
+        libVlc = null
+        super.onDestroyView()
     }
 
     companion object {
         private const val ARG_URI = "uri"
-
         fun create(uri: Uri): LocalPlayerFragment = LocalPlayerFragment().apply {
             arguments = Bundle().apply { putString(ARG_URI, uri.toString()) }
         }
