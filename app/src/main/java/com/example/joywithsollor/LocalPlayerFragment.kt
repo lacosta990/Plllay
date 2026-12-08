@@ -93,6 +93,8 @@ class LocalPlayerFragment : Fragment() {
             false
         }
 
+        sc.seekImmediate = true
+
         // скраббер должен быть выше поверхности плеера и перехватывать касания
         sc.bringToFront()
         pv.isClickable = false

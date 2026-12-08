@@ -80,6 +80,9 @@ class ScrubberView @JvmOverloads constructor(
 
     var pxPerSecond: Float = dp(12f)
 
+    /** Для локального плеера: отдавать onSeek сразу, без дебаунса. */
+    var seekImmediate: Boolean = false
+
     var onSeek: ((Double) -> Unit)? = null
     var onSeekStart: (() -> Unit)? = null
     var onSeekEnd: (() -> Unit)? = null
@@ -371,6 +374,12 @@ class ScrubberView @JvmOverloads constructor(
 
     private fun scheduleSeek() {
         cancelSeek()
+        if (seekImmediate) {
+            expectedSeek = position
+            expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs
+            onSeek?.invoke(position)
+            return
+        }
         val r = Runnable {
             expectedSeek = position
             expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs
