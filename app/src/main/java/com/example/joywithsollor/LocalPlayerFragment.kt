@@ -34,6 +34,8 @@ class LocalPlayerFragment : Fragment() {
     private var seekDone = 0
     private var lastSeekAt = 0L
     private var lastSeekTarget = 0L
+    private var lastScrubMs = 0L
+    private var fastDrag = false
     private val ticker = object : Runnable {
         override fun run() {
             val p = player ?: return
@@ -168,6 +170,11 @@ class LocalPlayerFragment : Fragment() {
                 val d = p.duration
                 if (d > 0) {
                     val target = (seconds * 1000).toLong().coerceIn(0L, d)
+                    // на быстром движении перематываем реже: иначе декодер не успевает
+                    val jump = kotlin.math.abs(target - lastScrubMs)
+                    lastScrubMs = target
+                    fastDrag = jump > 1500L
+                    val throttle = if (fastDrag) 260L else 100L
                     seekSent++
                     lastSeekAt = android.os.SystemClock.uptimeMillis()
                     lastSeekTarget = target
