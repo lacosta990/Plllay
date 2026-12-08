@@ -27,6 +27,8 @@ class LocalPlayerFragment : Fragment() {
     private var fullscreen = false
     private var wasPlaying = false
     private var scrubModeOk = false
+    private var grabber: FrameGrabber? = null
+    private var previewShown = false
     private val ticker = object : Runnable {
         override fun run() {
             val p = player ?: return
@@ -65,6 +67,7 @@ class LocalPlayerFragment : Fragment() {
         player = p
         pv.useController = false
         pv.player = p
+        grabber = FrameGrabber(Uri.parse(uri))
         p.setMediaItem(MediaItem.fromUri(Uri.parse(uri)))
         val prefs = requireContext().getSharedPreferences("local_player", 0)
         val savedPos = prefs.getLong("pos_" + uri, 0L)
@@ -112,12 +115,16 @@ class LocalPlayerFragment : Fragment() {
             SLog.d("LocalPlayer", "SC start")
             wasPlaying = p.playWhenReady
             p.playWhenReady = false
+            previewShown = true
+            view?.findViewById<android.widget.ImageView>(R.id.localFramePreview)?.visibility =
+                android.view.View.VISIBLE
             p.setSeekParameters(SeekParameters.EXACT)
             p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
         }
         var lastExactAt = 0L
         sc.onSeek = { seconds ->
             SLog.d("LocalPlayer", "SC seek=$seconds -> target=${(seconds*1000).toLong()} dur=${p.duration} cur=${p.currentPosition}")
+            grabber?.request((seconds * 1000).toLong())
             val now = android.os.SystemClock.uptimeMillis()
             if (now - lastExactAt >= 150L) {
                 lastExactAt = now
@@ -130,6 +137,9 @@ class LocalPlayerFragment : Fragment() {
 
         }
         sc.onSeekEnd = {
+            view?.findViewById<android.widget.ImageView>(R.id.localFramePreview)?.visibility =
+                android.view.View.GONE
+            previewShown = false
             SLog.d("LocalPlayer", "SC end scpos=${sc.position} cur=${p.currentPosition}")
 
             p.playWhenReady = wasPlaying
@@ -315,6 +325,43 @@ class LocalPlayerFragment : Fragment() {
         }, 90L)
     }
 
+
+    /** Кадры для превью при протягивании (не трогают плеер). */
+    private inner class FrameGrabber(private val uri: android.net.Uri) {
+        private val retriever = android.media.MediaMetadataRetriever()
+        private val executor = java.util.concurrent.Executors.newSingleThreadExecutor()
+        private var lastMs = -1L
+        @Volatile private var closed = false
+
+        init {
+            try { retriever.setDataSource(requireContext(), uri) } catch (e: Throwable) {}
+        }
+
+        fun request(ms: Long) {
+            if (closed || ms == lastMs) return
+            lastMs = ms
+            executor.execute {
+                val bmp = try {
+                    retriever.getFrameAtTime(ms * 1000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                } catch (e: Throwable) { null } ?: return@execute
+                view?.post {
+                    if (!closed) {
+                        view?.findViewById<android.widget.ImageView>(R.id.localFramePreview)?.apply {
+                            setImageBitmap(bmp)
+                            visibility = android.view.View.VISIBLE
+                        }
+                    }
+                }
+            }
+        }
+
+        fun close() {
+            closed = true
+            try { retriever.release() } catch (e: Throwable) {}
+            executor.shutdown()
+        }
+    }
+
     private fun seekTo(p: ExoPlayer, targetMs: Long, exact: Boolean) {
         p.setSeekParameters(if (exact) SeekParameters.EXACT else SeekParameters.CLOSEST_SYNC)
         p.seekTo(targetMs.coerceIn(0, p.duration.coerceAtLeast(1)))
@@ -354,6 +401,8 @@ class LocalPlayerFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        grabber?.close()
+        grabber = null
         view?.removeCallbacks(ticker)
         player?.release()
         player = null

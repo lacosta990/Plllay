@@ -10,6 +10,11 @@
         <androidx.media3.ui.PlayerView android:id="@+id/playerView"
             android:layout_width="match_parent" android:layout_height="match_parent"
             android:background="#000000"/>
+        <ImageView android:id="@+id/localFramePreview"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:scaleType="fitCenter" android:background="#000000"
+            android:visibility="gone"/>
+
         <com.example.joywithsollor.VideoProgressView android:id="@+id/localProgress"
             android:layout_width="4dp" android:layout_height="match_parent"
             android:layout_gravity="end"/>
