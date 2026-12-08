@@ -73,7 +73,12 @@ class LocalPlayerFragment : Fragment() {
             p.setScrubbingModeParameters(
                 androidx.media3.exoplayer.ScrubbingModeParameters.Builder()
                     .setShouldIncreaseCodecOperatingRate(true)
-                    .setFractionalSeekTolerance(0.0, 0.0)
+                    // 1% допуска: чаще попадаем в keyframe — кадры идут быстрее
+                    .setFractionalSeekTolerance(0.01, 0.01)
+                    // на драге аудиодорожка не нужна — декодеру легче
+                    .setDisabledTrackTypes(
+                        setOf(androidx.media3.common.C.TRACK_TYPE_AUDIO)
+                    )
                     .build()
             )
         } catch (e: Throwable) { SLog.d("LocalPlayer", "scrub params: ${e.message}") }
@@ -135,7 +140,7 @@ class LocalPlayerFragment : Fragment() {
             SLog.d("LocalPlayer", "SC seek=$seconds -> target=${(seconds*1000).toLong()} dur=${p.duration} cur=${p.currentPosition}")
             // кадры даёт scrubbing mode
             val now = android.os.SystemClock.uptimeMillis()
-            if (now - lastExactAt >= 150L) {
+            if (now - lastExactAt >= 100L) {
                 lastExactAt = now
                 val d = p.duration
                 if (d > 0) {
