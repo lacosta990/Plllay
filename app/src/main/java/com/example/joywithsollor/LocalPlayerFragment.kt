@@ -194,6 +194,51 @@ class LocalPlayerFragment : Fragment() {
             render()
         }
         render()
+        applyBarsOrientation()
+    }
+
+
+    /** Перестраивает бары под текущую ориентацию (без layout-land). */
+    private fun applyBarsOrientation() {
+        val v = view ?: return
+        val land = resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val root = v as? android.widget.LinearLayout ?: return
+        val cb = v.findViewById<android.widget.LinearLayout>(R.id.localControlBar) ?: return
+        val nb = v.findViewById<android.widget.LinearLayout>(R.id.localNavBar) ?: return
+        val area = v.findViewById<android.view.View>(R.id.localVideoArea) ?: return
+
+        root.orientation = if (land) android.widget.LinearLayout.HORIZONTAL
+                           else android.widget.LinearLayout.VERTICAL
+
+        fun lp(w: Int, h: Int, weight: Float): android.widget.LinearLayout.LayoutParams {
+            val p = android.widget.LinearLayout.LayoutParams(w, h)
+            p.weight = weight
+            return p
+        }
+        if (land) {
+            area.layoutParams = lp(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            cb.orientation = android.widget.LinearLayout.VERTICAL
+            cb.layoutParams = lp((64 * resources.displayMetrics.density).toInt(),
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0f)
+            nb.orientation = android.widget.LinearLayout.VERTICAL
+            nb.layoutParams = lp((56 * resources.displayMetrics.density).toInt(),
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0f)
+        } else {
+            area.layoutParams = lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            cb.orientation = android.widget.LinearLayout.HORIZONTAL
+            cb.layoutParams = lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                (64 * resources.displayMetrics.density).toInt(), 0f)
+            nb.orientation = android.widget.LinearLayout.HORIZONTAL
+            nb.layoutParams = lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                (64 * resources.displayMetrics.density).toInt(), 0f)
+        }
+        root.requestLayout()
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyBarsOrientation()
     }
 
     private fun seekTo(p: ExoPlayer, targetMs: Long, exact: Boolean) {
@@ -221,11 +266,11 @@ class LocalPlayerFragment : Fragment() {
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             // Пересоздаём только фрагмент: activity.recreate() создал бы второй GeckoRuntime
-            view?.postDelayed({ if (isAdded) reattach() }, 200)
+            view?.postDelayed({ applyBarsOrientation() }, 300)
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
             act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            view?.postDelayed({ if (isAdded) reattach() }, 200)
+            view?.postDelayed({ applyBarsOrientation() }, 300)
         }
     }
 
