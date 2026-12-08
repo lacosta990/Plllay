@@ -74,7 +74,7 @@ class LocalPlayerFragment : Fragment() {
                 androidx.media3.exoplayer.ScrubbingModeParameters.Builder()
                     .setShouldIncreaseCodecOperatingRate(true)
                     // 1% допуска: чаще попадаем в keyframe — кадры идут быстрее
-                    .setFractionalSeekTolerance(0.01, 0.01)
+                    .setFractionalSeekTolerance(0.0, 0.0)
                     // на драге аудиодорожка не нужна — декодеру легче
                     .setDisabledTrackTypes(
                         setOf(androidx.media3.common.C.TRACK_TYPE_AUDIO)
