@@ -115,7 +115,6 @@ class LocalPlayerFragment : Fragment() {
             SLog.d("LocalPlayer", "SC start")
             wasPlaying = p.playWhenReady
             p.playWhenReady = false
-            p.setScrubbingModeEnabled(true)
             previewShown = true
             view?.findViewById<android.widget.ImageView>(R.id.localFramePreview)?.visibility =
                 android.view.View.VISIBLE
@@ -138,7 +137,6 @@ class LocalPlayerFragment : Fragment() {
 
         }
         sc.onSeekEnd = {
-            p.setScrubbingModeEnabled(false)
             view?.findViewById<android.widget.ImageView>(R.id.localFramePreview)?.visibility =
                 android.view.View.GONE
             previewShown = false
