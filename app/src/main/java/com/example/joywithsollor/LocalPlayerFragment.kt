@@ -24,6 +24,7 @@ class LocalPlayerFragment : Fragment() {
     private var ticker: Runnable? = null
     private var playBtn: ImageButton? = null
     private var started = false
+    private var mpvPfd: android.os.ParcelFileDescriptor? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -47,7 +48,9 @@ class LocalPlayerFragment : Fragment() {
             override fun eventProperty(property: String) {}
             override fun eventProperty(property: String, value: Boolean) {}
             override fun eventProperty(property: String, value: String) {}
-            override fun event(type: Int) {}
+            override fun event(type: Int) {
+                SLog.d("MPV", "event type=$type")
+            }
             override fun eventProperty(property: String, value: Long) {
                 if (property == "duration") durationMs = value * 1000.0
             }
@@ -152,7 +155,9 @@ class LocalPlayerFragment : Fragment() {
         val pfd = runCatching {
             requireContext().contentResolver.openFileDescriptor(Uri.parse(uri), "r")
         }.getOrNull()
+        mpvPfd = pfd
         val path = if (pfd != null) "/proc/self/fd/${pfd.fd}" else uri
+        SLog.d("MPV", "loadfile path=$path fd=${pfd?.fd}")
         MPVLib.command(arrayOf("loadfile", path))
         val saved = requireContext().getSharedPreferences("local_player", 0)
             .getLong("pos_" + uri, 0L)
