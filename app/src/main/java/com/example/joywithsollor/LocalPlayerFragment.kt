@@ -55,7 +55,7 @@ class LocalPlayerFragment : Fragment() {
         val saved = requireContext().getSharedPreferences("local_player", 0)
             .getLong("pos_" + uri, 0L)
         mp.setEventListener { e ->
-            SLog.d("VLC", "event type=${e.type} len=${e.lengthChanged} time=${e.timeChanged} err=${e.encounteredError}")
+            SLog.d("VLC", "event type=${e.type} len=${e.lengthChanged} time=${e.timeChanged} ")
             when (e.type) {
                 MediaPlayer.Event.LengthChanged -> durationMs = e.lengthChanged
                 MediaPlayer.Event.TimeChanged -> {
