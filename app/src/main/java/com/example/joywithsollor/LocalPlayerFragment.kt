@@ -122,7 +122,10 @@ class LocalPlayerFragment : Fragment() {
             if (now - lastExactAt >= 40L) {
                 lastExactAt = now
                 val d = p.duration
-                if (d > 0) p.seekTo((seconds * 1000).toLong().coerceIn(0, d), SeekParameters.EXACT)
+                if (d > 0) {
+                    p.setSeekParameters(SeekParameters.EXACT)
+                    p.seekTo((seconds * 1000).toLong().coerceIn(0L, d))
+                }
             }
 
         }
