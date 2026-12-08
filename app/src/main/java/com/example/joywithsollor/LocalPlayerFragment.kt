@@ -86,7 +86,7 @@ class LocalPlayerFragment : Fragment() {
         sc.fullTouch = true
         sc.onSeekStart = { mp.pause() }
         sc.onSeek = { seconds ->
-            if (durationMs > 0) mp.setTime((seconds * 1000).toLong().coerceIn(0L, durationMs), true)
+            if (durationMs > 0) mp.setTime((seconds * 1000).toLong().coerceIn(0L, durationMs), false)
         }
         sc.onSeekEnd = {
             mp.play()
@@ -191,6 +191,20 @@ class LocalPlayerFragment : Fragment() {
         val c = WindowCompat.getInsetsController(act.window, act.window.decorView)
         c.show(WindowInsetsCompat.Type.systemBars())
         act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    override fun onStart() {
+        super.onStart()
+        val mp = player ?: return
+        val vl = view?.findViewById<VLCVideoLayout>(R.id.playerView) ?: return
+        try { mp.attachViews(vl, null, false, false) } catch (e: Throwable) {}
+        if (!mp.isPlaying) mp.play()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        try { player?.pause() } catch (e: Throwable) {}
+        try { player?.detachViews() } catch (e: Throwable) {}
     }
 
     override fun onDestroyView() {
