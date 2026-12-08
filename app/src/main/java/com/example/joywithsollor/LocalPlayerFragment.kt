@@ -115,6 +115,7 @@ class LocalPlayerFragment : Fragment() {
             SLog.d("LocalPlayer", "SC start")
             wasPlaying = p.playWhenReady
             p.playWhenReady = false
+            p.setScrubbingModeEnabled(true)
             previewShown = true
             view?.findViewById<android.widget.ImageView>(R.id.localFramePreview)?.visibility =
                 android.view.View.VISIBLE
@@ -124,19 +125,20 @@ class LocalPlayerFragment : Fragment() {
         var lastExactAt = 0L
         sc.onSeek = { seconds ->
             SLog.d("LocalPlayer", "SC seek=$seconds -> target=${(seconds*1000).toLong()} dur=${p.duration} cur=${p.currentPosition}")
-            grabber?.request((seconds * 1000).toLong())
+            // кадры отдаёт сам плеер в режиме скраббинга
             val now = android.os.SystemClock.uptimeMillis()
             if (now - lastExactAt >= 150L) {
                 lastExactAt = now
                 val d = p.duration
                 if (d > 0) {
-                    p.setSeekParameters(SeekParameters.EXACT)
+                    p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
                     p.seekTo((seconds * 1000).toLong().coerceIn(0L, d))
                 }
             }
 
         }
         sc.onSeekEnd = {
+            p.setScrubbingModeEnabled(false)
             view?.findViewById<android.widget.ImageView>(R.id.localFramePreview)?.visibility =
                 android.view.View.GONE
             previewShown = false
