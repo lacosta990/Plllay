@@ -26,6 +26,7 @@ class LocalPlayerFragment : Fragment() {
     private var ticker: Runnable? = null
     private var playBtn: ImageButton? = null
     private var videoLayout: VLCVideoLayout? = null
+    private var descriptor: android.os.ParcelFileDescriptor? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -47,10 +48,15 @@ class LocalPlayerFragment : Fragment() {
         player = mp
         mp.attachViews(vlayout, null, false, false)
 
-        val media = Media(vlc, Uri.parse(uri))
+        // VLC не открывает content:// — передаём файловый дескриптор
+        val pfd = try {
+            requireContext().contentResolver.openFileDescriptor(Uri.parse(uri), "r")
+        } catch (e: Throwable) { null }
+        val media = if (pfd != null) Media(vlc, pfd.fileDescriptor) else Media(vlc, Uri.parse(uri))
         media.setHWDecoderEnabled(true, true)
         mp.media = media
         media.release()
+        descriptor = pfd
 
         val saved = requireContext().getSharedPreferences("local_player", 0)
             .getLong("pos_" + uri, 0L)
@@ -179,6 +185,8 @@ class LocalPlayerFragment : Fragment() {
         p?.detachViews()
         p?.release()
         player = null
+        try { descriptor?.close() } catch (e: Throwable) {}
+        descriptor = null
         libVlc?.release()
         libVlc = null
         super.onDestroyView()
