@@ -144,7 +144,6 @@ class LocalPlayerFragment : Fragment() {
                 lastExactAt = now
                 val d = p.duration
                 if (d > 0) {
-                    p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
                     p.seekTo((seconds * 1000).toLong().coerceIn(0L, d))
                 }
             }
