@@ -220,13 +220,12 @@ class LocalPlayerFragment : Fragment() {
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            // configChanges в манифесте не даёт пересоздать вью — делаем вручную,
-            // иначе останется портретная разметка
-            view?.postDelayed({ act.recreate() }, 150)
+            // Пересоздаём только фрагмент: activity.recreate() создал бы второй GeckoRuntime
+            view?.postDelayed({ if (isAdded) reattach() }, 200)
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
             act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-            view?.postDelayed({ act.recreate() }, 150)
+            view?.postDelayed({ if (isAdded) reattach() }, 200)
         }
     }
 
@@ -243,6 +242,15 @@ class LocalPlayerFragment : Fragment() {
         p?.release()
         player = null
         super.onStop()
+    }
+
+    /** Пересоздаёт вью фрагмента, чтобы применилась разметка другой ориентации. */
+    private fun reattach() {
+        val fm = parentFragmentManager
+        fm.beginTransaction()
+            .detach(this)
+            .attach(this)
+            .commitAllowingStateLoss()
     }
 
     companion object {
