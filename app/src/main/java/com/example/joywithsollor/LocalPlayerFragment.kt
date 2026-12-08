@@ -88,6 +88,11 @@ class LocalPlayerFragment : Fragment() {
             }
         })
 
+        view.findViewById<android.view.View>(R.id.localVideoArea)?.setOnTouchListener { _, e ->
+            SLog.d("LocalPlayer", "AREA touch a=${e.actionMasked} x=${e.x.toInt()} y=${e.y.toInt()} w=${e.x.toInt()} ${resources.displayMetrics.widthPixels}")
+            false
+        }
+
         // скраббер должен быть выше поверхности плеера и перехватывать касания
         sc.bringToFront()
         pv.isClickable = false
@@ -103,7 +108,7 @@ class LocalPlayerFragment : Fragment() {
         sc.onSeekStart = {
             SLog.d("LocalPlayer", "SC start")
             wasPlaying = p.playWhenReady
-            p.playWhenReady = true
+            p.playWhenReady = false
             setScrubMode(p, true)
             p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
         }
