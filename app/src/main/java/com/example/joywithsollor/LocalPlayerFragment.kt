@@ -98,13 +98,13 @@ class LocalPlayerFragment : Fragment() {
         sc.onSeekStart = {
             SLog.d("LocalPlayer", "SC start")
             wasPlaying = p.playWhenReady
-            p.playWhenReady = false
+            p.playWhenReady = true
             setScrubMode(p, true)
             p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
         }
         sc.onSeek = { seconds ->
             SLog.d("LocalPlayer", "SC seek=$seconds dur=${p.duration}")
-            if (!scrubModeOk) pumpFrame(p)
+            // кадры обновляет сам плеер, пока играет
             val d = p.duration
             if (d > 0) seekTo(p, (seconds * 1000).toLong(), false)
         }
