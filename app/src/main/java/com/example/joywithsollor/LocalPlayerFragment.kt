@@ -279,6 +279,17 @@ class LocalPlayerFragment : Fragment() {
         }
     }
 
+    override fun onPause() {
+        player?.pause()
+        super.onPause()
+    }
+
+    override fun onDestroyView() {
+        player?.release()
+        player = null
+        super.onDestroyView()
+    }
+
     override fun onStop() {
         val p = player
         val uri = arguments?.getString(ARG_URI)
@@ -289,8 +300,6 @@ class LocalPlayerFragment : Fragment() {
                 .putBoolean("paused_" + uri, p.playWhenReady.not())
                 .apply()
         }
-        p?.release()
-        player = null
         super.onStop()
     }
 
