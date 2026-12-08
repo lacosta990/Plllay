@@ -83,6 +83,9 @@ class ScrubberView @JvmOverloads constructor(
     var seekImmediate: Boolean = false
     var fullTouch: Boolean = false
 
+    /** true, пока лента докатывается по инерции. */
+    val inInertia: Boolean get() = inertiaRunning
+
     var onSeek: ((Double) -> Unit)? = null
     var onSeekStart: (() -> Unit)? = null
     var onSeekEnd: (() -> Unit)? = null

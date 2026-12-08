@@ -101,13 +101,14 @@ class LocalPlayerFragment : Fragment() {
             pendingSeek = seconds
             if (!seekScheduled) {
                 seekScheduled = true
+                val delay = if (sc.inInertia) 100L else 60L
                 view.postDelayed({
                     seekScheduled = false
                     pendingSeek?.let { t ->
                         pendingSeek = null
                         MPVLib.command(arrayOf("seek", t.toString(), "absolute", "exact"))
                     }
-                }, 60L)
+                }, delay)
             }
         }
         sc.onSeekEnd = {
