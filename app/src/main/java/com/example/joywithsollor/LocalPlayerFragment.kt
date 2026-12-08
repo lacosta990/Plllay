@@ -39,7 +39,7 @@ class LocalPlayerFragment : Fragment() {
                     sc.onPlayerPosition(p.currentPosition / 1000.0)
                 }
             }
-            view?.postDelayed(this, 100L)
+            view?.postDelayed(this, 40L)
         }
     }
 
@@ -95,6 +95,7 @@ class LocalPlayerFragment : Fragment() {
         // скраббер: тянем — keyframe, отпустили — точно
         sc.onSeekStart = {
             SLog.d("LocalPlayer", "SC start")
+            p.playWhenReady = false
             p.setSeekParameters(SeekParameters.CLOSEST_SYNC)
         }
         sc.onSeek = { seconds ->
@@ -206,7 +207,7 @@ class LocalPlayerFragment : Fragment() {
                 if (rtl) android.view.View.LAYOUT_DIRECTION_LTR else android.view.View.LAYOUT_DIRECTION_RTL
         }
         view.findViewById<ImageButton>(R.id.localBack).setOnClickListener {
-            (activity as? MainActivity)?.onBackPressed()
+            if (fullscreen) toggleFullscreen() else (activity as? MainActivity)?.onBackPressed()
         }
         view.findViewById<ImageButton>(R.id.localFullscreen).setOnClickListener {
             toggleFullscreen()
@@ -217,7 +218,7 @@ class LocalPlayerFragment : Fragment() {
         }
         render()
         applyBarsOrientation()
-        view.postDelayed(ticker, 100L)
+        view.postDelayed(ticker, 40L)
     }
 
 
