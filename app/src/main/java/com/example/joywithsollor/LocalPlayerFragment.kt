@@ -29,6 +29,10 @@ class LocalPlayerFragment : Fragment() {
     private var scrubModeOk = false
     private var grabber: FrameGrabber? = null
     private var previewShown = false
+    private var seekSent = 0
+    private var seekDone = 0
+    private var lastSeekAt = 0L
+    private var lastSeekTarget = 0L
     private val ticker = object : Runnable {
         override fun run() {
             val p = player ?: return
@@ -92,6 +96,18 @@ class LocalPlayerFragment : Fragment() {
         p.playWhenReady = saved?.second?.not() ?: true
 
         p.addListener(object : Player.Listener {
+            override fun onPositionDiscontinuity(
+                oldPosition: Player.PositionInfo,
+                newPosition: Player.PositionInfo,
+                reason: Int
+            ) {
+                if (reason == Player.DISCONTINUITY_REASON_SEEK) {
+                    seekDone++
+                    val lat = android.os.SystemClock.uptimeMillis() - lastSeekAt
+                    SLog.d("LocalPlayer", "SEEKDONE #$seekDone target=$lastSeekTarget pos=${newPosition.positionMs} latency=${lat}ms inflight=${seekSent - seekDone}")
+                }
+            }
+
             override fun onEvents(pl: Player, events: Player.Events) {
                 val d = pl.duration
                 if (d > 0) {
@@ -144,7 +160,12 @@ class LocalPlayerFragment : Fragment() {
                 lastExactAt = now
                 val d = p.duration
                 if (d > 0) {
-                    p.seekTo((seconds * 1000).toLong().coerceIn(0L, d))
+                    val target = (seconds * 1000).toLong().coerceIn(0L, d)
+                    seekSent++
+                    lastSeekAt = android.os.SystemClock.uptimeMillis()
+                    lastSeekTarget = target
+                    SLog.d("LocalPlayer", "SEEKSENT #$seekSent t=$target inflight=${seekSent - seekDone}")
+                    p.seekTo(target)
                 }
             }
 
