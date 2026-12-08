@@ -32,6 +32,10 @@ class LocalPlayerFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         val uri = arguments?.getString(ARG_URI) ?: return
+        if (savedInstanceState == null) {
+            fullscreen = requireContext().getSharedPreferences("local_player", 0)
+                .getBoolean("fullscreen", false)
+        }
         val pv = view.findViewById<PlayerView>(R.id.playerView)
         val sb = view.findViewById<com.example.joywithsollor.SeekBarView>(R.id.localSeekBar)
         val sc = view.findViewById<com.example.joywithsollor.ScrubberView>(R.id.localScrubber)
@@ -40,6 +44,7 @@ class LocalPlayerFragment : Fragment() {
 
         val p = ExoPlayer.Builder(requireContext()).build()
         player = p
+        pv.useController = false
         pv.player = p
         p.setMediaItem(MediaItem.fromUri(Uri.parse(uri)))
         val prefs = requireContext().getSharedPreferences("local_player", 0)
@@ -206,6 +211,8 @@ class LocalPlayerFragment : Fragment() {
     private fun toggleFullscreen() {
         val act = activity ?: return
         fullscreen = !fullscreen
+        requireContext().getSharedPreferences("local_player", 0).edit()
+            .putBoolean("fullscreen", fullscreen).apply()
         val window = act.window
         val controller = WindowCompat.getInsetsController(window, window.decorView)
         if (fullscreen) {
@@ -213,9 +220,13 @@ class LocalPlayerFragment : Fragment() {
             controller.systemBarsBehavior =
                 WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            // configChanges в манифесте не даёт пересоздать вью — делаем вручную,
+            // иначе останется портретная разметка
+            view?.postDelayed({ act.recreate() }, 150)
         } else {
             controller.show(WindowInsetsCompat.Type.systemBars())
             act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+            view?.postDelayed({ act.recreate() }, 150)
         }
     }
 
