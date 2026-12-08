@@ -93,6 +93,7 @@ class LocalPlayerFragment : Fragment() {
 
         sc.seekImmediate = true
         sc.fullTouch = true
+        sc.seekDuringInertia = true
         sc.onSeekStart = {
             wasPlaying = MPVLib.getPropertyBoolean("pause")?.not() ?: false
             MPVLib.setPropertyBoolean("pause", true)

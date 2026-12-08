@@ -86,6 +86,9 @@ class ScrubberView @JvmOverloads constructor(
     /** true, пока лента докатывается по инерции. */
     val inInertia: Boolean get() = inertiaRunning
 
+    /** Локальный плеер: перематывать и во время инерции, а не только в конце. */
+    var seekDuringInertia: Boolean = false
+
     var onSeek: ((Double) -> Unit)? = null
     var onSeekStart: (() -> Unit)? = null
     var onSeekEnd: (() -> Unit)? = null
@@ -156,8 +159,12 @@ class ScrubberView @JvmOverloads constructor(
                         .coerceIn(0.0, duration)
                     inertiaVelocity *= Math.pow(inertiaFriction.toDouble(), dtSec * 60.0).toFloat()
                     invalidate()
-                    // Как в JS: во время инерции плеер не трогаем —
-                    // перемотка уходит один раз, когда движение затухло.
+                    if (seekDuringInertia) {
+                        expectedSeek = position
+                        expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs
+                        onSeek?.invoke(position)
+                    }
+                    // В вебе во время инерции плеер не трогаем —
                 }
                 if (abs(inertiaVelocity) < inertiaStopPxPerSec) {
                     inertiaRunning = false
