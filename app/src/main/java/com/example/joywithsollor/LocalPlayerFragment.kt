@@ -343,8 +343,14 @@ class LocalPlayerFragment : Fragment() {
             lastMs = ms
             executor.execute {
                 val bmp = try {
-                    retriever.getFrameAtTime(ms * 1000, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                    // уменьшенный кадр декодируется в разы быстрее
+                    retriever.getScaledFrameAtTime(
+                        ms * 1000,
+                        android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                        480, 270
+                    )
                 } catch (e: Throwable) { null } ?: return@execute
+                if (closed) return@execute
                 view?.post {
                     if (!closed) {
                         view?.findViewById<android.widget.ImageView>(R.id.localFramePreview)?.apply {
