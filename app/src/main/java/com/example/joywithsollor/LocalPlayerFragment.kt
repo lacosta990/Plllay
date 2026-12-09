@@ -286,8 +286,9 @@ class LocalPlayerFragment : Fragment() {
             nb.layoutParams = lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, (64 * d).toInt(), 0f)
         }
         // сторона баров — общая с браузером
+        // зеркалим только в ландскейпе; в портрете порядок как в вэбе, без реверса
         val left = requireContext().getSharedPreferences("browser", 0).getBoolean("barsOnLeft", false)
-        root.layoutDirection = if (left) android.view.View.LAYOUT_DIRECTION_RTL
+        root.layoutDirection = if (land && left) android.view.View.LAYOUT_DIRECTION_RTL
                                else android.view.View.LAYOUT_DIRECTION_LTR
         root.requestLayout()
     }
