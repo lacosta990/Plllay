@@ -168,10 +168,27 @@ class LocalPlayerFragment : Fragment() {
             view.findViewById<android.view.View>(R.id.localProgress)?.visibility = vis
         }
         view.findViewById<ImageButton>(R.id.localFullscreen).setOnClickListener {
-            if (fullscreen) retToPortrait() else toLandscape()
+            fullscreen = !fullscreen
+            val act = activity ?: return@setOnClickListener
+            val c = WindowCompat.getInsetsController(act.window, act.window.decorView)
+            if (fullscreen) {
+                c.hide(WindowInsetsCompat.Type.systemBars())
+                c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            } else {
+                c.show(WindowInsetsCompat.Type.systemBars())
+            }
+            applyBarsOrientation()
         }
         view.findViewById<ImageButton>(R.id.localBack).setOnClickListener {
-            if (fullscreen) retToPortrait() else (activity as? MainActivity)?.onBackPressed()
+            if (fullscreen) {
+                fullscreen = false
+                val act = activity
+                if (act != null) {
+                    WindowCompat.getInsetsController(act.window, act.window.decorView)
+                        .show(WindowInsetsCompat.Type.systemBars())
+                    applyBarsOrientation()
+                }
+            } else (activity as? MainActivity)?.onBackPressed()
         }
         view.findViewById<ImageButton>(R.id.localFiles).setOnClickListener {
             parentFragmentManager.beginTransaction()
@@ -277,7 +294,11 @@ class LocalPlayerFragment : Fragment() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
-        applyBarsOrientation()
+        // SurfaceView нужно пересоздать под новый размер, иначе видео остаётся маленьким
+        view?.post {
+            parentFragmentManager.beginTransaction()
+                .detach(this).attach(this).commitAllowingStateLoss()
+        }
     }
 
     private fun render() {
