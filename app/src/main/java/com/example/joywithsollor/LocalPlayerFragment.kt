@@ -91,7 +91,7 @@ class LocalPlayerFragment : Fragment() {
                 }
             }
             override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, hh: Int) {}
-            override fun surfaceDestroyed(h: SurfaceHolder) { MPVLib.detachSurface() }
+            override fun surfaceDestroyed(h: SurfaceHolder) { /* не отвязываем: старый фрагмент гасил новую поверхность */ }
         })
 
         sc.seekImmediate = true
