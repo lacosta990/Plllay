@@ -247,12 +247,15 @@ class LocalPlayerFragment : Fragment() {
         val pfd: android.os.ParcelFileDescriptor? = null
         val path = cacheFile.absolutePath
         SLog.d("MPV", "loadfile path=$path size=${cacheFile.length()}")
+        MPVLib.command(arrayOf("stop"))
+        MPVLib.setPropertyBoolean("pause", false)
         MPVLib.command(arrayOf("loadfile", path))
         val saved = requireContext().getSharedPreferences("local_player", 0)
             .getLong("pos_" + uri, 0L)
         if (saved > 0) {
             view.postDelayed({
                 MPVLib.command(arrayOf("seek", (saved / 1000.0).toString(), "absolute", "exact"))
+                MPVLib.setPropertyBoolean("pause", false)
             }, 400L)
         }
     }
