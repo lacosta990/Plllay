@@ -28,6 +28,21 @@ class TabsViewModel : ViewModel() {
         if (_tabs.value.isNullOrEmpty()) createTab(HOME_URL, runtime)
     }
 
+    /** Локальный файл как вкладка: сессия пустая, видео откроет плеер. */
+    fun createLocalTab(uri: String, name: String, runtime: GeckoRuntime) {
+        val session = GeckoSession()
+        session.open(runtime)
+        val tab = Tab(
+            id = nextId++, session = session, title = name, url = uri,
+            isLocal = true, localUri = uri
+        )
+        val list = _tabs.value.orEmpty().toMutableList()
+        list.add(tab)
+        _tabs.value = list
+        _activeIndex.value = list.size - 1
+        SLog.d("Sollor", "LOCAL_TAB id=" + tab.id + " uri=" + uri + " name=" + name)
+    }
+
     fun createTab(url: String? = null, runtime: GeckoRuntime) {
         val session = GeckoSession()
         session.open(runtime)

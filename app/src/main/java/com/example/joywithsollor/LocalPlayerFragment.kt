@@ -411,6 +411,16 @@ class LocalPlayerFragment : Fragment() {
     }
 
     companion object {
+        /** Имя файла из content:// для заголовка вкладки. */
+        fun displayName(ctx: android.content.Context, uri: android.net.Uri): String {
+            return try {
+                ctx.contentResolver.query(uri, null, null, null, null)?.use { c ->
+                    val i = c.getColumnIndex(android.provider.OpenableColumns.DISPLAY_NAME)
+                    if (c.moveToFirst() && i >= 0) c.getString(i) else (uri.lastPathSegment ?: "video")
+                } ?: (uri.lastPathSegment ?: "video")
+            } catch (e: Throwable) { uri.lastPathSegment ?: "video" }
+        }
+
         private var initialized = false
         private var boundSurface: android.view.Surface? = null
         private const val ARG_URI = "uri"

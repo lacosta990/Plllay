@@ -345,6 +345,28 @@ class MainFragment : Fragment() {
             forcePortraitIfFsLandscape()
             (requireActivity() as? MainActivity)?.createNewTab()
         }
+        // «папка»: сразу системный выбор файла, без промежуточного списка
+        val pickLocalFile = registerForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            if (uri != null) {
+                try {
+                    requireContext().contentResolver.takePersistableUriPermission(
+                        uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                    )
+                } catch (e: Throwable) {}
+                val name = LocalPlayerFragment.displayName(requireContext(), uri)
+                (activity as? MainActivity)?.runtime?.let { viewModel.createLocalTab(uri.toString(), name, it) }
+            }
+        }
+        content.findViewById<ImageButton>(R.id.localFilesButton)?.setOnClickListener {
+            pickLocalFile.launch(arrayOf("video/*"))
+        }
+        content.findViewById<ImageButton>(R.id.localFilesButton)?.setOnLongClickListener { false }
+        content.findViewById<ImageButton>(R.id.localFilesButton)?.setTag(0)
+        content.findViewById<ImageButton>(R.id.localFilesButton)?.setOnClickListener {
+            pickLocalFile.launch(arrayOf("video/*"))
+        }
         content.findViewById<ImageButton>(R.id.localFilesButton)?.setOnClickListener {
             forcePortraitIfFsLandscape()
             parentFragmentManager.beginTransaction()
