@@ -66,6 +66,7 @@
             android:background="@drawable/bg_circle" android:src="@drawable/ic_dot_white_24px"
             app:tint="@color/icon_tint" android:scaleType="centerInside"
             android:contentDescription="Hide bars"/>
+        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
         <ImageButton android:id="@+id/localBack" android:layout_width="48dp" android:layout_height="48dp"
             android:background="@drawable/bg_circle" android:src="@drawable/ic_back_24px"
             app:tint="@color/back_icon_tint" android:scaleType="centerInside"
