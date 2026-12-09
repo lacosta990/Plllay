@@ -345,7 +345,6 @@ class LocalPlayerFragment : Fragment() {
 
     override fun onDestroyView() {
         ticker?.let { view?.removeCallbacks(it) }
-        runCatching { MPVLib.detachSurface() }
         runCatching { MPVLib.setPropertyBoolean("pause", true) }
         super.onDestroyView()
     }
