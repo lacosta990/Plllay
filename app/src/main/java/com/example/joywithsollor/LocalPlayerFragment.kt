@@ -338,6 +338,7 @@ class LocalPlayerFragment : Fragment() {
 
     override fun onStart() {
         super.onStart()
+        view?.postDelayed({ ensureVideoOutput() }, 500L)
         // возвращаемся на экран: перепривязываем поверхность, иначе видео чёрное
         val v = view ?: return
         val sv = v.findViewById<SurfaceView>(R.id.mpvSurface) ?: return
@@ -356,6 +357,23 @@ class LocalPlayerFragment : Fragment() {
         runCatching { MPVLib.command(arrayOf("set", "vo", "gpu")) }
         boundSurface = surface
         SLog.d("MPV", "bind surface valid=${surface.isValid}")
+    }
+
+    /** Если видео не выводится (vo мёртв после смены поверхности) — перезапускаем файл. */
+    private fun ensureVideoOutput() {
+        val u = grabbedUri ?: return
+        val vo = runCatching { MPVLib.getPropertyBoolean("vo-configured") }.getOrNull()
+        if (vo == true) return
+        SLog.d("MPV", "vo lost -> reload file")
+        runCatching { MPVLib.command(arrayOf("stop")) }
+        val sv = view?.findViewById<SurfaceView>(R.id.mpvSurface)
+        val surf = sv?.holder?.surface
+        if (surf != null && surf.isValid) bindSurface(surf)
+        MPVLib.command(arrayOf("loadfile", u))
+        if (lastPos > 0) {
+            MPVLib.command(arrayOf("seek", (lastPos / 1000.0).toString(), "absolute", "exact"))
+        }
+        MPVLib.setPropertyBoolean("pause", false)
     }
 
     private fun render() {
