@@ -5,7 +5,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.SurfaceHolder
-import android.view.SurfaceView
+import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
@@ -18,7 +18,7 @@ import dev.jdtech.mpv.MPVLib
 /** Экран локального плеера на libmpv. */
 class LocalPlayerFragment : Fragment() {
 
-    private var surface: SurfaceView? = null
+    private var surface: TextureView? = null
     private var durationMs = 0.0
     private var fullscreen = false
     private var ticker: Runnable? = null
@@ -41,8 +41,8 @@ class LocalPlayerFragment : Fragment() {
         val sc = view.findViewById<com.example.joywithsollor.ScrubberView>(R.id.localScrubber)
         val vp = view.findViewById<com.example.joywithsollor.VideoProgressView>(R.id.localProgress)
         playBtn = view.findViewById(R.id.localPlay)
-        val sv = view.findViewById<SurfaceView>(R.id.mpvSurface)
-        surface = sv
+        val tv = view.findViewById<TextureView>(R.id.mpvSurface)
+        surface = tv
 
         if (!initialized) {
             MPVLib.create(requireContext())
@@ -84,9 +84,9 @@ class LocalPlayerFragment : Fragment() {
         MPVLib.observeProperty("time-pos", 5)
         MPVLib.observeProperty("duration", 5)
 
-        sv.holder.addCallback(object : SurfaceHolder.Callback {
-            override fun surfaceCreated(h: SurfaceHolder) {
-                bindSurface(h.surface)
+        tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+            override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                bindSurface(android.view.Surface(st))
                 // новая поверхность после мультитаска: vo оживает только с новым loadfile
                 val u = grabbedUri
                 if (u != null) {
@@ -102,9 +102,13 @@ class LocalPlayerFragment : Fragment() {
                     open(uri, view)
                 }
             }
-            override fun surfaceChanged(h: SurfaceHolder, f: Int, w: Int, hh: Int) {}
-            override fun surfaceDestroyed(h: SurfaceHolder) { /* не отвязываем: старый фрагмент гасил новую поверхность */ }
-        })
+            override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {}
+            override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
+                runCatching { lastPos = MPVLib.getPropertyDouble("time-pos") ?: 0.0 }
+                return true
+            }
+            override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
+        }
 
         sc.seekImmediate = true
         sc.fullTouch = true
@@ -225,16 +229,16 @@ class LocalPlayerFragment : Fragment() {
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     zx = ev.rawX; zy = ev.rawY
-                    sv.animate().scaleX(1.5f).scaleY(1.5f).setDuration(250L).start()
+                    tv.animate().scaleX(1.5f).scaleY(1.5f).setDuration(250L).start()
                     true
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
-                    sv.translationX = (zx - ev.rawX).coerceIn(-sv.width * 0.2f, sv.width * 0.2f)
-                    sv.translationY = (zy - ev.rawY).coerceIn(-sv.height * 0.25f, sv.height * 0.25f)
+                    tv.translationX = (zx - ev.rawX).coerceIn(-tv.width * 0.2f, tv.width * 0.2f)
+                    tv.translationY = (zy - ev.rawY).coerceIn(-tv.height * 0.25f, tv.height * 0.25f)
                     true
                 }
                 else -> {
-                    sv.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
+                    tv.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
                         .setDuration(250L).start()
                     true
                 }
@@ -326,12 +330,12 @@ class LocalPlayerFragment : Fragment() {
         super.onConfigurationChanged(newConfig)
         // SurfaceView нужно пересоздать под новый размер, иначе видео остаётся маленьким
         view?.post {
-            val sv = view?.findViewById<SurfaceView>(R.id.mpvSurface)
-            sv?.requestLayout()
+            val tv2 = view?.findViewById<TextureView>(R.id.mpvSurface)
+            tv2?.requestLayout()
             applyBarsOrientation()
-            val h = sv?.holder
-            if (h != null && h.surface.isValid) {
-                MPVLib.attachSurface(h.surface)
+            val st = tv2?.surfaceTexture
+            if (st != null) {
+                runCatching { bindSurface(android.view.Surface(st)) }
             }
         }
     }
@@ -366,8 +370,8 @@ class LocalPlayerFragment : Fragment() {
         if (vo == true) return
         SLog.d("MPV", "vo lost -> reload file")
         runCatching { MPVLib.command(arrayOf("stop")) }
-        val sv = view?.findViewById<SurfaceView>(R.id.mpvSurface)
-        val surf = sv?.holder?.surface
+        val tv2 = view?.findViewById<TextureView>(R.id.mpvSurface)
+        val surf = tv2?.surfaceTexture?.let { android.view.Surface(it) }
         if (surf != null && surf.isValid) bindSurface(surf)
         MPVLib.command(arrayOf("loadfile", u))
         if (lastPos > 0) {
