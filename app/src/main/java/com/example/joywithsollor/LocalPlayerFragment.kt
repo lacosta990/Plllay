@@ -296,8 +296,13 @@ class LocalPlayerFragment : Fragment() {
         super.onConfigurationChanged(newConfig)
         // SurfaceView нужно пересоздать под новый размер, иначе видео остаётся маленьким
         view?.post {
-            parentFragmentManager.beginTransaction()
-                .detach(this).attach(this).commitAllowingStateLoss()
+            val sv = view?.findViewById<SurfaceView>(R.id.mpvSurface)
+            sv?.requestLayout()
+            applyBarsOrientation()
+            val h = sv?.holder
+            if (h != null && h.surface.isValid) {
+                MPVLib.attachSurface(h.surface)
+            }
         }
     }
 
