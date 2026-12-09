@@ -54,34 +54,34 @@
         android:layout_width="match_parent" android:layout_height="64dp"
         android:orientation="horizontal" android:background="#17171A"
         android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
-        <ImageButton android:id="@+id/localSwap" android:layout_width="48dp" android:layout_height="48dp"
-            android:background="@drawable/bg_circle" android:src="@drawable/ic_swap_24px"
-            app:tint="@color/icon_tint" android:scaleType="centerInside"
-            android:contentDescription="Scrubber side"/>
-        <ImageButton android:id="@+id/localReload" android:layout_width="48dp" android:layout_height="48dp"
-            android:background="@drawable/bg_circle" android:src="@drawable/ic_download_24px"
-            app:tint="@color/icon_tint" android:scaleType="centerInside"
-            android:contentDescription="Reload scripts"/>
-        <ImageButton android:id="@+id/localClear" android:layout_width="48dp" android:layout_height="48dp"
-            android:background="@drawable/bg_circle" android:src="@drawable/ic_dot_white_24px"
-            app:tint="@color/icon_tint" android:scaleType="centerInside"
-            android:contentDescription="Hide bars"/>
+        <ImageButton android:id="@+id/scrubberSideButton" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_swap_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+        <ImageButton android:id="@+id/reloadScriptsButton" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_download_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+        <ImageButton android:id="@+id/barsToggleButton" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_dot_white_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
         <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
-        <ImageButton android:id="@+id/localBack" android:layout_width="48dp" android:layout_height="48dp"
-            android:background="@drawable/bg_circle" android:src="@drawable/ic_back_24px"
-            app:tint="@color/back_icon_tint" android:scaleType="centerInside"
-            android:contentDescription="Back"/>
-        <ImageButton android:id="@+id/localAdd" android:layout_width="48dp" android:layout_height="48dp"
-            android:background="@drawable/bg_circle" android:src="@drawable/ic_add_24px"
-            app:tint="@color/icon_tint" android:scaleType="centerInside"
-            android:contentDescription="New tab"/>
-        <ImageButton android:id="@+id/localFiles" android:layout_width="48dp" android:layout_height="48dp"
-            android:background="@drawable/bg_circle" android:src="@drawable/ic_folder_video_24px"
-            app:tint="@color/icon_tint" android:scaleType="centerInside"
-            android:contentDescription="Local files"/>
-        <ImageButton android:id="@+id/localTabs" android:layout_width="48dp" android:layout_height="48dp"
-            android:background="@drawable/bg_circle" android:src="@drawable/tab_24px"
-            app:tint="@color/icon_tint" android:scaleType="centerInside"
-            android:contentDescription="Tabs"/>
+        <ImageButton android:id="@+id/backButton" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_back_24px" app:tint="@color/back_icon_tint"
+            android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+        <ImageButton android:id="@+id/addTabButton" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_add_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+        <ImageButton android:id="@+id/localFilesButton" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_folder_video_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+        <ImageButton android:id="@+id/tabsButton" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/tab_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
     </LinearLayout>
 </LinearLayout>

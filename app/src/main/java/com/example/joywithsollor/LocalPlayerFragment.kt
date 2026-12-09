@@ -135,13 +135,13 @@ class LocalPlayerFragment : Fragment() {
         view.findViewById<ImageButton>(R.id.localForward).setOnClickListener {
             MPVLib.command(arrayOf("seek", "10", "relative"))
         }
-        view.findViewById<ImageButton>(R.id.localSwap)?.setOnClickListener {
+        view.findViewById<ImageButton>(R.id.scrubberSideButton)?.setOnClickListener {
             val prefs = requireContext().getSharedPreferences("browser", 0)
             val left = !prefs.getBoolean("barsOnLeft", false)
             prefs.edit().putBoolean("barsOnLeft", left).apply()
             applyBarsOrientation()
         }
-        view.findViewById<ImageButton>(R.id.localAdd)?.setOnClickListener {
+        view.findViewById<ImageButton>(R.id.addTabButton)?.setOnClickListener {
             parentFragmentManager.beginTransaction()
                 .replace(R.id.fragmentContainer, LocalFilesFragment())
                 .addToBackStack(null).commit()
@@ -158,7 +158,7 @@ class LocalPlayerFragment : Fragment() {
             covered = !covered
             MPVLib.setPropertyDouble("panscan", if (covered) 1.0 else 0.0)
         }
-        view.findViewById<ImageButton>(R.id.localClear)?.setOnClickListener {
+        view.findViewById<ImageButton>(R.id.barsToggleButton)?.setOnClickListener {
             val show = view.findViewById<android.view.View>(R.id.localControlBar)?.visibility != android.view.View.VISIBLE
             val vis = if (show) android.view.View.VISIBLE else android.view.View.GONE
             view.findViewById<android.view.View>(R.id.localControlBar)?.visibility = vis
@@ -179,7 +179,7 @@ class LocalPlayerFragment : Fragment() {
             }
             applyBarsOrientation()
         }
-        view.findViewById<ImageButton>(R.id.localBack).setOnClickListener {
+        view.findViewById<ImageButton>(R.id.backButton).setOnClickListener {
             if (fullscreen) {
                 fullscreen = false
                 val act = activity
@@ -190,12 +190,12 @@ class LocalPlayerFragment : Fragment() {
                 }
             } else (activity as? MainActivity)?.onBackPressed()
         }
-        view.findViewById<ImageButton>(R.id.localFiles).setOnClickListener {
+        view.findViewById<ImageButton>(R.id.localFilesButton).setOnClickListener {
             parentFragmentManager.beginTransaction()
                 .replace(R.id.fragmentContainer, LocalFilesFragment())
                 .addToBackStack(null).commit()
         }
-        view.findViewById<ImageButton>(R.id.localTabs).setOnClickListener {
+        view.findViewById<ImageButton>(R.id.tabsButton).setOnClickListener {
             parentFragmentManager.beginTransaction()
                 .replace(R.id.fragmentContainer, TabsFragment())
                 .addToBackStack(null).commit()
