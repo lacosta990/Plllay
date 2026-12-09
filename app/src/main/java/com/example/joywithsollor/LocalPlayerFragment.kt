@@ -42,11 +42,25 @@ class LocalPlayerFragment : Fragment() {
         val sv = view.findViewById<SurfaceView>(R.id.mpvSurface)
         surface = sv
 
-        if (!initialized) {
-            MPVLib.create(requireContext())
-            MPVLib.init()
-            initialized = true
-        }
+        // mpv пересоздаётся на каждое открытие файла: иначе после выхода
+        // остаётся «мёртвый» видеовыход и картинки нет
+        runCatching { MPVLib.command(arrayOf("stop")) }
+        runCatching { MPVLib.detachSurface() }
+        runCatching { MPVLib.destroy() }
+        MPVLib.create(requireContext())
+        MPVLib.setOptionString("vo", "gpu")
+        MPVLib.setOptionString("hwdec", "no")
+        MPVLib.setOptionString("vd-lavc-threads", "4")
+        MPVLib.setOptionString("keep-open", "yes")
+        MPVLib.setOptionString("hr-seek", "yes")
+        MPVLib.setOptionString("hr-seek-framedrop", "no")
+        MPVLib.setOptionString("cache", "yes")
+        MPVLib.setOptionString("demuxer-max-bytes", "256MiB")
+        MPVLib.init()
+        boundSurface = null
+        val cur = view?.findViewById<SurfaceView>(R.id.mpvSurface)?.holder?.surface
+        if (cur != null && cur.isValid) bindSurface(cur)
+
         MPVLib.setOptionString("vo", "gpu")
         MPVLib.setOptionString("hwdec", "no")
         MPVLib.setOptionString("vd-lavc-threads", "4")
