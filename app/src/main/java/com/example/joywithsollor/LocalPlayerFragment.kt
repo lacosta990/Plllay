@@ -84,7 +84,7 @@ class LocalPlayerFragment : Fragment() {
 
         sv.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(h: SurfaceHolder) {
-                MPVLib.attachSurface(h.surface)
+                bindSurface(h.surface)
                 if (!started) {
                     started = true
                     open(uri, view)
@@ -314,9 +314,18 @@ class LocalPlayerFragment : Fragment() {
         val sv = v.findViewById<SurfaceView>(R.id.mpvSurface) ?: return
         val h = sv.holder
         if (h.surface != null && h.surface.isValid) {
-            runCatching { MPVLib.attachSurface(h.surface) }
+            bindSurface(h.surface)
             runCatching { MPVLib.setPropertyBoolean("pause", false) }
         }
+    }
+
+
+    private fun bindSurface(surface: android.view.Surface) {
+        if (surface === boundSurface) return
+        runCatching { MPVLib.detachSurface() }
+        runCatching { MPVLib.attachSurface(surface) }
+        boundSurface = surface
+        SLog.d("MPV", "bind surface valid=${surface.isValid}")
     }
 
     private fun render() {
@@ -351,6 +360,7 @@ class LocalPlayerFragment : Fragment() {
 
     companion object {
         private var initialized = false
+        private var boundSurface: android.view.Surface? = null
         private const val ARG_URI = "uri"
         fun create(uri: Uri): LocalPlayerFragment = LocalPlayerFragment().apply {
             arguments = Bundle().apply { putString(ARG_URI, uri.toString()) }
