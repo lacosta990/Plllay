@@ -56,14 +56,24 @@ class LocalFilesFragment : Fragment() {
                 setTextColor(0xFFFFFFFF.toInt())
                 textSize = 16f
                 setPadding(24, 32, 24, 32)
-                setOnClickListener {
-                    parentFragmentManager.beginTransaction()
-                        .replace(R.id.fragmentContainer, LocalPlayerFragment.create(uri))
-                        .addToBackStack(null)
-                        .commit()
-                }
+                setOnClickListener { openPlayer(uri) }
             }
             box.addView(tv)
+        }
+    }
+
+    private fun openPlayer(uri: Uri) {
+        val fm = parentFragmentManager
+        val existing = fm.findFragmentByTag("localPlayer") as? LocalPlayerFragment
+        if (existing != null && existing.isAdded) {
+            existing.openUri(uri)
+            fm.beginTransaction().hide(this).show(existing).commit()
+        } else {
+            fm.beginTransaction()
+                .hide(this)
+                .add(R.id.fragmentContainer, LocalPlayerFragment.create(uri), "localPlayer")
+                .addToBackStack(null)
+                .commit()
         }
     }
 

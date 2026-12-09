@@ -24,6 +24,7 @@ class LocalPlayerFragment : Fragment() {
     private var ticker: Runnable? = null
     private var playBtn: ImageButton? = null
     private var started = false
+    private var grabbedUri: String? = null
     private var wasPlaying = false
     private var pendingSeek: Double? = null
     private var seekScheduled = false
@@ -188,7 +189,12 @@ class LocalPlayerFragment : Fragment() {
                         .show(WindowInsetsCompat.Type.systemBars())
                     applyBarsOrientation()
                 }
-            } else (activity as? MainActivity)?.onBackPressed()
+            } else {
+                val fm = parentFragmentManager
+                fm.beginTransaction().hide(this).commit()
+                val files = fm.findFragmentByTag("localFiles")
+                if (files != null) fm.beginTransaction().show(files).commit()
+            }
         }
         view.findViewById<ImageButton>(R.id.localFilesButton).setOnClickListener {
             parentFragmentManager.beginTransaction()
@@ -231,6 +237,13 @@ class LocalPlayerFragment : Fragment() {
         view.postDelayed(ticker!!, 100L)
         render()
         applyBarsOrientation()
+    }
+
+    /** Повторное открытие файла в уже существующем экране (без пересоздания). */
+    fun openUri(uri: android.net.Uri) {
+        val v = view ?: return
+        grabbedUri = uri.toString()
+        open(uri.toString(), v)
     }
 
     private fun open(uri: String, view: View) {

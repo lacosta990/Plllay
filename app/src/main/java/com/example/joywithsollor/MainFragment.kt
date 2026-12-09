@@ -348,7 +348,7 @@ class MainFragment : Fragment() {
         content.findViewById<ImageButton>(R.id.localFilesButton)?.setOnClickListener {
             forcePortraitIfFsLandscape()
             parentFragmentManager.beginTransaction()
-                .replace(R.id.fragmentContainer, LocalFilesFragment())
+                .replace(R.id.fragmentContainer, LocalFilesFragment(), "localFiles")
                 .addToBackStack(null)
                 .commit()
         }
