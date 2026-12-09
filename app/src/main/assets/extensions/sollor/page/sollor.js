@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.2';
+window.__sollorLoaded = '11.3';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -2699,6 +2699,9 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           }
         } catch (e) {}
         document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: false } }));
+      } else {
+        // Вход в фулскрин: раньше событие не отправлялось вовсе
+        document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: true } }));
       }
     } catch (e) {}
   }, true);
