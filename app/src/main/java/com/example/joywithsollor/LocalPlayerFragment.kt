@@ -135,6 +135,38 @@ class LocalPlayerFragment : Fragment() {
         view.findViewById<ImageButton>(R.id.localForward).setOnClickListener {
             MPVLib.command(arrayOf("seek", "10", "relative"))
         }
+        view.findViewById<ImageButton>(R.id.localSwap)?.setOnClickListener {
+            val prefs = requireContext().getSharedPreferences("browser", 0)
+            val left = !prefs.getBoolean("barsOnLeft", false)
+            prefs.edit().putBoolean("barsOnLeft", left).apply()
+            applyBarsOrientation()
+        }
+        view.findViewById<ImageButton>(R.id.localAdd)?.setOnClickListener {
+            parentFragmentManager.beginTransaction()
+                .replace(R.id.fragmentContainer, LocalFilesFragment())
+                .addToBackStack(null).commit()
+        }
+        view.findViewById<ImageButton>(R.id.localOrient)?.setOnClickListener {
+            val act = activity ?: return@setOnClickListener
+            val land = resources.configuration.orientation ==
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE
+            act.requestedOrientation = if (land) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                                       else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        }
+        var covered = false
+        view.findViewById<ImageButton>(R.id.localCover)?.setOnClickListener {
+            covered = !covered
+            MPVLib.setPropertyDouble("panscan", if (covered) 1.0 else 0.0)
+        }
+        view.findViewById<ImageButton>(R.id.localClear)?.setOnClickListener {
+            val show = view.findViewById<android.view.View>(R.id.localControlBar)?.visibility != android.view.View.VISIBLE
+            val vis = if (show) android.view.View.VISIBLE else android.view.View.GONE
+            view.findViewById<android.view.View>(R.id.localControlBar)?.visibility = vis
+            view.findViewById<android.view.View>(R.id.localNavBar)?.visibility = vis
+            view.findViewById<android.view.View>(R.id.localScrubber)?.visibility = vis
+            view.findViewById<android.view.View>(R.id.localSeekBar)?.visibility = vis
+            view.findViewById<android.view.View>(R.id.localProgress)?.visibility = vis
+        }
         view.findViewById<ImageButton>(R.id.localFullscreen).setOnClickListener {
             if (fullscreen) retToPortrait() else toLandscape()
         }
@@ -181,6 +213,7 @@ class LocalPlayerFragment : Fragment() {
         }
         view.postDelayed(ticker!!, 100L)
         render()
+        applyBarsOrientation()
     }
 
     private fun open(uri: String, view: View) {
@@ -205,6 +238,46 @@ class LocalPlayerFragment : Fragment() {
                 MPVLib.command(arrayOf("seek", (saved / 1000.0).toString(), "absolute", "exact"))
             }, 400L)
         }
+    }
+
+
+    private fun applyBarsOrientation() {
+        val v = view ?: return
+        val land = resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val root = v as? android.widget.LinearLayout ?: return
+        val cb = v.findViewById<android.widget.LinearLayout>(R.id.localControlBar) ?: return
+        val nb = v.findViewById<android.widget.LinearLayout>(R.id.localNavBar) ?: return
+        val area = v.findViewById<android.view.View>(R.id.localVideoArea) ?: return
+        val land2 = android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val d = resources.displayMetrics.density
+        fun lp(w: Int, h: Int, weight: Float) =
+            android.widget.LinearLayout.LayoutParams(w, h).apply { this.weight = weight }
+        root.orientation = if (land) android.widget.LinearLayout.HORIZONTAL
+                           else android.widget.LinearLayout.VERTICAL
+        if (land) {
+            area.layoutParams = lp(0, android.view.ViewGroup.LayoutParams.MATCH_PARENT, 1f)
+            cb.orientation = android.widget.LinearLayout.VERTICAL
+            cb.layoutParams = lp((64 * d).toInt(), android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0f)
+            nb.orientation = android.widget.LinearLayout.VERTICAL
+            nb.layoutParams = lp((56 * d).toInt(), android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0f)
+        } else {
+            area.layoutParams = lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, 0, 1f)
+            cb.orientation = android.widget.LinearLayout.HORIZONTAL
+            cb.layoutParams = lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, (64 * d).toInt(), 0f)
+            nb.orientation = android.widget.LinearLayout.HORIZONTAL
+            nb.layoutParams = lp(android.view.ViewGroup.LayoutParams.MATCH_PARENT, (64 * d).toInt(), 0f)
+        }
+        // сторона баров — общая с браузером
+        val left = requireContext().getSharedPreferences("browser", 0).getBoolean("barsOnLeft", false)
+        root.layoutDirection = if (left) android.view.View.LAYOUT_DIRECTION_RTL
+                               else android.view.View.LAYOUT_DIRECTION_LTR
+        root.requestLayout()
+    }
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        applyBarsOrientation()
     }
 
     private fun render() {
