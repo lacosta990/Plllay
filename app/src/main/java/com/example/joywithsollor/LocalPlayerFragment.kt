@@ -327,6 +327,7 @@ class LocalPlayerFragment : Fragment() {
         if (surface === boundSurface) return
         runCatching { MPVLib.detachSurface() }
         runCatching { MPVLib.attachSurface(surface) }
+        runCatching { MPVLib.command(arrayOf("set", "vo", "gpu")) }
         boundSurface = surface
         SLog.d("MPV", "bind surface valid=${surface.isValid}")
     }
