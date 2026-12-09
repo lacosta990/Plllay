@@ -24,6 +24,7 @@ class LocalPlayerFragment : Fragment() {
     private var ticker: Runnable? = null
     private var playBtn: ImageButton? = null
     private var started = false
+    private var lastPos = 0.0
     private var grabbedUri: String? = null
     private var wasPlaying = false
     private var pendingSeek: Double? = null
@@ -86,6 +87,16 @@ class LocalPlayerFragment : Fragment() {
         sv.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(h: SurfaceHolder) {
                 bindSurface(h.surface)
+                // новая поверхность после мультитаска: vo оживает только с новым loadfile
+                val u = grabbedUri
+                if (u != null) {
+                    MPVLib.command(arrayOf("stop"))
+                    MPVLib.command(arrayOf("loadfile", u))
+                    if (lastPos > 0) {
+                        MPVLib.command(arrayOf("seek", (lastPos / 1000.0).toString(), "absolute", "exact"))
+                    }
+                    MPVLib.setPropertyBoolean("pause", false)
+                }
                 if (!started) {
                     started = true
                     open(uri, view)
