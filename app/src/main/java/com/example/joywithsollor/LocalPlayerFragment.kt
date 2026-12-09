@@ -307,6 +307,18 @@ class LocalPlayerFragment : Fragment() {
         }
     }
 
+    override fun onStart() {
+        super.onStart()
+        // возвращаемся на экран: перепривязываем поверхность, иначе видео чёрное
+        val v = view ?: return
+        val sv = v.findViewById<SurfaceView>(R.id.mpvSurface) ?: return
+        val h = sv.holder
+        if (h.surface != null && h.surface.isValid) {
+            runCatching { MPVLib.attachSurface(h.surface) }
+            runCatching { MPVLib.setPropertyBoolean("pause", false) }
+        }
+    }
+
     private fun render() {
         val paused = MPVLib.getPropertyBoolean("pause") ?: false
         playBtn?.setImageResource(
