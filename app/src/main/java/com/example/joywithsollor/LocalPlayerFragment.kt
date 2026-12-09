@@ -345,10 +345,10 @@ class LocalPlayerFragment : Fragment() {
         view?.postDelayed({ ensureVideoOutput() }, 500L)
         // возвращаемся на экран: перепривязываем поверхность, иначе видео чёрное
         val v = view ?: return
-        val sv = v.findViewById<SurfaceView>(R.id.mpvSurface) ?: return
-        val h = sv.holder
-        if (h.surface != null && h.surface.isValid) {
-            bindSurface(h.surface)
+        val tv = v.findViewById<TextureView>(R.id.mpvSurface) ?: return
+        val st = tv.surfaceTexture
+        if (st != null) {
+            bindSurface(android.view.Surface(st))
             runCatching { MPVLib.setPropertyBoolean("pause", false) }
         }
     }
