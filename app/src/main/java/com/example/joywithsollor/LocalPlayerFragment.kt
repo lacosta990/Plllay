@@ -25,6 +25,7 @@ class LocalPlayerFragment : Fragment() {
     private var playBtn: ImageButton? = null
     private var started = false
     private var lastPos = 0.0
+    private var mpvLib: dev.jdtech.mpv.MPVLib? = null
 
     private val pickLocal = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
@@ -59,20 +60,20 @@ class LocalPlayerFragment : Fragment() {
         surface = tv
 
         if (!initialized) {
-            MPVLib.create(requireContext())
-            MPVLib.init()
+            mpvLib = MPVLib.create(requireContext())
+            mpvLib?.init()
             initialized = true
         }
-        MPVLib.setOptionString("vo", "gpu")
-        MPVLib.setOptionString("hwdec", "no")
-        MPVLib.setOptionString("vd-lavc-threads", "4")
-        MPVLib.setOptionString("keep-open", "yes")
-        MPVLib.setOptionString("hr-seek", "yes")
-        MPVLib.setOptionString("hr-seek-framedrop", "no")
-        MPVLib.setOptionString("cache", "yes")
-        MPVLib.setOptionString("demuxer-max-bytes", "256MiB")
-        MPVLib.setOptionString("demuxer-max-back-bytes", "128MiB")
-        MPVLib.addObserver(object : MPVLib.EventObserver {
+        mpvLib?.setOptionString("vo", "gpu")
+        mpvLib?.setOptionString("hwdec", "no")
+        mpvLib?.setOptionString("vd-lavc-threads", "4")
+        mpvLib?.setOptionString("keep-open", "yes")
+        mpvLib?.setOptionString("hr-seek", "yes")
+        mpvLib?.setOptionString("hr-seek-framedrop", "no")
+        mpvLib?.setOptionString("cache", "yes")
+        mpvLib?.setOptionString("demuxer-max-bytes", "256MiB")
+        mpvLib?.setOptionString("demuxer-max-back-bytes", "128MiB")
+        mpvLib?.addObserver(object : MPVLib.EventObserver {
             override fun eventProperty(property: String) {}
             override fun eventProperty(property: String, value: Boolean) {}
             override fun eventProperty(property: String, value: String) {}
@@ -95,8 +96,8 @@ class LocalPlayerFragment : Fragment() {
                 if (property == "duration") durationMs = value * 1000.0
             }
         })
-        MPVLib.observeProperty("time-pos", 5)
-        MPVLib.observeProperty("duration", 5)
+        mpvLib?.observeProperty("time-pos", 5)
+        mpvLib?.observeProperty("duration", 5)
 
         tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
@@ -106,12 +107,12 @@ class LocalPlayerFragment : Fragment() {
                 // новая поверхность после мультитаска: vo оживает только с новым loadfile
                 val u = grabbedUri
                 if (u != null) {
-                    MPVLib.command(arrayOf("stop"))
-                    MPVLib.command(arrayOf("loadfile", u))
+                    mpvLib?.command(arrayOf("stop"))
+                    mpvLib?.command(arrayOf("loadfile", u))
                     if (lastPos > 0) {
-                        MPVLib.command(arrayOf("seek", (lastPos / 1000.0).toString(), "absolute", "exact"))
+                        mpvLib?.command(arrayOf("seek", (lastPos / 1000.0).toString(), "absolute", "exact"))
                     }
-                    MPVLib.setPropertyBoolean("pause", false)
+                    mpvLib?.setPropertyBoolean("pause", false)
                 }
                 if (!started) {
                     started = true
@@ -120,7 +121,7 @@ class LocalPlayerFragment : Fragment() {
             }
             override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {}
             override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
-                runCatching { lastPos = MPVLib.getPropertyDouble("time-pos") ?: 0.0 }
+                runCatching { lastPos = mpvLib?.getPropertyDouble("time-pos") ?: 0.0 }
                 return true
             }
             override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
@@ -130,8 +131,8 @@ class LocalPlayerFragment : Fragment() {
         sc.fullTouch = true
         sc.seekDuringInertia = true
         sc.onSeekStart = {
-            wasPlaying = MPVLib.getPropertyBoolean("pause")?.not() ?: false
-            MPVLib.setPropertyBoolean("pause", true)
+            wasPlaying = mpvLib?.getPropertyBoolean("pause")?.not() ?: false
+            mpvLib?.setPropertyBoolean("pause", true)
         }
         sc.onSeek = { seconds ->
             pendingSeek = seconds
@@ -142,30 +143,30 @@ class LocalPlayerFragment : Fragment() {
                     seekScheduled = false
                     pendingSeek?.let { t ->
                         pendingSeek = null
-                        MPVLib.command(arrayOf("seek", t.toString(), "absolute", "exact"))
+                        mpvLib?.command(arrayOf("seek", t.toString(), "absolute", "exact"))
                     }
                 }, delay)
             }
         }
         sc.onSeekEnd = {
-            pendingSeek?.let { t -> MPVLib.command(arrayOf("seek", t.toString(), "absolute", "exact")) }
+            pendingSeek?.let { t -> mpvLib?.command(arrayOf("seek", t.toString(), "absolute", "exact")) }
             pendingSeek = null
-            MPVLib.setPropertyBoolean("pause", !wasPlaying)
+            mpvLib?.setPropertyBoolean("pause", !wasPlaying)
         }
         sb.onSeek = { frac, _ ->
-            if (durationMs > 0) MPVLib.command(arrayOf("seek", (frac * durationMs / 1000.0).toString(), "absolute", "exact"))
+            if (durationMs > 0) mpvLib?.command(arrayOf("seek", (frac * durationMs / 1000.0).toString(), "absolute", "exact"))
         }
 
         view.findViewById<ImageButton>(R.id.localPlay).setOnClickListener {
-            val paused = MPVLib.getPropertyBoolean("pause") ?: false
-            MPVLib.setPropertyBoolean("pause", !paused)
+            val paused = mpvLib?.getPropertyBoolean("pause") ?: false
+            mpvLib?.setPropertyBoolean("pause", !paused)
             render()
         }
         view.findViewById<ImageButton>(R.id.localRewind).setOnClickListener {
-            MPVLib.command(arrayOf("seek", "-10", "relative"))
+            mpvLib?.command(arrayOf("seek", "-10", "relative"))
         }
         view.findViewById<ImageButton>(R.id.localForward).setOnClickListener {
-            MPVLib.command(arrayOf("seek", "10", "relative"))
+            mpvLib?.command(arrayOf("seek", "10", "relative"))
         }
         view.findViewById<ImageButton>(R.id.scrubberSideButton)?.setOnClickListener {
             val prefs = requireContext().getSharedPreferences("browser", 0)
@@ -186,7 +187,7 @@ class LocalPlayerFragment : Fragment() {
         var covered = false
         view.findViewById<ImageButton>(R.id.localCover)?.setOnClickListener {
             covered = !covered
-            MPVLib.setPropertyDouble("panscan", if (covered) 1.0 else 0.0)
+            mpvLib?.setPropertyDouble("panscan", if (covered) 1.0 else 0.0)
         }
         view.findViewById<ImageButton>(R.id.barsToggleButton)?.setOnClickListener {
             val show = view.findViewById<android.view.View>(R.id.localControlBar)?.visibility != android.view.View.VISIBLE
@@ -220,7 +221,7 @@ class LocalPlayerFragment : Fragment() {
                 }
             } else {
                 // stop on back: иначе звук продолжает играть при скрытом экране
-                runCatching { MPVLib.command(arrayOf("stop")) }
+                runCatching { mpvLib?.command(arrayOf("stop")) }
                 val fm = parentFragmentManager
                 fm.beginTransaction().hide(this).commit()
                 val files = fm.findFragmentByTag("localFiles")
@@ -293,15 +294,15 @@ class LocalPlayerFragment : Fragment() {
         val pfd: android.os.ParcelFileDescriptor? = null
         val path = cacheFile.absolutePath
         SLog.d("MPV", "loadfile path=$path size=${cacheFile.length()}")
-        MPVLib.command(arrayOf("stop"))
-        MPVLib.command(arrayOf("loadfile", path))
-        MPVLib.setPropertyBoolean("pause", true)
+        mpvLib?.command(arrayOf("stop"))
+        mpvLib?.command(arrayOf("loadfile", path))
+        mpvLib?.setPropertyBoolean("pause", true)
         val saved = requireContext().getSharedPreferences("local_player", 0)
             .getLong("pos_" + uri, 0L)
         if (saved > 0) {
             view.postDelayed({
-                MPVLib.command(arrayOf("seek", (saved / 1000.0).toString(), "absolute", "exact"))
-                MPVLib.setPropertyBoolean("pause", true)
+                mpvLib?.command(arrayOf("seek", (saved / 1000.0).toString(), "absolute", "exact"))
+                mpvLib?.setPropertyBoolean("pause", true)
             }, 400L)
         }
     }
@@ -365,7 +366,7 @@ class LocalPlayerFragment : Fragment() {
         val st = tv.surfaceTexture
         if (st != null) {
             bindSurface(android.view.Surface(st))
-            runCatching { MPVLib.setPropertyBoolean("pause", false) }
+            runCatching { mpvLib?.setPropertyBoolean("pause", false) }
         }
     }
 
@@ -373,34 +374,34 @@ class LocalPlayerFragment : Fragment() {
     /** Полный перезапуск mpv под новую поверхность (после переключения вкладок). */
     private fun restartMpv(surface: android.view.Surface, uri: String) {
         SLog.d("MPV", "restart for new surface")
-        runCatching { MPVLib.command(arrayOf("stop")) }
-        runCatching { MPVLib.detachSurface() }
-        runCatching { MPVLib.destroy() }
-        MPVLib.create(requireContext())
-        MPVLib.setOptionString("vo", "gpu")
-        MPVLib.setOptionString("hwdec", "no")
-        MPVLib.setOptionString("vd-lavc-threads", "4")
-        MPVLib.setOptionString("keep-open", "yes")
-        MPVLib.setOptionString("hr-seek", "yes")
-        MPVLib.setOptionString("hr-seek-framedrop", "no")
-        MPVLib.setOptionString("cache", "yes")
-        MPVLib.setOptionString("demuxer-max-bytes", "256MiB")
-        MPVLib.init()
-        runCatching { MPVLib.attachSurface(surface) }
+        runCatching { mpvLib?.command(arrayOf("stop")) }
+        runCatching { mpvLib?.detachSurface() }
+        runCatching { mpvLib?.destroy() }
+        mpvLib = MPVLib.create(requireContext())
+        mpvLib?.setOptionString("vo", "gpu")
+        mpvLib?.setOptionString("hwdec", "no")
+        mpvLib?.setOptionString("vd-lavc-threads", "4")
+        mpvLib?.setOptionString("keep-open", "yes")
+        mpvLib?.setOptionString("hr-seek", "yes")
+        mpvLib?.setOptionString("hr-seek-framedrop", "no")
+        mpvLib?.setOptionString("cache", "yes")
+        mpvLib?.setOptionString("demuxer-max-bytes", "256MiB")
+        mpvLib?.init()
+        runCatching { mpvLib?.attachSurface(surface) }
         boundSurface = surface
-        MPVLib.command(arrayOf("loadfile", uri))
+        mpvLib?.command(arrayOf("loadfile", uri))
         if (lastPos > 0) {
-            MPVLib.command(arrayOf("seek", (lastPos / 1000.0).toString(), "absolute", "exact"))
+            mpvLib?.command(arrayOf("seek", (lastPos / 1000.0).toString(), "absolute", "exact"))
         }
-        MPVLib.setPropertyBoolean("pause", true)
+        mpvLib?.setPropertyBoolean("pause", true)
     }
 
     private fun bindSurface(surface: android.view.Surface) {
         if (surface === boundSurface) return
         // пересоздание mpv на лету давало нативные краши — не используем
-        runCatching { MPVLib.detachSurface() }
-        runCatching { MPVLib.attachSurface(surface) }
-        runCatching { MPVLib.command(arrayOf("set", "vo", "gpu")) }
+        runCatching { mpvLib?.detachSurface() }
+        runCatching { mpvLib?.attachSurface(surface) }
+        runCatching { mpvLib?.command(arrayOf("set", "vo", "gpu")) }
         boundSurface = surface
         SLog.d("MPV", "bind surface valid=${surface.isValid}")
     }
@@ -408,22 +409,22 @@ class LocalPlayerFragment : Fragment() {
     /** Если видео не выводится (vo мёртв после смены поверхности) — перезапускаем файл. */
     private fun ensureVideoOutput() {
         val u = grabbedUri ?: return
-        val vo = runCatching { MPVLib.getPropertyBoolean("vo-configured") }.getOrNull()
+        val vo = runCatching { mpvLib?.getPropertyBoolean("vo-configured") }.getOrNull()
         if (vo == true) return
         SLog.d("MPV", "vo lost -> reload file")
-        runCatching { MPVLib.command(arrayOf("stop")) }
+        runCatching { mpvLib?.command(arrayOf("stop")) }
         val tv2 = view?.findViewById<TextureView>(R.id.mpvSurface)
         val surf = tv2?.surfaceTexture?.let { android.view.Surface(it) }
         if (surf != null && surf.isValid) bindSurface(surf)
-        MPVLib.command(arrayOf("loadfile", u))
+        mpvLib?.command(arrayOf("loadfile", u))
         if (lastPos > 0) {
-            MPVLib.command(arrayOf("seek", (lastPos / 1000.0).toString(), "absolute", "exact"))
+            mpvLib?.command(arrayOf("seek", (lastPos / 1000.0).toString(), "absolute", "exact"))
         }
-        MPVLib.setPropertyBoolean("pause", false)
+        mpvLib?.setPropertyBoolean("pause", false)
     }
 
     private fun render() {
-        val paused = MPVLib.getPropertyBoolean("pause") ?: false
+        val paused = mpvLib?.getPropertyBoolean("pause") ?: false
         playBtn?.setImageResource(
             if (paused) R.drawable.ic_play_arrow_24px else R.drawable.ic_pause_24px
         )
@@ -448,7 +449,7 @@ class LocalPlayerFragment : Fragment() {
 
     override fun onDestroyView() {
         ticker?.let { view?.removeCallbacks(it) }
-        runCatching { MPVLib.setPropertyBoolean("pause", true) }
+        runCatching { mpvLib?.setPropertyBoolean("pause", true) }
         super.onDestroyView()
     }
 
