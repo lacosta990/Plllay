@@ -356,19 +356,6 @@ class LocalPlayerFragment : Fragment() {
         }
     }
 
-    override fun onHiddenChanged(hidden: Boolean) {
-        super.onHiddenChanged(hidden)
-        if (!hidden) {
-            view?.postDelayed({
-                val tv = view?.findViewById<TextureView>(R.id.mpvSurface)
-                val st = tv?.surfaceTexture
-                if (st != null) bindSurface(android.view.Surface(st))
-            }, 200L)
-        } else {
-            runCatching { MPVLib.setPropertyBoolean("pause", true) }
-        }
-    }
-
     override fun onStart() {
         super.onStart()
         view?.postDelayed({ ensureVideoOutput() }, 500L)
