@@ -104,22 +104,25 @@ class MainActivity : AppCompatActivity() {
         viewModel.initFirstTab(runtime)
         viewModel.onTabsEmpty = { viewModel.createTab(TabsViewModel.HOME_URL, runtime) }
 
-        // Активная локальная вкладка → экран плеера, веб → браузер.
+        // Оба экрана живут постоянно: переключаем hide/show, чтобы не терять поверхность.
         viewModel.activeIndex.observe(this) { idx ->
             val tab = viewModel.tabs.value?.getOrNull(idx) ?: return@observe
-            val current = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
+            val fm = supportFragmentManager
+            var web = fm.findFragmentByTag("web") as? MainFragment
+            if (web == null) {
+                web = MainFragment()
+                fm.beginTransaction().replace(R.id.fragmentContainer, web, "web").commitNowAllowingStateLoss()
+            }
+            var lp = fm.findFragmentByTag("lp") as? LocalPlayerFragment
+            if (lp == null) {
+                lp = LocalPlayerFragment()
+                fm.beginTransaction().add(R.id.fragmentContainer, lp, "lp").hide(lp).commitNowAllowingStateLoss()
+            }
             if (tab.isLocal) {
-                val tag = "lp_" + tab.id
-                if (current !is LocalPlayerFragment || current.tag != tag) {
-                    supportFragmentManager.beginTransaction()
-                        .replace(R.id.fragmentContainer,
-                            LocalPlayerFragment.create(android.net.Uri.parse(tab.localUri)), tag)
-                        .commitAllowingStateLoss()
-                }
-            } else if (current !is MainFragment) {
-                supportFragmentManager.beginTransaction()
-                    .replace(R.id.fragmentContainer, MainFragment())
-                    .commitAllowingStateLoss()
+                lp.openUri(android.net.Uri.parse(tab.localUri), false)
+                fm.beginTransaction().hide(web).show(lp).commitAllowingStateLoss()
+            } else {
+                fm.beginTransaction().hide(lp).show(web).commitAllowingStateLoss()
             }
         }
 
