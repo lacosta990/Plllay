@@ -86,6 +86,23 @@ class MainFragment : Fragment() {
     private var clearFadeScheduled = false
     /** Пользователь держит палец на полосе или скраббере — таймер не идёт. */
     private var barInteracting = false
+
+    /** Выбор локального файла: регистрация обязана быть до onStart. */
+    private val pickLocalFile = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                requireContext().contentResolver.takePersistableUriPermission(
+                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            } catch (e: Throwable) {}
+            val name = LocalPlayerFragment.displayName(requireContext(), uri)
+            (activity as? MainActivity)?.runtime?.let {
+                viewModel.createLocalTab(uri.toString(), name, it)
+            }
+        }
+    }
     /** Активен зум: остальные элементы и жесты заблокированы. */
     private var zoomActive = false
     private var zoomDownX = 0f
@@ -345,23 +362,11 @@ class MainFragment : Fragment() {
             forcePortraitIfFsLandscape()
             (requireActivity() as? MainActivity)?.createNewTab()
         }
-        // «папка»: сразу системный выбор файла, без промежуточного списка
-        val pickLocalFile = registerForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
-        ) { uri ->
-            if (uri != null) {
-                try {
-                    requireContext().contentResolver.takePersistableUriPermission(
-                        uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
-                    )
-                } catch (e: Throwable) {}
-                val name = LocalPlayerFragment.displayName(requireContext(), uri)
-                (activity as? MainActivity)?.runtime?.let { viewModel.createLocalTab(uri.toString(), name, it) }
-            }
-        }
+        // «папка»: сразу системный выбор файла (лаунчер зарегистрирован в поле класса)
         content.findViewById<ImageButton>(R.id.localFilesButton)?.setOnClickListener {
             pickLocalFile.launch(arrayOf("video/*"))
         }
+
         content.findViewById<ImageButton>(R.id.localFilesButton)?.setOnLongClickListener { false }
         content.findViewById<ImageButton>(R.id.localFilesButton)?.setTag(0)
         content.findViewById<ImageButton>(R.id.localFilesButton)?.setOnClickListener {
