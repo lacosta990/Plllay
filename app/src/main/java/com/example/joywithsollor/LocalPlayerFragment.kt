@@ -255,13 +255,16 @@ class LocalPlayerFragment : Fragment() {
     }
 
     /** Повторное открытие файла в уже существующем экране (без пересоздания). */
-    fun openUri(uri: android.net.Uri) {
+    fun openUri(uri: android.net.Uri) { openUri(uri, false) }
+
+    /** autoplay=false — только показать кадр, без запуска звука. */
+    fun openUri(uri: android.net.Uri, autoplay: Boolean) {
         val v = view ?: return
         grabbedUri = uri.toString()
-        open(uri.toString(), v)
+        open(uri.toString(), v, autoplay)
     }
 
-    private fun open(uri: String, view: View) {
+    private fun open(uri: String, view: View, autoplay: Boolean = false) {
         // mpv не может читать content:// и /proc/self/fd — копируем во временный файл
         val cacheFile = java.io.File(requireContext().cacheDir,
             "mpv_" + uri.hashCode() + ".mp4")
@@ -276,14 +279,14 @@ class LocalPlayerFragment : Fragment() {
         val path = cacheFile.absolutePath
         SLog.d("MPV", "loadfile path=$path size=${cacheFile.length()}")
         MPVLib.command(arrayOf("stop"))
-        MPVLib.setPropertyBoolean("pause", false)
         MPVLib.command(arrayOf("loadfile", path))
+        MPVLib.setPropertyBoolean("pause", true)
         val saved = requireContext().getSharedPreferences("local_player", 0)
             .getLong("pos_" + uri, 0L)
         if (saved > 0) {
             view.postDelayed({
                 MPVLib.command(arrayOf("seek", (saved / 1000.0).toString(), "absolute", "exact"))
-                MPVLib.setPropertyBoolean("pause", false)
+                MPVLib.setPropertyBoolean("pause", true)
             }, 400L)
         }
     }
