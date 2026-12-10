@@ -1327,6 +1327,7 @@ class MainFragment : Fragment() {
         var host = localHost
         if (host == null) {
             host = android.widget.FrameLayout(requireContext()).apply {
+                id = android.view.View.generateViewId()
                 layoutParams = android.widget.FrameLayout.LayoutParams(
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                     android.view.ViewGroup.LayoutParams.MATCH_PARENT
