@@ -23,7 +23,12 @@ class TabsFragment : Fragment() {
         val add = view.findViewById<FloatingActionButton>(R.id.newTabButton)
 
         val adapter = TabsAdapter(
-            onClick = { pos -> if (pos >= 0) { vm.switchTab(pos); parentFragmentManager.popBackStack() } },
+            onClick = { pos ->
+                if (pos >= 0) {
+                    parentFragmentManager.popBackStack()
+                    view.post { vm.switchTab(pos) }
+                }
+            },
             onClose = { pos -> if (pos >= 0) vm.closeTab(pos) }
         )
         list.layoutManager = LinearLayoutManager(requireContext())

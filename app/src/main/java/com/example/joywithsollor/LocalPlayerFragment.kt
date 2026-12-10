@@ -158,9 +158,7 @@ class LocalPlayerFragment : Fragment() {
             applyBarsOrientation()
         }
         view.findViewById<ImageButton>(R.id.addTabButton)?.setOnClickListener {
-            parentFragmentManager.beginTransaction()
-                .replace(R.id.fragmentContainer, LocalFilesFragment())
-                .addToBackStack(null).commit()
+            (activity as? MainActivity)?.createNewTab()
         }
         view.findViewById<ImageButton>(R.id.localOrient)?.setOnClickListener {
             val act = activity ?: return@setOnClickListener
