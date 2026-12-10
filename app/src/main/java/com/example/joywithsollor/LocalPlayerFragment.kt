@@ -397,12 +397,7 @@ class LocalPlayerFragment : Fragment() {
 
     private fun bindSurface(surface: android.view.Surface) {
         if (surface === boundSurface) return
-        val uri = grabbedUri
-        if (boundSurface != null && uri != null) {
-            runCatching { lastPos = MPVLib.getPropertyDouble("time-pos") ?: lastPos }
-            restartMpv(surface, uri)
-            return
-        }
+        // пересоздание mpv на лету давало нативные краши — не используем
         runCatching { MPVLib.detachSurface() }
         runCatching { MPVLib.attachSurface(surface) }
         runCatching { MPVLib.command(arrayOf("set", "vo", "gpu")) }
