@@ -107,6 +107,7 @@ class MainActivity : AppCompatActivity() {
 
         // Плеер живёт в отдельном контейнере и не уничтожается при смене вкладок.
         playerContainer = android.widget.FrameLayout(this).apply {
+            id = android.view.View.generateViewId()
             layoutParams = android.widget.FrameLayout.LayoutParams(
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT)
@@ -119,11 +120,10 @@ class MainActivity : AppCompatActivity() {
             val tab = viewModel.tabs.value?.getOrNull(idx) ?: return@observe
             val host = playerContainer ?: return@observe
             if (tab.isLocal) {
-                if (host.id == 0) host.id = android.view.View.generateViewId()
                 var lp = supportFragmentManager.findFragmentByTag("lp") as? LocalPlayerFragment
                 if (lp == null) {
                     lp = LocalPlayerFragment.create(android.net.Uri.parse(tab.localUri))
-                    supportFragmentManager.beginTransaction().add(host.id, lp, "lp").commitNowAllowingStateLoss()
+                    supportFragmentManager.beginTransaction().add(host.id, lp, "lp").commitAllowingStateLoss()
                 } else {
                     lp.openUri(android.net.Uri.parse(tab.localUri))
                 }
