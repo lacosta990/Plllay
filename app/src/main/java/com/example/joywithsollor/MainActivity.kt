@@ -104,6 +104,25 @@ class MainActivity : AppCompatActivity() {
         viewModel.initFirstTab(runtime)
         viewModel.onTabsEmpty = { viewModel.createTab(TabsViewModel.HOME_URL, runtime) }
 
+        // Активная локальная вкладка → экран плеера, веб → браузер.
+        viewModel.activeIndex.observe(this) { idx ->
+            val tab = viewModel.tabs.value?.getOrNull(idx) ?: return@observe
+            val current = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
+            if (tab.isLocal) {
+                val tag = "lp_" + tab.id
+                if (current !is LocalPlayerFragment || current.tag != tag) {
+                    supportFragmentManager.beginTransaction()
+                        .replace(R.id.fragmentContainer,
+                            LocalPlayerFragment.create(android.net.Uri.parse(tab.localUri)), tag)
+                        .commitAllowingStateLoss()
+                }
+            } else if (current !is MainFragment) {
+                supportFragmentManager.beginTransaction()
+                    .replace(R.id.fragmentContainer, MainFragment())
+                    .commitAllowingStateLoss()
+            }
+        }
+
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
                 .replace(R.id.fragmentContainer, MainFragment())
