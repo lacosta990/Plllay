@@ -1316,56 +1316,8 @@ class MainFragment : Fragment() {
     }
 
 
-    private var localHost: android.widget.FrameLayout? = null
-
-    /** Показывает экран плеера поверх браузера для локальной вкладки. */
-    private fun showLocalPlayer(tab: Tab) {
-        val root = view ?: return
-        urlBar?.visibility = android.view.View.GONE
-        geckoView?.visibility = android.view.View.GONE
-        scrubberOverlay?.visibility = android.view.View.GONE
-        var host = localHost
-        if (host == null) {
-            host = android.widget.FrameLayout(requireContext()).apply {
-                id = android.view.View.generateViewId()
-                layoutParams = android.widget.FrameLayout.LayoutParams(
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                    android.view.ViewGroup.LayoutParams.MATCH_PARENT
-                )
-            }
-            (root as? android.view.ViewGroup)?.addView(host)
-            localHost = host
-        }
-        host.visibility = android.view.View.VISIBLE
-        val existing = childFragmentManager.findFragmentByTag("lp") as? LocalPlayerFragment
-        if (existing == null) {
-            childFragmentManager.beginTransaction()
-                .replace(host.id, LocalPlayerFragment.create(android.net.Uri.parse(tab.localUri)))
-                .commitNowAllowingStateLoss()
-        } else {
-            existing.openUri(android.net.Uri.parse(tab.localUri))
-        }
-    }
-
-    /** Возврат к браузерному экрану. */
-    private fun hideLocalPlayer() {
-        localHost?.visibility = android.view.View.GONE
-        urlBar?.visibility = android.view.View.VISIBLE
-        geckoView?.visibility = android.view.View.VISIBLE
-        scrubberOverlay?.visibility = android.view.View.VISIBLE
-        (childFragmentManager.findFragmentByTag("lp") as? LocalPlayerFragment)?.let {
-            runCatching { childFragmentManager.beginTransaction().remove(it).commitNowAllowingStateLoss() }
-        }
-    }
-
     private fun bind(index: Int, force: Boolean) {
         val tab = viewModel.tabs.value?.getOrNull(index) ?: return
-        if (tab.isLocal) {
-            showLocalPlayer(tab)
-            return
-        } else {
-            hideLocalPlayer()
-        }
         // Активна ровно одна сессия: текущая. Остальные спят, чтобы не
         // декодировать видео и не слать состояние. Делаем это на каждом
         // bind, иначе после смены вкладки можно остаться с «белой» сессией.
