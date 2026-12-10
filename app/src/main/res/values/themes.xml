@@ -3,6 +3,8 @@
     <style name="Theme.JoyWithSollor" parent="Theme.MaterialComponents.Light.NoActionBar">
         <!-- Status bar color (цвет системного статус-бара сверху) -->
         <item name="android:statusBarColor">#202020</item>
+        <item name="android:windowBackground">#17171A</item>
+        <item name="android:windowIsTranslucent">false</item>
         <!-- Цвет навигационного бара (снизу) -->
         <item name="android:navigationBarColor">#202020</item>
     </style>
