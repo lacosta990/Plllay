@@ -228,9 +228,7 @@ class LocalPlayerFragment : Fragment() {
             }
         }
         view.findViewById<ImageButton>(R.id.localFilesButton).setOnClickListener {
-            parentFragmentManager.beginTransaction()
-                .replace(R.id.fragmentContainer, LocalFilesFragment())
-                .addToBackStack(null).commit()
+            pickLocal.launch(arrayOf("video/*"))
         }
         view.findViewById<ImageButton>(R.id.tabsButton).setOnClickListener {
             parentFragmentManager.beginTransaction()
@@ -372,8 +370,39 @@ class LocalPlayerFragment : Fragment() {
     }
 
 
+    /** Полный перезапуск mpv под новую поверхность (после переключения вкладок). */
+    private fun restartMpv(surface: android.view.Surface, uri: String) {
+        SLog.d("MPV", "restart for new surface")
+        runCatching { MPVLib.command(arrayOf("stop")) }
+        runCatching { MPVLib.detachSurface() }
+        runCatching { MPVLib.destroy() }
+        MPVLib.create(requireContext())
+        MPVLib.setOptionString("vo", "gpu")
+        MPVLib.setOptionString("hwdec", "no")
+        MPVLib.setOptionString("vd-lavc-threads", "4")
+        MPVLib.setOptionString("keep-open", "yes")
+        MPVLib.setOptionString("hr-seek", "yes")
+        MPVLib.setOptionString("hr-seek-framedrop", "no")
+        MPVLib.setOptionString("cache", "yes")
+        MPVLib.setOptionString("demuxer-max-bytes", "256MiB")
+        MPVLib.init()
+        runCatching { MPVLib.attachSurface(surface) }
+        boundSurface = surface
+        MPVLib.command(arrayOf("loadfile", uri))
+        if (lastPos > 0) {
+            MPVLib.command(arrayOf("seek", (lastPos / 1000.0).toString(), "absolute", "exact"))
+        }
+        MPVLib.setPropertyBoolean("pause", true)
+    }
+
     private fun bindSurface(surface: android.view.Surface) {
         if (surface === boundSurface) return
+        val uri = grabbedUri
+        if (boundSurface != null && uri != null) {
+            runCatching { lastPos = MPVLib.getPropertyDouble("time-pos") ?: lastPos }
+            restartMpv(surface, uri)
+            return
+        }
         runCatching { MPVLib.detachSurface() }
         runCatching { MPVLib.attachSurface(surface) }
         runCatching { MPVLib.command(arrayOf("set", "vo", "gpu")) }
