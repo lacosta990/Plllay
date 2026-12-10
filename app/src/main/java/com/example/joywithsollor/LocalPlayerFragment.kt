@@ -25,7 +25,6 @@ class LocalPlayerFragment : Fragment() {
     private var playBtn: ImageButton? = null
     private var started = false
     private var lastPos = 0.0
-    private var mpvLib: dev.jdtech.mpv.MPVLib? = null
 
     private val pickLocal = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
@@ -454,6 +453,8 @@ class LocalPlayerFragment : Fragment() {
     }
 
     companion object {
+        /** Один экземпляр mpv на процесс. */
+        private var mpvLib: dev.jdtech.mpv.MPVLib? = null
         /** Имя файла из content:// для заголовка вкладки. */
         fun displayName(ctx: android.content.Context, uri: android.net.Uri): String {
             return try {
