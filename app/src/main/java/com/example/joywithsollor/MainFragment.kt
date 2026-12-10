@@ -604,7 +604,7 @@ class MainFragment : Fragment() {
 
     /** Иконка кнопки стороны: стрелка указывает, куда уйдёт панель. */
     private fun updateSideIcon() {
-        content?.findViewById<ImageButton>(R.id.scrubberSideButton)?.setImageResource(
+        view?.findViewById<ImageButton>(R.id.scrubberSideButton)?.setImageResource(
             if (barsOnLeft) R.drawable.ic_left_side_24px else R.drawable.ic_right_side_24px
         )
     }
