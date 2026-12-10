@@ -19,7 +19,6 @@ import org.mozilla.geckoview.WebExtensionController
 class MainActivity : AppCompatActivity() {
 
     lateinit var runtime: GeckoRuntime
-    private var playerContainer: android.widget.FrameLayout? = null
     lateinit var viewModel: TabsViewModel
 
     private var sollorPort: WebExtension.Port? = null
@@ -105,33 +104,22 @@ class MainActivity : AppCompatActivity() {
         viewModel.initFirstTab(runtime)
         viewModel.onTabsEmpty = { viewModel.createTab(TabsViewModel.HOME_URL, runtime) }
 
-        // Плеер живёт в отдельном контейнере и не уничтожается при смене вкладок.
-        playerContainer = android.widget.FrameLayout(this).apply {
-            layoutParams = android.widget.FrameLayout.LayoutParams(
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
-                android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-            visibility = android.view.View.GONE
-        }
-        (findViewById<android.view.ViewGroup>(R.id.fragmentContainer)?.parent as? android.view.ViewGroup)
-            ?.addView(playerContainer)
-
+        // Активная локальная вкладка → экран плеера, веб → браузер.
         viewModel.activeIndex.observe(this) { idx ->
             val tab = viewModel.tabs.value?.getOrNull(idx) ?: return@observe
-            val host = playerContainer ?: return@observe
+            val current = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
             if (tab.isLocal) {
-                if (host.id == 0) host.id = android.view.View.generateViewId()
-                var lp = supportFragmentManager.findFragmentByTag("lp") as? LocalPlayerFragment
-                if (lp == null) {
-                    lp = LocalPlayerFragment.create(android.net.Uri.parse(tab.localUri))
-                    supportFragmentManager.beginTransaction().add(host.id, lp, "lp").commitNowAllowingStateLoss()
-                } else {
-                    lp.openUri(android.net.Uri.parse(tab.localUri))
+                val tag = "lp_" + tab.id
+                if (current !is LocalPlayerFragment || current.tag != tag) {
+                    supportFragmentManager.beginTransaction()
+                        .replace(R.id.fragmentContainer,
+                            LocalPlayerFragment.create(android.net.Uri.parse(tab.localUri)), tag)
+                        .commitAllowingStateLoss()
                 }
-                host.visibility = android.view.View.VISIBLE
-                findViewById<android.view.View>(R.id.fragmentContainer)?.visibility = android.view.View.GONE
-            } else {
-                host.visibility = android.view.View.GONE
-                findViewById<android.view.View>(R.id.fragmentContainer)?.visibility = android.view.View.VISIBLE
+            } else if (current !is MainFragment) {
+                supportFragmentManager.beginTransaction()
+                    .replace(R.id.fragmentContainer, MainFragment())
+                    .commitAllowingStateLoss()
             }
         }
 
