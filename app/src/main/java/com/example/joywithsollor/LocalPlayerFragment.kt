@@ -25,7 +25,21 @@ class LocalPlayerFragment : Fragment() {
     private var playBtn: ImageButton? = null
     private var started = false
     private var lastPos = 0.0
+
+    private val pickLocal = registerForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            try {
+                requireContext().contentResolver.takePersistableUriPermission(
+                    uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            } catch (e: Throwable) {}
+            openUri(uri, false)
+        }
+    }
     private var grabbedUri: String? = null
+    private var pendingUri: String? = null
+    private var surfaceReady = false
     private var wasPlaying = false
     private var pendingSeek: Double? = null
     private var seekScheduled = false
@@ -87,6 +101,8 @@ class LocalPlayerFragment : Fragment() {
         tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
                 bindSurface(android.view.Surface(st))
+                surfaceReady = true
+                pendingUri?.let { u -> pendingUri = null; open(u, view, false) }
                 // новая поверхность после мультитаска: vo оживает только с новым loadfile
                 val u = grabbedUri
                 if (u != null) {
@@ -265,6 +281,7 @@ class LocalPlayerFragment : Fragment() {
     }
 
     private fun open(uri: String, view: View, autoplay: Boolean = false) {
+        if (!surfaceReady) { pendingUri = uri; return }
         // mpv не может читать content:// и /proc/self/fd — копируем во временный файл
         val cacheFile = java.io.File(requireContext().cacheDir,
             "mpv_" + uri.hashCode() + ".mp4")
