@@ -367,18 +367,6 @@ class MainFragment : Fragment() {
             pickLocalFile.launch(arrayOf("video/*"))
         }
 
-        content.findViewById<ImageButton>(R.id.localFilesButton)?.setOnLongClickListener { false }
-        content.findViewById<ImageButton>(R.id.localFilesButton)?.setTag(0)
-        content.findViewById<ImageButton>(R.id.localFilesButton)?.setOnClickListener {
-            pickLocalFile.launch(arrayOf("video/*"))
-        }
-        content.findViewById<ImageButton>(R.id.localFilesButton)?.setOnClickListener {
-            forcePortraitIfFsLandscape()
-            parentFragmentManager.beginTransaction()
-                .replace(R.id.fragmentContainer, LocalFilesFragment(), "localFiles")
-                .addToBackStack(null)
-                .commit()
-        }
         tabsButton?.setOnClickListener {
             forcePortraitIfFsLandscape()
             parentFragmentManager.beginTransaction()
@@ -390,6 +378,7 @@ class MainFragment : Fragment() {
             val newSideLeft = !barsOnLeft
             barsOnLeft = newSideLeft
             scrubberView?.sideLeft = newSideLeft
+            updateSideIcon()
             prefs.edit().putBoolean("scrubber_left", newSideLeft).apply()
             // В портрете бары снизу — двигается ТОЛЬКО скраббер
             if (isLandscape) {
@@ -445,6 +434,7 @@ class MainFragment : Fragment() {
 
         barsOnLeft = prefs.getBoolean("scrubber_left", false)
         scrubberView?.sideLeft = barsOnLeft
+        updateSideIcon()
         renderIcons()
 
         scrubberView?.onSeekStart = {
@@ -609,6 +599,14 @@ class MainFragment : Fragment() {
     private fun revealControls(playing: Boolean) {
         revealAll()
         scheduleFadeTimers(playing)
+    }
+
+
+    /** Иконка кнопки стороны: стрелка указывает, куда уйдёт панель. */
+    private fun updateSideIcon() {
+        content?.findViewById<ImageButton>(R.id.scrubberSideButton)?.setImageResource(
+            if (barsOnLeft) R.drawable.ic_left_side_24px else R.drawable.ic_right_side_24px
+        )
     }
 
     private fun updateControlsFade(paused: Boolean?, buffering: Boolean, seeking: Boolean = false) {
