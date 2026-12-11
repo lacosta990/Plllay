@@ -198,7 +198,6 @@ class MainFragment : Fragment() {
 
         geckoView = content.findViewById(R.id.geckoView)
         geckoView?.setBackgroundColor(0xFF17171A.toInt())
-        geckoView?.setBackgroundColor(0xFF17171A.toInt())
         // Скругления веб-контейнера: без тени и elevation
         geckoView?.outlineProvider = object : android.view.ViewOutlineProvider() {
             override fun getOutline(v: android.view.View, outline: android.graphics.Outline) {
@@ -1442,11 +1441,6 @@ class MainFragment : Fragment() {
         }
 
         session.contentDelegate = object : GeckoSession.ContentDelegate {
-            override fun onFirstComposite(s: GeckoSession) {
-                view?.findViewById<android.view.View>(R.id.geckoCurtain)?.visibility =
-                    android.view.View.GONE
-            }
-
             override fun onCrash(s: GeckoSession) {
                 SLog.w(TAG, "content process crashed, reloading tab")
                 crashed = true
