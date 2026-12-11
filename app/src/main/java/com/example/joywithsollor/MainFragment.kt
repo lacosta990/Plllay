@@ -677,6 +677,7 @@ class MainFragment : Fragment() {
 
 
     private fun placeScrubberInFullscreen() {
+        if (!isAdded || view == null) return
         val sv = scrubberView ?: return
         val d = resources.displayMetrics.density
         fun dp(v: Int) = (v * d).toInt()
