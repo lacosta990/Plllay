@@ -41,7 +41,7 @@
                 android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
             <ImageButton android:id="@+id/fsCover" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
-                android:src="@drawable/ic_fit_24px" app:tint="@color/icon_tint"
+                android:src="@drawable/ic_cover_off_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
             <ImageButton android:id="@+id/fsFullscreen" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
@@ -85,7 +85,7 @@
                 android:layout_marginBottom="4dp"/>
             <ImageButton android:id="@+id/controlFit" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
-                android:src="@drawable/ic_fit_24px" app:tint="@color/icon_tint"
+                android:src="@drawable/ic_cover_off_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
             <ImageButton android:id="@+id/controlFullscreen" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"

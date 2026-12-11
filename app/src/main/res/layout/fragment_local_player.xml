@@ -40,7 +40,7 @@
             android:background="@drawable/bg_circle" android:src="@drawable/ic_zoom_24px"
             app:tint="@color/icon_tint" android:scaleType="centerInside"/>
         <ImageButton android:id="@+id/localCover" android:layout_width="48dp" android:layout_height="48dp"
-            android:background="@drawable/bg_circle" android:src="@drawable/ic_fit_24px"
+            android:background="@drawable/bg_circle" android:src="@drawable/ic_cover_off_24px"
             app:tint="@color/icon_tint" android:scaleType="centerInside"/>
         <ImageButton android:id="@+id/localFullscreen" android:layout_width="48dp" android:layout_height="48dp"
             android:background="@drawable/bg_circle" android:src="@drawable/ic_fullscreen_24px"
