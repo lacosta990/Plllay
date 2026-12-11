@@ -1318,6 +1318,14 @@ class MainFragment : Fragment() {
     }
 
 
+    private fun showCurtain() {
+        val v = view ?: return
+        v.findViewById<android.view.View>(R.id.geckoCurtain)?.visibility = android.view.View.VISIBLE
+        v.postDelayed({
+            v.findViewById<android.view.View>(R.id.geckoCurtain)?.visibility = android.view.View.GONE
+        }, 1500L)
+    }
+
     private fun bind(index: Int, force: Boolean) {
         val tab = viewModel.tabs.value?.getOrNull(index) ?: return
         // Активна ровно одна сессия: текущая. Остальные спят, чтобы не
@@ -1334,6 +1342,7 @@ class MainFragment : Fragment() {
                 sendTabCommandToOwner("fullscreen")
             }
             if (isBarsHidden) setBarsStage(0)
+            showCurtain()
             pendingPaused = null
             pendingMuted = null
             mismatchPaused = null
@@ -1486,6 +1495,11 @@ class MainFragment : Fragment() {
         }
 
         session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onFirstComposite(s: GeckoSession) {
+                view?.findViewById<android.view.View>(R.id.geckoCurtain)?.visibility =
+                    android.view.View.GONE
+            }
+
             override fun onTitleChange(s: GeckoSession, title: String?) {
                 val i = viewModel.tabs.value?.indexOfFirst { it.id == tabId } ?: -1
                 if (i >= 0 && !title.isNullOrBlank()) viewModel.updateTabInfo(i, title, null)
