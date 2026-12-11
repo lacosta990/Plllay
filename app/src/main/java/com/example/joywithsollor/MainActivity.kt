@@ -104,28 +104,34 @@ class MainActivity : AppCompatActivity() {
         viewModel.initFirstTab(runtime)
         viewModel.onTabsEmpty = { viewModel.createTab(TabsViewModel.HOME_URL, runtime) }
 
-        // Активная локальная вкладка → экран плеера, веб → браузер.
+        // Постоянные экраны: веб живёт всегда, плеер добавляется один раз и скрывается.
         viewModel.activeIndex.observe(this) { idx ->
             val tab = viewModel.tabs.value?.getOrNull(idx) ?: return@observe
-            val current = supportFragmentManager.findFragmentById(R.id.fragmentContainer)
+            val fm = supportFragmentManager
+            val web = fm.findFragmentByTag("web") as? MainFragment
+            var lp = fm.findFragmentByTag("lp") as? LocalPlayerFragment
             if (tab.isLocal) {
-                val tag = "lp_" + tab.id
-                if (current !is LocalPlayerFragment || current.tag != tag) {
-                    supportFragmentManager.beginTransaction()
-                        .replace(R.id.fragmentContainer,
-                            LocalPlayerFragment.create(android.net.Uri.parse(tab.localUri)), tag)
-                        .commitAllowingStateLoss()
+                if (lp == null) {
+                    lp = LocalPlayerFragment.create(android.net.Uri.parse(tab.localUri))
+                    fm.beginTransaction().add(R.id.fragmentContainer, lp, "lp").commitNowAllowingStateLoss()
+                } else {
+                    lp.openUri(android.net.Uri.parse(tab.localUri), false)
                 }
-            } else if (current !is MainFragment) {
-                supportFragmentManager.beginTransaction()
-                    .replace(R.id.fragmentContainer, MainFragment())
-                    .commitAllowingStateLoss()
+                fm.beginTransaction().apply {
+                    web?.let { hide(it) }
+                    show(lp)
+                }.commitAllowingStateLoss()
+            } else {
+                fm.beginTransaction().apply {
+                    lp?.let { hide(it) }
+                    web?.let { show(it) }
+                }.commitAllowingStateLoss()
             }
         }
 
         if (savedInstanceState == null) {
             supportFragmentManager.beginTransaction()
-                .replace(R.id.fragmentContainer, MainFragment())
+                .replace(R.id.fragmentContainer, MainFragment(), "web")
                 .commit()
         }
 
