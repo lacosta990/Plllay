@@ -14,6 +14,9 @@
         <org.mozilla.geckoview.GeckoView android:id="@+id/geckoView"
             android:layout_width="match_parent" android:layout_height="match_parent"
             android:background="#202020"/>
+        <View android:id="@+id/geckoCurtain"
+            android:layout_width="match_parent" android:layout_height="match_parent"
+            android:background="#17171A"/>
     <FrameLayout android:id="@+id/scrubberOverlay" android:layout_width="match_parent"
         android:layout_height="match_parent" android:visibility="gone">
 

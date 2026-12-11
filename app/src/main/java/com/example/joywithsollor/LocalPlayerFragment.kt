@@ -25,6 +25,7 @@ class LocalPlayerFragment : Fragment() {
     private var playBtn: ImageButton? = null
     private var started = false
     private var lastPos = 0.0
+    private var pendingSeekPos = 0.0
 
     private val pickLocal = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
@@ -80,7 +81,15 @@ class LocalPlayerFragment : Fragment() {
                 SLog.d("MPV", "event type=$type")
             }
             override fun eventProperty(property: String, value: Long) {
-                if (property == "duration") durationMs = value * 1000.0
+                if (property == "duration") {
+                    durationMs = value * 1000.0
+                    if (pendingSeekPos > 0 && durationMs > 0) {
+                        val t = pendingSeekPos
+                        pendingSeekPos = 0.0
+                        SLog.d("MPV", "seek saved pos -> $t")
+                        mpvLib?.command(arrayOf("seek", t.toString(), "absolute", "exact"))
+                    }
+                }
             }
             override fun eventProperty(property: String, value: Double) {
                 if (property == "time-pos" && durationMs > 0) {
@@ -299,10 +308,7 @@ class LocalPlayerFragment : Fragment() {
         val saved = requireContext().getSharedPreferences("local_player", 0)
             .getLong("pos_" + uri, 0L)
         if (saved > 0) {
-            view.postDelayed({
-                mpvLib?.command(arrayOf("seek", (saved / 1000.0).toString(), "absolute", "exact"))
-                mpvLib?.setPropertyBoolean("pause", true)
-            }, 400L)
+            pendingSeekPos = saved / 1000.0
         }
     }
 
@@ -389,9 +395,7 @@ class LocalPlayerFragment : Fragment() {
         runCatching { mpvLib?.attachSurface(surface) }
         boundSurface = surface
         mpvLib?.command(arrayOf("loadfile", uri))
-        if (lastPos > 0) {
-            mpvLib?.command(arrayOf("seek", (lastPos / 1000.0).toString(), "absolute", "exact"))
-        }
+
         mpvLib?.setPropertyBoolean("pause", true)
     }
 
