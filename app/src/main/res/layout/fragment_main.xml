@@ -47,7 +47,7 @@
                 android:inputType="textUri" android:imeOptions="actionGo"
                 android:background="@drawable/rounded_edittext"
                 android:textColor="#FFFFFF" android:textColorHint="#888888"
-                android:paddingStart="12dp" android:paddingEnd="12dp"
+                android:paddingStart="18dp" android:paddingEnd="18dp"
                 android:paddingTop="0dp" android:paddingBottom="0dp"
                 android:gravity="center_vertical" android:maxLines="1"/>
         </LinearLayout>
@@ -59,7 +59,7 @@
         <LinearLayout android:id="@+id/controlBar" android:layout_width="match_parent"
             android:layout_height="64dp" android:orientation="horizontal"
             android:background="#17171A"
-            android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp"
+            android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp"
             android:visibility="gone">
             <ImageButton android:id="@+id/controlPlay" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
