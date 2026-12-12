@@ -973,6 +973,24 @@ class MainFragment : Fragment() {
             view?.postDelayed({ if (isPageFullscreen) placeScrubberInFullscreen() }, 250)
         } else renderOverlays()
         view?.post { pulseGeckoResize() }
+        if (!fs) restoreAfterFullscreen()
+    }
+
+    /** Выход из фулскрина: вернуть cover, раскладку и метрики портрета. */
+    private fun restoreAfterFullscreen() {
+        isBarsHidden = false
+        setBarsStage(0)
+        val cover = prefs.getBoolean("cover", false)
+        sendVideo(if (cover) "cover_on" else "cover_off")
+        view?.post {
+            applyBars()
+            pulseGeckoResize()
+        }
+        view?.postDelayed({
+            applyBars()
+            renderOverlays()
+            pulseGeckoResize()
+        }, 300L)
     }
 
     /** Ландскейп вверх ногами: зеркалим колонки, чтобы бары были под другую руку. */
