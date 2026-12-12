@@ -135,6 +135,8 @@ class MainActivity : AppCompatActivity() {
                 .commit()
         }
 
+        logRoundedCorners()
+
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (supportFragmentManager.backStackEntryCount > 0) {
@@ -185,6 +187,24 @@ class MainActivity : AppCompatActivity() {
                 }
                 ext.setMessageDelegate(msgDelegate, "browser")
             }, { error -> Log.e(TAG, "Extension error: ${error?.message}") })
+    }
+
+    /** Логирует системные радиусы скруглений экрана и инсеты (для диагностики углов). */
+    private fun logRoundedCorners() {
+        if (android.os.Build.VERSION.SDK_INT < 31) { SLog.d(TAG, "[INSETS] rounded corners: API < 31"); return }
+        val v = window.decorView
+        v.post {
+            val ins = v.rootWindowInsets ?: return@post
+            fun r(t: Int): Float = try {
+                val c = ins.getRoundedCorner(t) ?: return -1f
+                c.radius.toFloat()
+            } catch (e: Throwable) { -1f }
+            SLog.d(TAG, "[INSETS] rounded TL=${r(android.view.RoundedCorner.POSITION_TOP_LEFT)} " +
+                    "TR=${r(android.view.RoundedCorner.POSITION_TOP_RIGHT)} " +
+                    "BL=${r(android.view.RoundedCorner.POSITION_BOTTOM_LEFT)} " +
+                    "BR=${r(android.view.RoundedCorner.POSITION_BOTTOM_RIGHT)} " +
+                    "decor=${v.width}x${v.height} density=${resources.displayMetrics.density}")
+        }
     }
 
     private fun handlePortMessage(message: Any) {
