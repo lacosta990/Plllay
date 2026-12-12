@@ -359,6 +359,8 @@ class LocalPlayerFragment : Fragment() {
         requireContext().getSharedPreferences("local_player", 0).edit()
             .putLong("pos_" + uri, (lastPos * 1000).toLong()).apply()
         runCatching { mpvLib?.command(arrayOf("stop")) }
+        pendingUri = uri
+        surfaceReady = false
         parentFragmentManager.beginTransaction()
             .detach(this).attach(this).commitAllowingStateLoss()
     }
