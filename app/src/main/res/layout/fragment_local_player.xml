@@ -52,8 +52,8 @@
 
     <LinearLayout android:id="@+id/localNavBar"
         android:layout_width="match_parent" android:layout_height="64dp"
-        android:orientation="horizontal" android:background="#17171A"
-        android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp">
+        android:orientation="horizontal" android:gravity="center_vertical"
+        android:background="#17171A" android:paddingStart="4dp" android:paddingEnd="4dp">
         <ImageButton android:id="@+id/scrubberSideButton" android:layout_width="48dp"
             android:layout_height="48dp" android:background="@drawable/bg_circle"
             android:src="@drawable/ic_swap_24px" app:tint="@color/icon_tint"
@@ -75,11 +75,11 @@
             android:layout_height="48dp" android:background="@drawable/bg_circle"
             android:src="@drawable/ic_add_24px" app:tint="@color/icon_tint"
             android:scaleType="centerInside"/>
-        <ImageButton android:id="@+id/localFilesButton" android:layout_width="48dp"
+        <ImageButton android:id="@+id/tabsButton" android:layout_width="48dp"
             android:layout_height="48dp" android:background="@drawable/bg_circle"
             android:src="@drawable/tab_24px" app:tint="@color/icon_tint"
             android:scaleType="centerInside"/>
-        <ImageButton android:id="@+id/tabsButton" android:layout_width="48dp"
+        <ImageButton android:id="@+id/localFilesButton" android:layout_width="48dp"
             android:layout_height="48dp" android:background="@drawable/bg_circle"
             android:src="@drawable/ic_folder_video_24px" app:tint="@color/icon_tint"
             android:scaleType="centerInside"/>

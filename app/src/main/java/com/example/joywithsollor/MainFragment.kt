@@ -1467,7 +1467,7 @@ class MainFragment : Fragment() {
                 crashed = !success
                 view?.post {
                     reloadButton?.setImageResource(
-                        if (success) R.drawable.ic_download_24px else R.drawable.ic_refresh_24px
+                        R.drawable.ic_refresh_24px
                     )
                 }
                 updateBack()
