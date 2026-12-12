@@ -127,7 +127,10 @@ class LocalPlayerFragment : Fragment() {
                     open(uri, view)
                 }
             }
-            override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {}
+            override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                SLog.d("MPV", "texture resized to ${w}x${h} -> reload")
+                view?.post { reloadForNewSurfaceSize() }
+            }
             override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
                 runCatching { lastPos = mpvLib?.getPropertyDouble("time-pos") ?: 0.0 }
                 return true
