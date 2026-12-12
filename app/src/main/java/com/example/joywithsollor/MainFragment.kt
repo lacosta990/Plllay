@@ -956,10 +956,6 @@ class MainFragment : Fragment() {
         logUi("fullscreen=$fs")
         sendVideo(if (fs) "hide_player_ui" else "show_player_ui")
         fsEnteredAt = if (fs) System.currentTimeMillis() else 0L
-        // Вход в фулскрин — ландскейп, выход — портрет (как в браузере).
-        requireActivity().requestedOrientation =
-            if (fs) android.content.pm.ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-            else android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         onFullscreenChanged(fs)
         applyBars()
         // После смены баров размер вью меняется — просим пересчитать разметку,
