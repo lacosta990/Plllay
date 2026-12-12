@@ -349,6 +349,19 @@ class LocalPlayerFragment : Fragment() {
         root.requestLayout()
     }
 
+    /** После смены ориентации mpv теряет размер поверхности — перезапускаем файл. */
+    private fun reloadForNewSurfaceSize() {
+        val u = grabbedUri ?: return
+        runCatching { lastPos = mpvLib?.getPropertyDouble("time-pos") ?: lastPos }
+        runCatching { mpvLib?.command(arrayOf("stop")) }
+        val tv = view?.findViewById<TextureView>(R.id.mpvSurface)
+        val st = tv?.surfaceTexture
+        if (st != null) bindSurface(android.view.Surface(st))
+        pendingSeekPos = lastPos
+        mpvLib?.command(arrayOf("loadfile", u))
+        mpvLib?.setPropertyBoolean("pause", true)
+    }
+
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
         // SurfaceView нужно пересоздать под новый размер, иначе видео остаётся маленьким
@@ -356,6 +369,7 @@ class LocalPlayerFragment : Fragment() {
             val tv2 = view?.findViewById<TextureView>(R.id.mpvSurface)
             tv2?.requestLayout()
             applyBarsOrientation()
+            view?.postDelayed({ reloadForNewSurfaceSize() }, 250L)
             val st = tv2?.surfaceTexture
             if (st != null) {
                 runCatching { bindSurface(android.view.Surface(st)) }
