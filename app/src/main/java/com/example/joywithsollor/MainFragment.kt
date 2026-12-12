@@ -1128,6 +1128,16 @@ class MainFragment : Fragment() {
 
     /** Вход/выход из фулскрина: включаем cover, на выходе возвращаем как было. */
     private fun onFullscreenChanged(fs: Boolean) {
+        // В фулскрине разрешаем контенту заходить в область выреза (камеры/статусбара),
+        // иначе окно сжимается и видео не доходит до края экрана.
+        runCatching {
+            val act = requireActivity()
+            val attrs = act.window.attributes
+            attrs.layoutInDisplayCutoutMode =
+                if (fs) android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+                else android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_DEFAULT
+            act.window.attributes = attrs
+        }
         if (fs) {
             if (coverBeforeFullscreen == null) {
                 coverBeforeFullscreen = prefs.getBoolean("cover", false)
