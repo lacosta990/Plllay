@@ -38,6 +38,7 @@
         <!-- Строка адреса: 48dp, без нижнего паддинга, поле во всю высоту -->
         <LinearLayout android:id="@+id/urlBar" android:layout_width="match_parent"
             android:layout_height="64dp" android:orientation="horizontal"
+            android:paddingTop="18dp" android:paddingBottom="2dp"
             android:background="#17171A"
             android:gravity="center_vertical"
             android:paddingStart="8dp" android:paddingEnd="8dp" android:paddingTop="0dp"
