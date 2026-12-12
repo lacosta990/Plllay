@@ -955,6 +955,8 @@ class MainFragment : Fragment() {
         mismatchMuted = null
         logUi("fullscreen=$fs")
         sendVideo(if (fs) "hide_player_ui" else "show_player_ui")
+        // При выходе просим САМУ СТРАНИЦУ выйти из фулскрина (иначе видео остаётся развёрнутым)
+        if (!fs) sendVideo("fullscreen")
         fsEnteredAt = if (fs) System.currentTimeMillis() else 0L
         onFullscreenChanged(fs)
         applyBars()
