@@ -1530,6 +1530,11 @@ class MainFragment : Fragment() {
         }
 
         session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onFullScreen(s: GeckoSession, fullScreen: Boolean) {
+                // Нативный сигнал GeckoView: не зависим от того, какое событие шлёт сайт
+                view?.post { setPageFullscreen(fullScreen) }
+            }
+
             override fun onFirstComposite(s: GeckoSession) {
                 view?.findViewById<android.view.View>(R.id.geckoCurtain)?.visibility =
                     android.view.View.GONE

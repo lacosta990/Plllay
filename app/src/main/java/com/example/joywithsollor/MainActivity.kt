@@ -207,6 +207,18 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Назад из локального видео: вернуться на веб-вкладку (или создать домашнюю). */
+    fun backFromLocal() {
+        val tabs = viewModel.tabs.value.orEmpty()
+        val idx = viewModel.activeIndex.value ?: 0
+        val web = tabs.indexOfLast { !it.isLocal }
+        if (web >= 0) {
+            viewModel.switchTab(web)
+        } else {
+            viewModel.createTab(TabsViewModel.HOME_URL, runtime)
+        }
+    }
+
     private fun handlePortMessage(message: Any) {
         val json = when (message) {
             is JSONObject -> message

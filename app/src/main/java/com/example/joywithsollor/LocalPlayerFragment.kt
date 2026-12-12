@@ -228,8 +228,9 @@ class LocalPlayerFragment : Fragment() {
                     applyBarsOrientation()
                 }
             } else {
-                // stop on back: иначе звук продолжает играть при скрытом экране
                 runCatching { mpvLib?.command(arrayOf("stop")) }
+                (activity as? MainActivity)?.backFromLocal()
+                return@setOnClickListener
                 val fm = parentFragmentManager
                 fm.beginTransaction().hide(this).commit()
                 val files = fm.findFragmentByTag("localFiles")
