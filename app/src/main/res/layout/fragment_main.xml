@@ -99,7 +99,7 @@
                 android:scaleType="centerInside" android:contentDescription="Scrubber side"/>
             <ImageButton android:id="@+id/reloadScriptsButton" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
-                android:src="@drawable/ic_download_24px" app:tint="@color/icon_tint"
+                android:src="@drawable/ic_refresh_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside" android:contentDescription="Reload scripts"/>
             <ImageButton android:id="@+id/barsToggleButton" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
@@ -115,14 +115,14 @@
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
                 android:src="@drawable/ic_add_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside" android:contentDescription="New tab"/>
-<ImageButton android:id="@+id/localFilesButton" android:layout_width="48dp"
-                android:layout_height="48dp" android:background="@drawable/bg_circle"
-                android:src="@drawable/ic_folder_video_24px" app:tint="@color/icon_tint"
-                android:scaleType="centerInside"/>
-                        <ImageButton android:id="@+id/tabsButton" android:layout_width="48dp"
+                        <ImageButton android:id="@+id/localFilesButton" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
                 android:src="@drawable/tab_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside" android:contentDescription="Tabs"/>
+<ImageButton android:id="@+id/tabsButton" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="@drawable/bg_circle"
+                android:src="@drawable/ic_folder_video_24px" app:tint="@color/icon_tint"
+                android:scaleType="centerInside"/>
         </LinearLayout>
     </LinearLayout>
 

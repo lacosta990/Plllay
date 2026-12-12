@@ -394,27 +394,23 @@ class MainFragment : Fragment() {
             (requireActivity() as? MainActivity)?.toggleScrubberSide()
         }
         reloadButton?.setOnLongClickListener {
-            val activity = requireActivity() as? MainActivity
-            val idx = viewModel.activeIndex.value ?: 0
-            if (activity != null && viewModel.recreateTab(idx, activity.runtime)) {
-                boundSession = null
-                bind(idx, true)
-                SLog.d(TAG, "tab recreated")
-            }
+            // долгое нажатие — скачать/обновить скрипты
+            if ((requireActivity() as? MainActivity)?.reloadScripts() != true)
+                SLog.w(TAG, "extension not ready")
             true
         }
         reloadButton?.setOnClickListener {
-            if (crashed) {
-                val activity = requireActivity() as? MainActivity
-                val idx = viewModel.activeIndex.value ?: 0
-                if (activity != null && viewModel.recreateTab(idx, activity.runtime)) {
+            // короткое нажатие — обновить страницу, даже если она упала
+            val activity = requireActivity() as? MainActivity ?: return@setOnClickListener
+            val idx = viewModel.activeIndex.value ?: 0
+            if (crashed || boundSession == null) {
+                if (viewModel.recreateTab(idx, activity.runtime)) {
                     boundSession = null
                     bind(idx, true)
                 }
-                return@setOnClickListener
+            } else {
+                boundSession?.reload()
             }
-            if ((requireActivity() as? MainActivity)?.reloadScripts() != true)
-                SLog.w(TAG, "extension not ready")
         }
         barsToggleButton?.setOnClickListener { setBarsStage(1) }
         barsRestoreButton?.setOnClickListener { setBarsStage(0) }
