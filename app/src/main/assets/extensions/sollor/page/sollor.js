@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.4';
+window.__sollorLoaded = '11.5';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -2709,7 +2709,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   }
 
   // Выход из фулскрина любым способом: возвращаем родной интерфейс
-  document.addEventListener('fullscreenchange', function () {
+  function onFsChange() {
     try {
       const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
       if (!fsEl) {
@@ -2746,7 +2746,11 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: true } }));
       }
     } catch (e) {}
-  }, true);
+  }
+  document.addEventListener('fullscreenchange', onFsChange, true);
+  document.addEventListener('webkitfullscreenchange', onFsChange, true);
+  document.addEventListener('mozfullscreenchange', onFsChange, true);
+
 
   // Тап по странице в фулскрине — сообщаем приложению
   document.addEventListener('click', function () {
