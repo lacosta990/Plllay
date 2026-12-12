@@ -423,7 +423,16 @@ class MainFragment : Fragment() {
         controlRewind?.setOnClickListener { SLog.d(TAG, "tap rewind"); sendVideo("rewind") }
         controlForward?.setOnClickListener { SLog.d(TAG, "tap forward"); sendVideo("forward") }
         controlMute?.setOnClickListener { SLog.d(TAG, "tap mute"); sendVideo("mute") }
-        controlFullscreen?.setOnClickListener { SLog.d(TAG, "tap fullscreen"); sendVideo("fullscreen") }
+        controlFullscreen?.setOnClickListener {
+            SLog.d(TAG, "tap fullscreen (native)")
+            if (!isPageFullscreen) {
+                sendVideoWithValue("fake_fullscreen", 1f)
+                setPageFullscreen(true)
+            } else {
+                sendVideoWithValue("fake_fullscreen", 0f)
+                setPageFullscreen(false)
+            }
+        }
         controlFit?.setOnClickListener {
             val now = !prefs.getBoolean("cover", false)
             prefs.edit().putBoolean("cover", now).apply()
@@ -1528,6 +1537,11 @@ class MainFragment : Fragment() {
             requireActivity().requestedOrientation =
                 android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
         }
+    }
+
+    private fun sendVideoWithValue(action: String, value: Float) {
+        val act = activity as? MainActivity ?: return
+        act.sendTabCommand(action, value, ownerTabId, ownerFrameId)
     }
 
     private fun sendVideo(action: String) {

@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.3';
+window.__sollorLoaded = '11.4';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1415,6 +1415,46 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           } catch (e) {}
           return { ok: true };
         }
+        case 'fake_fullscreen': {
+          try {
+            const on = value === true || value === 1;
+            let v = __sollorOwnerVideo;
+            if (!v) {
+              const all = deepQuery('video');
+              let best = 0;
+              for (let i = 0; i < all.length; i++) {
+                const r = all[i].getBoundingClientRect();
+                const a = r.width * r.height;
+                if (a > best) { best = a; v = all[i]; }
+              }
+            }
+            if (v) {
+              let box = v.parentElement;
+              for (let k = 0; k < 3 && box && box.parentElement; k++) {
+                const r = box.getBoundingClientRect();
+                if (r.width >= window.innerWidth * 0.6) break;
+                box = box.parentElement;
+              }
+              box = box || v;
+              if (on) {
+                v.__sollorFakeFs = box.getAttribute('style') || '';
+                box.style.position = 'fixed';
+                box.style.left = '0';
+                box.style.top = '0';
+                box.style.width = '100%';
+                box.style.height = '100%';
+                box.style.zIndex = '2147483000';
+                box.style.background = '#000';
+              } else if (v.__sollorFakeFs !== undefined) {
+                box.setAttribute('style', v.__sollorFakeFs);
+                v.__sollorFakeFs = undefined;
+              }
+            }
+            sLog('fake_fullscreen=' + on);
+          } catch (e) {}
+          return { ok: true };
+        }
+
         case 'probe': {
           probeOverlay();
           return { ok: true };
@@ -2698,8 +2738,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
                  ' restored=' + restoredCount);
           }
         } catch (e) {}
+        sLog('FS_EVENT false');
         document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: false } }));
       } else {
+        sLog('FS_EVENT true ' + (fsEl && fsEl.tagName));
         // Вход в фулскрин: раньше событие не отправлялось вовсе
         document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: true } }));
       }
