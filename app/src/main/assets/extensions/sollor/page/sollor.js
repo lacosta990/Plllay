@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.5';
+window.__sollorLoaded = '11.6';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -31,6 +31,20 @@ var SOLLOR_LOG_MAX = 80;
 
 window.__sollorLog = [];
 (function () {
+  // Диагностика видео: ошибки источников и остановки воспроизведения
+  try {
+    document.addEventListener('error', function (e) {
+      const t = e.target;
+      if (t && t.tagName === 'VIDEO') {
+        const err = t.error;
+        sLog('MEDIA_ERROR code=' + (err ? err.code : '?') +
+             ' msg=' + (err ? err.message : '?') +
+             ' net=' + t.networkState + ' ready=' + t.readyState +
+             ' src=' + (t.currentSrc || '').slice(0, 120));
+      }
+    }, true);
+  } catch (e) {}
+
   'use strict';
   var panel = null, listEl = null;
 
