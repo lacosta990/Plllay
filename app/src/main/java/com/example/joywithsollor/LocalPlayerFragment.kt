@@ -26,6 +26,7 @@ class LocalPlayerFragment : Fragment() {
     private var started = false
     private var lastPos = 0.0
     private var pendingSeekPos = 0.0
+    private var resumeAfterReattach = false
 
     private val pickLocal = registerForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
@@ -111,7 +112,14 @@ class LocalPlayerFragment : Fragment() {
             override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
                 bindSurface(android.view.Surface(st))
                 surfaceReady = true
-                pendingUri?.let { u -> pendingUri = null; open(u, view, false) }
+                pendingUri?.let { u ->
+                    pendingUri = null
+                    open(u, view, resumeAfterReattach)
+                    if (resumeAfterReattach) {
+                        mpvLib?.setPropertyBoolean("pause", false)
+                        resumeAfterReattach = false
+                    }
+                }
                 // новая поверхность после мультитаска: vo оживает только с новым loadfile
                 val u = grabbedUri
                 if (u != null) {
@@ -355,6 +363,7 @@ class LocalPlayerFragment : Fragment() {
     /** Пересоздаёт вью, чтобы TextureView получила новый размер после поворота. */
     private fun reattachForSize() {
         val uri = grabbedUri ?: arguments?.getString(ARG_URI) ?: return
+        resumeAfterReattach = (mpvLib?.getPropertyBoolean("pause") ?: true) == false
         runCatching { lastPos = mpvLib?.getPropertyDouble("time-pos") ?: lastPos }
         requireContext().getSharedPreferences("local_player", 0).edit()
             .putLong("pos_" + uri, (lastPos * 1000).toLong()).apply()
