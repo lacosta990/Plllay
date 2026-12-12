@@ -1127,6 +1127,14 @@ class MainFragment : Fragment() {
     }
 
     /** Вход/выход из фулскрина: включаем cover, на выходе возвращаем как было. */
+    /** Выход из фулскрина с возвратом в портрет (если остались в ландскейпе). */
+    private fun exitFullscreenToPortrait() {
+        runCatching {
+            requireActivity().requestedOrientation =
+                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+    }
+
     private fun onFullscreenChanged(fs: Boolean) {
         // В фулскрине разрешаем контенту заходить в область выреза (камеры/статусбара),
         // иначе окно сжимается и видео не доходит до края экрана.
@@ -1532,7 +1540,10 @@ class MainFragment : Fragment() {
         session.contentDelegate = object : GeckoSession.ContentDelegate {
             override fun onFullScreen(s: GeckoSession, fullScreen: Boolean) {
                 // Нативный сигнал GeckoView: не зависим от того, какое событие шлёт сайт
-                view?.post { setPageFullscreen(fullScreen) }
+                view?.post {
+                    setPageFullscreen(fullScreen)
+                    if (!fullScreen && isLandscape) exitFullscreenToPortrait()
+                }
             }
 
             override fun onFirstComposite(s: GeckoSession) {
