@@ -938,10 +938,8 @@ class MainFragment : Fragment() {
         }, 150)
         if (isPageFullscreen == fs) return
         if (!fs && isLandscape) {
-            // Сначала просим СТРАНИЦУ выйти из фулскрина, затем возвращаем портрет;
-            // обычные бары применим уже после поворота
+            // Сначала возвращаем портрет; обычные бары применим уже после поворота
             pendingExitFullscreen = true
-            sendVideo("fullscreen")
             exitFullscreenToPortrait()
             return
         }
