@@ -121,6 +121,7 @@ class MainFragment : Fragment() {
     private var backCallback: OnBackPressedCallback? = null
 
     private var isPageFullscreen = false
+    private var pendingExitFullscreen = false
     private var fsEnteredAt: Long = 0L
     private var isBarsHidden = false
     private var controlsFaded = false
@@ -943,6 +944,13 @@ class MainFragment : Fragment() {
             setBarsStage(0)
         }
         isPageFullscreen = fs
+        // Выход из ландскейп-фулскрина: сначала возвращаем портрет,
+        // иначе на кадр виден «обычный ландскейп» без controlBar.
+        if (!fs && isLandscape) {
+            pendingExitFullscreen = true
+            exitFullscreenToPortrait()
+            return
+        }
         iconsInit = false
         // На входе в фулскрин доверяем странице: оптимистичные ожидания стары
         pendingPaused = null
