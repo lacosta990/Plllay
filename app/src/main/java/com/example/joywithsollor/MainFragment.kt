@@ -121,6 +121,7 @@ class MainFragment : Fragment() {
     private var backCallback: OnBackPressedCallback? = null
 
     private var isPageFullscreen = false
+    private var pendingExitFullscreen = false
     private var fsEnteredAt: Long = 0L
     private var isBarsHidden = false
     private var controlsFaded = false
@@ -936,6 +937,12 @@ class MainFragment : Fragment() {
             if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays()
         }, 150)
         if (isPageFullscreen == fs) return
+        if (!fs && isLandscape) {
+            // Сначала возвращаем портрет; обычные бары применим уже после поворота
+            pendingExitFullscreen = true
+            exitFullscreenToPortrait()
+            return
+        }
         // Выход из фулскрина в clear view должен возвращать ОБЫЧНЫЙ режим,
         // а не «clear view без фулскрина».
         if (!fs && isBarsHidden) {
