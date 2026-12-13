@@ -286,7 +286,7 @@ class MainFragment : Fragment() {
         // Любое изменение размеров области видео → пересчёт оверлея.
         // Единственный надёжный триггер: не зависит от списка событий.
         urlBar?.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or_, ob ->
-            if (l != ol || t != ot || r != or_ || b != ob) placeScrubberInFullscreen()
+            if (l != ol || t != ot || r != or_ || b != ob) applyOverlayLayout()
         }
         // разметка новая — прошлый кэш иконок недействителен
         lastIconState = null
@@ -386,7 +386,7 @@ class MainFragment : Fragment() {
                 // направление меняем ВНУТРИ анимации, иначе раскладка прыгает сразу
                 animateBarsToSide(newSideLeft)
             } else {
-                placeScrubberInFullscreen()
+                applyOverlayLayout()
             }
             applyFsOverlay()
         applyControlTint()
@@ -682,7 +682,7 @@ class MainFragment : Fragment() {
     /** Скраббер в фулскрине: учитываем ширину видимых колонок (бар/навбар). */
 
 
-    private fun placeScrubberInFullscreen() {
+    private fun applyOverlayLayout() {
         if (!isAdded || view == null) return
         val sv = scrubberView ?: return
         val d = resources.displayMetrics.density
@@ -926,48 +926,25 @@ class MainFragment : Fragment() {
 
     /** Полноэкранное состояние пришло со страницы (или от Gecko). */
     fun setPageFullscreen(fs: Boolean) {
-        if (isPageFullscreen) {
-            placeScrubberInFullscreen()
-            view?.post { placeScrubberInFullscreen() }
-            view?.postDelayed({ if (isPageFullscreen) placeScrubberInFullscreen() }, 250)
-        } else renderOverlays()
-        overlaysShowAt = System.currentTimeMillis() + 140
-        view?.postDelayed({
-            if (isPageFullscreen) placeScrubberInFullscreen() else renderOverlays()
-        }, 150)
         if (isPageFullscreen == fs) return
-        // Выход из фулскрина в clear view должен возвращать ОБЫЧНЫЙ режим,
-        // а не «clear view без фулскрина».
+        // Выход из фулскрина в clear view должен возвращать ОБЫЧНЫЙ режим.
         if (!fs && isBarsHidden) {
             isBarsHidden = false
-            setBarsStage(0)
         }
         isPageFullscreen = fs
         iconsInit = false
-        // На входе в фулскрин доверяем странице: оптимистичные ожидания стары
         pendingPaused = null
         pendingMuted = null
         mismatchPaused = null
         mismatchMuted = null
         logUi("fullscreen=$fs")
         sendVideo(if (fs) "hide_player_ui" else "show_player_ui")
-        // При выходе просим САМУ СТРАНИЦУ выйти из фулскрина (иначе видео остаётся развёрнутым)
         if (!fs) sendVideo("fullscreen")
         fsEnteredAt = if (fs) System.currentTimeMillis() else 0L
         onFullscreenChanged(fs)
         applyBars()
-        // После смены баров размер вью меняется — просим пересчитать разметку,
-        // иначе на первом входе контейнер остаётся смещённым.
-        // Размер контейнера не меняем, но даём странице событие resize,
-        // иначе она не пересчитывает фулскрин-элемент.
-        // Отступы — константы режима, измерения не нужны: можно расставлять сразу.
-        if (isPageFullscreen) {
-            placeScrubberInFullscreen()
-            view?.post { placeScrubberInFullscreen() }
-            view?.postDelayed({ if (isPageFullscreen) placeScrubberInFullscreen() }, 250)
-        } else renderOverlays()
+        if (fs) applyOverlayLayout() else renderOverlays()
         view?.post { pulseGeckoResize() }
-        if (!fs) restoreAfterFullscreen()
     }
 
     /** Выход из фулскрина: вернуть cover, раскладку и метрики портрета. */
@@ -1054,7 +1031,7 @@ class MainFragment : Fragment() {
                         .alpha(if (controlsFaded) 0.15f else 1f)
                         .setDuration(200L).start()
                 }
-                placeScrubberInFullscreen()
+                applyOverlayLayout()
 
                 root.postDelayed({
                     controlBar?.translationX = 0f
@@ -1062,7 +1039,7 @@ class MainFragment : Fragment() {
                     video.translationX = 0f
                     sideAnimating = false
                     applyBars()
-                    placeScrubberInFullscreen()
+                    applyOverlayLayout()
                     dumpSide("final")
                 }, 240)
             }
@@ -1120,7 +1097,7 @@ class MainFragment : Fragment() {
         gv.post {
             gv.setPadding(0, 0, 0, 0)
             gv.requestLayout()
-            placeScrubberInFullscreen()
+            applyOverlayLayout()
             SLog.d(TAG, "geo h=" + gv.height + " top=" + gv.top +
                     " root=" + (view?.height ?: 0) + " fs=" + isPageFullscreen)
         }
@@ -1190,11 +1167,7 @@ class MainFragment : Fragment() {
     }
 
     private fun applyBars() {
-        if (isPageFullscreen) {
-            placeScrubberInFullscreen()
-            view?.post { placeScrubberInFullscreen() }
-            view?.postDelayed({ if (isPageFullscreen) placeScrubberInFullscreen() }, 250)
-        } else renderOverlays()
+        if (isPageFullscreen) applyOverlayLayout() else renderOverlays()
         val hidden = isBarsHidden
         val fs = isPageFullscreen
         val land = isLandscape
@@ -1268,7 +1241,7 @@ class MainFragment : Fragment() {
         applyLandscapeMirror()
         applyControlTint()
         renderIcons()
-        placeScrubberInFullscreen()
+        applyOverlayLayout()
         logUi("applyBars")
     }
 
