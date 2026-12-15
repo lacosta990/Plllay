@@ -19,6 +19,9 @@ class TabsViewModel : ViewModel() {
 
     private var nextId = 1L
 
+    /** Адрес новой вкладки (меняется командой plllay://set). */
+    var newTabUrl: String = NEW_TAB_URL
+
     companion object {
         const val HOME_URL = "https://cntrl.digital/plllay-app-v1-4-0"
         private const val NEW_TAB_URL = "https://google.com"
@@ -46,7 +49,7 @@ class TabsViewModel : ViewModel() {
     fun createTab(url: String? = null, runtime: GeckoRuntime) {
         val session = GeckoSession()
         session.open(runtime)
-        val target = url ?: NEW_TAB_URL
+        val target = url ?: newTabUrl
         val tab = Tab(id = nextId++, session = session, title = "New Tab", url = target)
         val list = _tabs.value.orEmpty().toMutableList()
         list.add(tab)
@@ -80,7 +83,7 @@ class TabsViewModel : ViewModel() {
         list[index] = old.copy(session = session)
         _tabs.value = list
         _activeIndex.value = index
-        session.loadUri(if (url.isBlank() || url == "about:blank") NEW_TAB_URL else url)
+        session.loadUri(if (url.isBlank() || url == "about:blank") newTabUrl else url)
         SLog.d("Sollor", "TAB_RECREATE id=" + old.id + " url=" + url)
         return true
     }

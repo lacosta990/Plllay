@@ -103,6 +103,9 @@ class MainActivity : AppCompatActivity() {
         viewModel = ViewModelProvider(this).get(TabsViewModel::class.java)
         viewModel.initFirstTab(runtime)
         viewModel.onTabsEmpty = { viewModel.createTab(TabsViewModel.HOME_URL, runtime) }
+        viewModel.newTabUrl = getSharedPreferences("browser", 0)
+            .getString("new_tab_url", null) ?: viewModel.newTabUrl
+        handleDeepLink(intent)
 
         // Постоянные экраны: веб живёт всегда, плеер добавляется один раз и скрывается.
         viewModel.activeIndex.observe(this) { idx ->
@@ -190,6 +193,28 @@ class MainActivity : AppCompatActivity() {
     }
 
     /** Логирует системные радиусы скруглений экрана и инсеты (для диагностики углов). */
+    /** Обработка plllay://… из внешних приложений и ссылок. */
+    private fun handleDeepLink(intent: android.content.Intent?) {
+        val uri = intent?.data ?: return
+        if (uri.scheme != "plllay") return
+        val action = uri.host ?: return
+        val url = uri.getQueryParameter("url")
+        val prefs = getSharedPreferences("browser", 0)
+        when (action.lowercase()) {
+            "set" -> {
+                val target = if (url.isNullOrBlank()) "https://google.com" else url
+                prefs.edit().putString("new_tab_url", target).apply()
+                viewModel?.newTabUrl = target
+                SLog.d(TAG, "DEEPLINK set newTabUrl=$target")
+                android.widget.Toast.makeText(this, "Новая вкладка: $target", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            "fav", "unfav", "pin", "unpin" -> {
+                SLog.d(TAG, "DEEPLINK $action url=$url (пока не реализовано)")
+            }
+            else -> SLog.d(TAG, "DEEPLINK unknown action=$action")
+        }
+    }
+
     private fun logRoundedCorners() {
         if (android.os.Build.VERSION.SDK_INT < 31) { SLog.d(TAG, "[INSETS] rounded corners: API < 31"); return }
         val v = window.decorView
