@@ -54,8 +54,8 @@
                     android:gravity="center_vertical" android:maxLines="1"/>
                 <ImageButton android:id="@+id/favButton" android:layout_width="32dp"
                     android:layout_height="32dp" android:layout_gravity="end|center_vertical"
-                    android:layout_marginEnd="6dp"
-                    android:background="@drawable/bg_circle"
+                    android:layout_marginEnd="6dp" android:padding="7dp"
+                    android:background="@drawable/bg_fav_circle"
                     android:src="@drawable/ic_fav_24px" app:tint="@color/icon_tint"
                     android:scaleType="centerInside" android:contentDescription="Favorite"/>
             </FrameLayout>

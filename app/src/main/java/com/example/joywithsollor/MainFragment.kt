@@ -213,6 +213,8 @@ class MainFragment : Fragment() {
         urlInput?.setOnFocusChangeListener { _, hasFocus ->
             urlInput?.setTextColor(if (hasFocus) 0xFFFFFFFF.toInt() else 0x80FFFFFF.toInt())
         }
+        // начальный цвет — по фактическому состоянию фокуса
+        urlInput?.setTextColor(if (urlInput?.hasFocus() == true) 0xFFFFFFFF.toInt() else 0x80FFFFFF.toInt())
         favButton?.setOnClickListener {
             val cur = viewModel.getActiveTab()?.url.orEmpty()
             if (cur.isNotBlank() && !cur.startsWith("about:")) {
