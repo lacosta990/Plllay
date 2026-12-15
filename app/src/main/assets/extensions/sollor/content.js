@@ -28,7 +28,7 @@ const VIDEO_ACTIONS = {
     'zoom_pan_y': 'zoom_pan_y'
 };
 
-const SOLLOR_VER = '11.7';
+const SOLLOR_VER = '11.8';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
@@ -94,6 +94,13 @@ async function store(url) {
     const o = {}; o[PREFIX + url] = text;
     await browser.storage.local.set(o);
 }
+
+document.addEventListener('sollor-avatar', (e) => {
+    try {
+        const u = e && e.detail ? e.detail.url : '';
+        if (u) browser.runtime.sendMessage({ type: 'AVATAR', url: u }).catch(() => {});
+    } catch (err) {}
+});
 
 // Страница шлёт состояние — пробрасываем в натив
 let stateSeq = 0;

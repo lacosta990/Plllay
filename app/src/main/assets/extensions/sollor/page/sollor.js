@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.7';
+window.__sollorLoaded = '11.8';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -2995,4 +2995,29 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', bootstrap);
   else bootstrap();
 
+
+  // Аватарка сообщества/og:image — шлём независимо от наличия видео на странице
+  (function () {
+    if (window !== window.top) return;
+    let last = '';
+    function pickAvatar() {
+      try {
+        const el = document.querySelector('[id^="community_avatar_"] img') ||
+                   document.querySelector('img[elementtiming="HET_community_avatar"]');
+        if (el && el.src) return el.src;
+        const meta = document.querySelector('meta[property="og:image"], meta[name="og:image"], meta[property="twitter:image"], meta[name="twitter:image"]');
+        if (meta && meta.content) return meta.content;
+      } catch (e) {}
+      return '';
+    }
+    function tick() {
+      const u = pickAvatar();
+      if (u && u !== last) {
+        last = u;
+        document.dispatchEvent(new CustomEvent('sollor-avatar', { detail: { url: u } }));
+      }
+    }
+    tick();
+    setInterval(tick, 1500);
+  })();
 })();

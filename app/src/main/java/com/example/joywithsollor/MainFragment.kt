@@ -807,7 +807,7 @@ class MainFragment : Fragment() {
         seekBar?.isEnabled = on
     }
 
-    fun currentAvatar(): String = lastAvatar
+    fun currentAvatar(): String = lastAvatar.ifBlank { com.example.joywithsollor.MainActivity.lastAvatar }
 
     fun onVideoInfo(json: org.json.JSONObject, tabId: Long = -1L, frameId: Int = -1) {
         val sv = scrubberView ?: return

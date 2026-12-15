@@ -40,6 +40,8 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
+        /** Последняя найденная аватарка сообщества (ВК) — из любого фрейма/вкладки. */
+        @Volatile var lastAvatar: String = ""
         private var sharedRuntime: GeckoRuntime? = null
 
         private const val TAG = "Sollor"
@@ -335,6 +337,18 @@ class MainActivity : AppCompatActivity() {
                 runOnUiThread {
                     (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment)
                         ?.onPageScroll(scrolling)
+                }
+            }
+            "AVATAR" -> {
+                val u = json.optString("url", "")
+                if (u.isNotBlank() && u != lastAvatar) {
+                    lastAvatar = u
+                    SLog.d(TAG, "AVATAR " + u.take(90))
+                    val pin = Pinned.get(this)
+                    if (pin != null && pin.iconUrl.isBlank()) {
+                        Pinned.set(this, pin.url, pin.title, u)
+                        notifyWeb("")
+                    }
                 }
             }
             "VIDEO_INFO" -> {
