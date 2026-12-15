@@ -60,6 +60,7 @@ class TabsFragment : Fragment() {
         val row = root.findViewById<android.widget.LinearLayout>(R.id.favRow) ?: return
         val scroll = root.findViewById<android.view.View>(R.id.favRowScroll)
         val favs = Favorites.all(requireContext())
+        SLog.d("Sollor", "FAVROW count=" + favs.size)
         row.removeAllViews()
         if (favs.isEmpty()) { scroll?.visibility = android.view.View.GONE; return }
         scroll?.visibility = android.view.View.VISIBLE
@@ -80,11 +81,14 @@ class TabsFragment : Fragment() {
             }
             Favicons.load(requireContext(), fav.url, iv, fav.title)
             iv.setOnClickListener {
+                SLog.d("Sollor", "FAVCLICK url=" + fav.url)
                 val act = requireActivity() as? MainActivity ?: return@setOnClickListener
                 // создаём вкладку и сразу возвращаемся: MainFragment при возврате
                 // сам привяжет новую активную вкладку
-                vm.createTab(fav.url, act.runtime)
                 parentFragmentManager.popBackStack()
+                android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    vm.createTab(fav.url, act.runtime)
+                }
             }
             row.addView(iv)
         }
