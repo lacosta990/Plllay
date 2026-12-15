@@ -34,7 +34,10 @@ class TabsFragment : Fragment() {
         list.layoutManager = LinearLayoutManager(requireContext())
         list.adapter = adapter
 
-        val refresh: () -> Unit = { adapter.submit(vm.tabs.value.orEmpty(), vm.activeIndex.value ?: 0) }
+        val refresh: () -> Unit = {
+            adapter.submit(vm.tabs.value.orEmpty(), vm.activeIndex.value ?: 0)
+            buildFavorites(view, vm)
+        }
         vm.tabs.observe(viewLifecycleOwner) { refresh() }
         vm.activeIndex.observe(viewLifecycleOwner) { refresh() }
         refresh()
@@ -49,6 +52,41 @@ class TabsFragment : Fragment() {
                 .replace(R.id.fragmentContainer, ExtensionsFragment())
                 .addToBackStack(null)
                 .commit()
+        }
+    }
+
+    /** Ряд избранных вверху: круглые иконки, тап — открыть сайт в новой вкладке. */
+    private fun buildFavorites(root: View, vm: TabsViewModel) {
+        val row = root.findViewById<android.widget.LinearLayout>(R.id.favRow) ?: return
+        val scroll = root.findViewById<android.view.View>(R.id.favRowScroll)
+        val favs = Favorites.all(requireContext())
+        row.removeAllViews()
+        if (favs.isEmpty()) { scroll?.visibility = android.view.View.GONE; return }
+        scroll?.visibility = android.view.View.VISIBLE
+        val d = resources.displayMetrics.density
+        val size = (44 * d).toInt()
+        favs.forEach { fav ->
+            val iv = android.widget.ImageView(requireContext()).apply {
+                layoutParams = android.widget.LinearLayout.LayoutParams(size, size).apply {
+                    marginEnd = (8 * d).toInt()
+                }
+                scaleType = android.widget.ImageView.ScaleType.CENTER_CROP
+                outlineProvider = object : android.view.ViewOutlineProvider() {
+                    override fun getOutline(v: android.view.View, o: android.graphics.Outline) {
+                        o.setOval(0, 0, v.width, v.height)
+                    }
+                }
+                clipToOutline = true
+            }
+            Favicons.load(requireContext(), fav.url, iv, fav.title)
+            iv.setOnClickListener {
+                val act = requireActivity() as? MainActivity
+                if (act != null) {
+                    vm.createTab(fav.url, act.runtime)
+                    parentFragmentManager.popBackStack()
+                }
+            }
+            row.addView(iv)
         }
     }
 }
