@@ -25,6 +25,7 @@ class MainFragment : Fragment() {
 
     private var geckoView: GeckoView? = null
     private var urlInput: EditText? = null
+    private var favButton: ImageButton? = null
     private var urlBar: View? = null
     private var navBar: View? = null
     private var controlBar: View? = null
@@ -207,6 +208,22 @@ class MainFragment : Fragment() {
         geckoView?.clipToOutline = true
         geckoView?.elevation = 0f
         urlInput = content.findViewById(R.id.urlInput)
+        favButton = content.findViewById(R.id.favButton)
+        // Текст адреса: 50% прозрачности, когда поле не в фокусе
+        urlInput?.setOnFocusChangeListener { _, hasFocus ->
+            urlInput?.setTextColor(if (hasFocus) 0xFFFFFFFF.toInt() else 0x80FFFFFF.toInt())
+        }
+        favButton?.setOnClickListener {
+            val cur = viewModel.getActiveTab()?.url.orEmpty()
+            if (cur.isNotBlank() && !cur.startsWith("about:")) {
+                val added = Favorites.toggle(requireContext(), cur, viewModel.getActiveTab()?.title.orEmpty())
+                SLog.d(TAG, "FAV toggle url=$cur added=$added")
+                refreshFavorites()
+                android.widget.Toast.makeText(requireContext(),
+                    if (added) "В избранное" else "Из избранного",
+                    android.widget.Toast.LENGTH_SHORT).show()
+            }
+        }
         urlBar = content.findViewById(R.id.urlBar)
         navBar = content.findViewById(R.id.navBar)
         controlBar = content.findViewById(R.id.controlBar)
@@ -1423,6 +1440,13 @@ class MainFragment : Fragment() {
         } catch (e: Exception) { }
     }
 
+    /** Обновляет состояние сердца в урлбаре. */
+    fun refreshFavorites() {
+        val cur = viewModel.getActiveTab()?.url.orEmpty()
+        val inFav = cur.isNotBlank() && Favorites.contains(requireContext(), cur)
+        favButton?.setImageResource(if (inFav) R.drawable.ic_fav_filled_24px else R.drawable.ic_fav_24px)
+    }
+
     private fun loadUrl() {
         val text = urlInput?.text?.toString()?.trim().orEmpty()
         if (text.isEmpty()) return
@@ -1549,6 +1573,7 @@ class MainFragment : Fragment() {
 
     private fun updateField(url: String) {
         if (urlInput?.hasFocus() != true) urlInput?.setText(url)
+        refreshFavorites()
     }
 
     /** В фулскрин-ландскейпе новые вкладки открываем уже в портрете. */

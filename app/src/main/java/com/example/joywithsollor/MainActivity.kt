@@ -213,11 +213,26 @@ class MainActivity : AppCompatActivity() {
                 SLog.d(TAG, "DEEPLINK set newTabUrl=$target")
                 android.widget.Toast.makeText(this, "Новая вкладка: $target", android.widget.Toast.LENGTH_SHORT).show()
             }
-            "fav", "unfav", "pin", "unpin" -> {
-                SLog.d(TAG, "DEEPLINK $action url=$url (пока не реализовано)")
+            "fav" -> {
+                if (!url.isNullOrBlank()) {
+                    Favorites.add(this, url)
+                    toastFav("Добавлено в избранное")
+                }
             }
+            "unfav" -> {
+                if (!url.isNullOrBlank()) {
+                    Favorites.remove(this, url)
+                    toastFav("Удалено из избранного")
+                }
+            }
+            "pin", "unpin" -> SLog.d(TAG, "DEEPLINK $action url=$url (пока не реализовано)")
             else -> SLog.d(TAG, "DEEPLINK unknown action=$action")
         }
+    }
+
+    private fun toastFav(msg: String) {
+        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
+        (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment)?.refreshFavorites()
     }
 
     private fun logRoundedCorners() {
