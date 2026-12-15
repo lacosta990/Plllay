@@ -87,6 +87,7 @@ class TabsFragment : Fragment() {
                 // сам привяжет новую активную вкладку
                 parentFragmentManager.popBackStack()
                 android.os.Handler(android.os.Looper.getMainLooper()).post {
+                    act.showBrowserNow()
                     vm.createTab(fav.url, act.runtime)
                 }
             }

@@ -264,6 +264,17 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Гарантированно показать браузер (закрыть экран табов, если он на экране). */
+    fun showBrowserNow() {
+        val fm = supportFragmentManager
+        val cur = fm.findFragmentById(R.id.fragmentContainer)
+        if (cur !is MainFragment) {
+            fm.beginTransaction()
+                .replace(R.id.fragmentContainer, MainFragment(), "web")
+                .commitAllowingStateLoss()
+        }
+    }
+
     private fun handlePortMessage(message: Any) {
         val json = when (message) {
             is JSONObject -> message
