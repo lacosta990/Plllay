@@ -195,7 +195,12 @@ class MainActivity : AppCompatActivity() {
     /** Логирует системные радиусы скруглений экрана и инсеты (для диагностики углов). */
     /** Обработка plllay://… из внешних приложений и ссылок. */
     private fun handleDeepLink(intent: android.content.Intent?) {
-        val uri = intent?.data ?: return
+        handleDeepLinkUri(intent?.data)
+    }
+
+    /** Разбор plllay://… (вызывается и из адресной строки). */
+    fun handleDeepLinkUri(uri: android.net.Uri?) {
+        if (uri == null) return
         if (uri.scheme != "plllay") return
         val action = uri.host ?: return
         val url = uri.getQueryParameter("url")

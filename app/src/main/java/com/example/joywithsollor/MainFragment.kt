@@ -1426,6 +1426,15 @@ class MainFragment : Fragment() {
     private fun loadUrl() {
         val text = urlInput?.text?.toString()?.trim().orEmpty()
         if (text.isEmpty()) return
+        // Своя схема plllay:// — команда приложению, а не адрес страницы
+        if (text.startsWith("plllay://", ignoreCase = true)) {
+            SLog.d(TAG, "LOAD deeplink from urlbar: " + text)
+            (activity as? MainActivity)?.handleDeepLinkUri(android.net.Uri.parse(text))
+            urlInput?.setText("")
+            urlInput?.clearFocus()
+            hideKeyboard()
+            return
+        }
         val full = if (text.startsWith("http") || text.startsWith("about:")) text else "https://$text"
         SLog.d(TAG, "LOAD url=" + full + " tab=" + (viewModel.getActiveTab()?.id ?: -1))
         val session = viewModel.getActiveTab()?.session
