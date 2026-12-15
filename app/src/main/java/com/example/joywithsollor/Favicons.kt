@@ -31,19 +31,23 @@ object Favicons {
     /** Асинхронно ставит фавиконку в ImageView (с дисковым кэшем). */
     fun load(ctx: Context, pageUrl: String, view: ImageView, fallbackLetter: String = "") {
         val host = hostOf(pageUrl) ?: return
-        val favUrl = "https://$host/favicon.ico"
+        val favUrl = "https://$host/apple-touch-icon.png"
         val file = cachedFile(ctx, favUrl)
         val appCtx = ctx.applicationContext
         if (file.exists() && file.length() > 0) {
             BitmapFactory.decodeFile(file.absolutePath)?.let { view.setImageBitmap(it); return }
         }
-        if (fallbackLetter.isNotBlank()) {
-            view.setImageBitmap(letterBitmap(fallbackLetter))
-        }
+        view.setImageBitmap(letterBitmap(fallbackLetter.ifBlank { host }))
         pool.execute {
             try {
                 var bmp: Bitmap? = null
-                for (u in listOf("https://$host/favicon.ico", "https://$host/apple-touch-icon.png")) {
+                // BitmapFactory не умеет .ico — берём PNG: apple-touch-icon, favicon.png,
+                // затем Google favicon API (PNG 64px)
+                for (u in listOf(
+                    "https://$host/apple-touch-icon.png",
+                    "https://$host/favicon.png",
+                    "https://www.google.com/s2/favicons?sz=64&domain=$host"
+                )) {
                     val conn = URL(u).openConnection() as HttpURLConnection
                     conn.connectTimeout = 4000; conn.readTimeout = 4000
                     conn.setRequestProperty("User-Agent", "Mozilla/5.0")
