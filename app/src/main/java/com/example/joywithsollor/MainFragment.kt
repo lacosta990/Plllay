@@ -27,6 +27,8 @@ class MainFragment : Fragment() {
     private var urlInput: EditText? = null
     private var favButton: ImageButton? = null
     private var pinButton: ImageButton? = null
+    /** Последняя найденная аватарка сообщества (ВК) на странице. */
+    private var lastAvatar: String = ""
     private var urlBar: View? = null
     private var navBar: View? = null
     private var controlBar: View? = null
@@ -805,11 +807,24 @@ class MainFragment : Fragment() {
         seekBar?.isEnabled = on
     }
 
+    fun currentAvatar(): String = lastAvatar
+
     fun onVideoInfo(json: org.json.JSONObject, tabId: Long = -1L, frameId: Int = -1) {
         val sv = scrubberView ?: return
         val overlay = scrubberOverlay ?: return
 
         val now = System.currentTimeMillis()
+        val av = json.optString("avatar", "")
+        if (av.isNotBlank() && av != lastAvatar) {
+            lastAvatar = av
+            SLog.d(TAG, "AVATAR " + av.take(90))
+            // если сайт закреплён без иконки — подставляем аватарку
+            val pin = Pinned.get(requireContext())
+            if (pin != null && pin.iconUrl.isBlank()) {
+                Pinned.set(requireContext(), pin.url, pin.title, av)
+                refreshPinned()
+            }
+        }
         val area = json.optDouble("areaRatio", 0.0)
         val topFrame = json.optBoolean("topFrame", false)
         val dur = json.optDouble("duration", 0.0)

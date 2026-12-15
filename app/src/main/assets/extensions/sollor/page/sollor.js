@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.6';
+window.__sollorLoaded = '11.7';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -2900,6 +2900,13 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
             }
           } catch (e) {}
           return 0;
+        })(),
+        avatar: (function () {
+          try {
+            const el = document.querySelector('[id^="community_avatar_"] img') ||
+                       document.querySelector('img[elementtiming="HET_community_avatar"]');
+            return el && el.src ? el.src : '';
+          } catch (e) { return ''; }
         })(),
         rect: { x: r.left, y: r.top, w: r.width, h: r.height },
         vpWidth: window.innerWidth,

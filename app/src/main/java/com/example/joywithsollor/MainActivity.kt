@@ -227,7 +227,8 @@ class MainActivity : AppCompatActivity() {
             }
             "pin" -> {
                 if (!url.isNullOrBlank()) {
-                    val icon = uri.getQueryParameter("icon") ?: ""
+                    val frag = supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment
+                    val icon = (uri.getQueryParameter("icon") ?: "").ifBlank { frag?.currentAvatar().orEmpty() }
                     val title = uri.getQueryParameter("title") ?: ""
                     Pinned.set(this, url, title, icon)
                     SLog.d(TAG, "DEEPLINK pin url=$url icon=$icon")
