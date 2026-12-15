@@ -128,10 +128,11 @@
             android:layout_height="48dp" android:background="@drawable/bg_circle"
             android:src="@drawable/tab_24px" app:tint="@color/icon_tint"
             android:scaleType="centerInside"/>
-        <ImageButton android:id="@+id/localFilesButton" android:layout_width="48dp"
+        <ImageButton android:id="@+id/pinButton" android:layout_width="48dp"
             android:layout_height="48dp" android:background="@drawable/bg_circle"
-            android:src="@drawable/ic_folder_video_24px" app:tint="@color/icon_tint"
-            android:scaleType="centerInside"/>
+            android:padding="10dp" android:src="@drawable/ic_folder_video_24px"
+            app:tint="@color/icon_tint" android:scaleType="centerInside"
+            android:visibility="gone"/>
     </LinearLayout>
     </LinearLayout>
 

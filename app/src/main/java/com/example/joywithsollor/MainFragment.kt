@@ -26,6 +26,7 @@ class MainFragment : Fragment() {
     private var geckoView: GeckoView? = null
     private var urlInput: EditText? = null
     private var favButton: ImageButton? = null
+    private var pinButton: ImageButton? = null
     private var urlBar: View? = null
     private var navBar: View? = null
     private var controlBar: View? = null
@@ -209,6 +210,12 @@ class MainFragment : Fragment() {
         geckoView?.elevation = 0f
         urlInput = content.findViewById(R.id.urlInput)
         favButton = content.findViewById(R.id.favButton)
+        pinButton = content.findViewById(R.id.pinButton)
+        pinButton?.setOnClickListener {
+            val pin = Pinned.get(requireContext()) ?: return@setOnClickListener
+            (activity as? MainActivity)?.showBrowserNow()
+            viewModel.createTab(pin.url, (activity as? MainActivity)?.runtime ?: return@setOnClickListener)
+        }
         // Текст адреса: 50% прозрачности, когда поле не в фокусе
         urlInput?.setOnFocusChangeListener { _, hasFocus ->
             urlInput?.setTextColor(if (hasFocus) 0xFFFFFFFF.toInt() else 0x80FFFFFF.toInt())
@@ -1449,6 +1456,19 @@ class MainFragment : Fragment() {
         favButton?.setImageResource(if (inFav) R.drawable.ic_fav_filled_24px else R.drawable.ic_fav_24px)
     }
 
+    /** Показ кнопки пина в навбаре (48dp, иконка 28dp). */
+    fun refreshPinned() {
+        val btn = pinButton ?: return
+        val pin = Pinned.get(requireContext())
+        if (pin == null) {
+            btn.visibility = android.view.View.GONE
+            return
+        }
+        btn.visibility = android.view.View.VISIBLE
+        // иконка 28dp: кнопка 48 + padding 10
+        Favicons.load(requireContext(), pin.iconUrl.ifBlank { pin.url }, btn, pin.title)
+    }
+
     private fun loadUrl() {
         val text = urlInput?.text?.toString()?.trim().orEmpty()
         if (text.isEmpty()) return
@@ -1576,6 +1596,7 @@ class MainFragment : Fragment() {
     private fun updateField(url: String) {
         if (urlInput?.hasFocus() != true) urlInput?.setText(url)
         refreshFavorites()
+        refreshPinned()
     }
 
     /** В фулскрин-ландскейпе новые вкладки открываем уже в портрете. */

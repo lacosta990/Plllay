@@ -225,9 +225,27 @@ class MainActivity : AppCompatActivity() {
                     toastFav("Удалено из избранного")
                 }
             }
-            "pin", "unpin" -> SLog.d(TAG, "DEEPLINK $action url=$url (пока не реализовано)")
+            "pin" -> {
+                if (!url.isNullOrBlank()) {
+                    val icon = uri.getQueryParameter("icon") ?: ""
+                    val title = uri.getQueryParameter("title") ?: ""
+                    Pinned.set(this, url, title, icon)
+                    SLog.d(TAG, "DEEPLINK pin url=$url icon=$icon")
+                    notifyWeb("Закреплено")
+                }
+            }
+            "unpin" -> {
+                Pinned.clear(this)
+                SLog.d(TAG, "DEEPLINK unpin")
+                notifyWeb("Пин снят")
+            }
             else -> SLog.d(TAG, "DEEPLINK unknown action=$action")
         }
+    }
+
+    private fun notifyWeb(msg: String) {
+        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_SHORT).show()
+        (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment)?.refreshPinned()
     }
 
     private fun toastFav(msg: String) {

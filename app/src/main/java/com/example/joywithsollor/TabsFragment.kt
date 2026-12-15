@@ -42,6 +42,23 @@ class TabsFragment : Fragment() {
         vm.activeIndex.observe(viewLifecycleOwner) { refresh() }
         refresh()
 
+        val filesBtn = view.findViewById<android.widget.ImageButton>(R.id.tabsFilesButton)
+        val pickLocal = registerForActivityResult(
+            androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
+        ) { uri ->
+            if (uri != null) {
+                try {
+                    requireContext().contentResolver.takePersistableUriPermission(
+                        uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                } catch (e: Throwable) {}
+                val name = LocalPlayerFragment.displayName(requireContext(), uri)
+                val act = requireActivity() as? MainActivity
+                if (act != null) vm.createLocalTab(uri.toString(), name, act.runtime)
+                parentFragmentManager.popBackStack()
+            }
+        }
+        filesBtn.setOnClickListener { pickLocal.launch(arrayOf("video/*")) }
+
         add.setOnClickListener {
             (requireActivity() as? MainActivity)?.createNewTab()
             parentFragmentManager.popBackStack()
