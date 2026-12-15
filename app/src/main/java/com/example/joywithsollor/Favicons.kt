@@ -35,9 +35,9 @@ object Favicons {
         val file = cachedFile(ctx, favUrl)
         val appCtx = ctx.applicationContext
         if (file.exists() && file.length() > 0) {
-            BitmapFactory.decodeFile(file.absolutePath)?.let { view.setImageBitmap(it); return }
+            BitmapFactory.decodeFile(file.absolutePath)?.let { view.setImageDrawable(round(ctx, it)); return }
         }
-        view.setImageBitmap(letterBitmap(fallbackLetter.ifBlank { host }))
+        view.setImageDrawable(round(ctx, letterBitmap(fallbackLetter.ifBlank { host })))
         pool.execute {
             try {
                 var bmp: Bitmap? = null
@@ -64,10 +64,16 @@ object Favicons {
                 if (bmp != null) {
                     file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
                     val b = bmp
-                    view.post { view.setImageBitmap(b) }
+                    view.post { view.setImageDrawable(round(appCtx, b)) }
                 }
             } catch (e: Throwable) {}
         }
+    }
+
+    private fun round(ctx: Context, src: Bitmap): android.graphics.drawable.Drawable {
+        val rd = androidx.core.graphics.drawable.RoundedBitmapDrawableFactory.create(ctx.resources, src)
+        rd.isCircular = true
+        return rd
     }
 
     private fun letterBitmap(ch: String): Bitmap {
