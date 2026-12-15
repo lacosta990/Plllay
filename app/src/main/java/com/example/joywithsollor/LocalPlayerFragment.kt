@@ -302,6 +302,12 @@ class LocalPlayerFragment : Fragment() {
     private fun open(uri: String, view: View, autoplay: Boolean = false) {
         if (!surfaceReady) { pendingUri = uri; return }
         // mpv не может читать content:// и /proc/self/fd — копируем во временный файл
+        // Оставляем в кэше только текущий файл: иначе копии копятся гигабайтами
+        runCatching {
+            requireContext().cacheDir.listFiles()?.forEach { f ->
+                if (f.name.startsWith("mpv_") && f.name.endsWith(".mp4")) f.delete()
+            }
+        }
         val cacheFile = java.io.File(requireContext().cacheDir,
             "mpv_" + uri.hashCode() + ".mp4")
         if (!cacheFile.exists() || cacheFile.length() == 0L) {
@@ -489,7 +495,16 @@ class LocalPlayerFragment : Fragment() {
         act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
     }
 
+    private fun cleanupCache() {
+        runCatching {
+            requireContext().cacheDir.listFiles()?.forEach { f ->
+                if (f.name.startsWith("mpv_") && f.name.endsWith(".mp4")) f.delete()
+            }
+        }
+    }
+
     override fun onDestroyView() {
+        cleanupCache()
         ticker?.let { view?.removeCallbacks(it) }
         runCatching { mpvLib?.setPropertyBoolean("pause", true) }
         super.onDestroyView()

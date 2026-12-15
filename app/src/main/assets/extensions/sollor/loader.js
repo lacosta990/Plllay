@@ -17,7 +17,7 @@
         gestures: browser.runtime.getURL('page/gestures.js') + '?v=' + SOLLOR_VER,
         ads: browser.runtime.getURL('page/ads.js') + '?v=' + SOLLOR_VER
     };
-    const JS_URLS = [CLOUD.js, CLOUD.gestures, CLOUD.ads];
+    const JS_URLS = [LOCAL.js, LOCAL.gestures, LOCAL.ads];
     const STORAGE_PREFIX = 'sollor_';
     const REFRESH = new URLSearchParams(location.search).get('sollor') === 'refresh';
 
