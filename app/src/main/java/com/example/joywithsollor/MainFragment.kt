@@ -1468,6 +1468,13 @@ class MainFragment : Fragment() {
             return
         }
         btn.visibility = android.view.View.VISIBLE
+        // круглая обрезка иконки, как у избранного
+        btn.outlineProvider = object : android.view.ViewOutlineProvider() {
+            override fun getOutline(v: android.view.View, o: android.graphics.Outline) {
+                o.setOval(0, 0, v.width, v.height)
+            }
+        }
+        btn.clipToOutline = true
         // иконка 28dp: кнопка 48 + padding 10
         Favicons.load(requireContext(), pin.iconUrl.ifBlank { pin.url }, btn, pin.title)
     }
