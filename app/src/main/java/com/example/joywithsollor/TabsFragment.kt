@@ -81,10 +81,10 @@ class TabsFragment : Fragment() {
             Favicons.load(requireContext(), fav.url, iv, fav.title)
             iv.setOnClickListener {
                 val act = requireActivity() as? MainActivity ?: return@setOnClickListener
-                // сначала закрываем экран табов, потом создаём вкладку —
-                // иначе смена activeIndex подменяет контейнер под ещё открытым экраном
+                // создаём вкладку и сразу возвращаемся: MainFragment при возврате
+                // сам привяжет новую активную вкладку
+                vm.createTab(fav.url, act.runtime)
                 parentFragmentManager.popBackStack()
-                root.post { vm.createTab(fav.url, act.runtime) }
             }
             row.addView(iv)
         }
