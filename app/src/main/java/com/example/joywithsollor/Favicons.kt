@@ -28,6 +28,35 @@ object Favicons {
         return File(dir, hash(url)) 
     }
 
+    /** Загружает картинку по прямому URL (аватарка ВК и т.п.). */
+    fun loadDirect(ctx: Context, directUrl: String, view: ImageView, fallbackLetter: String = "") {
+        if (directUrl.isBlank()) return
+        val url = directUrl.replace("&amp;", "&")
+        val file = cachedFile(ctx, url)
+        val appCtx = ctx.applicationContext
+        if (file.exists() && file.length() > 0) {
+            BitmapFactory.decodeFile(file.absolutePath)?.let { view.setImageDrawable(round(appCtx, it)); return }
+        }
+        view.setImageDrawable(round(appCtx, letterBitmap(fallbackLetter.ifBlank { url })))
+        pool.execute {
+            try {
+                val conn = URL(url).openConnection() as HttpURLConnection
+                conn.connectTimeout = 5000; conn.readTimeout = 5000
+                conn.setRequestProperty("User-Agent", "Mozilla/5.0")
+                if (conn.responseCode == 200) {
+                    conn.inputStream.use { stream ->
+                        val bytes = stream.readBytes()
+                        val bmp = BitmapFactory.decodeByteArray(bytes, 0, bytes.size)
+                        if (bmp != null) {
+                            file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 90, it) }
+                            view.post { view.setImageDrawable(round(appCtx, bmp)) }
+                        }
+                    }
+                }
+            } catch (e: Throwable) {}
+        }
+    }
+
     /** Асинхронно ставит фавиконку в ImageView (с дисковым кэшем). */
     fun load(ctx: Context, pageUrl: String, view: ImageView, fallbackLetter: String = "") {
         val host = hostOf(pageUrl) ?: return

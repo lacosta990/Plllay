@@ -1491,7 +1491,11 @@ class MainFragment : Fragment() {
         }
         btn.clipToOutline = true
         // иконка 28dp: кнопка 48 + padding 10
-        Favicons.load(requireContext(), pin.iconUrl.ifBlank { pin.url }, btn, pin.title)
+        if (pin.iconUrl.isNotBlank()) {
+            Favicons.loadDirect(requireContext(), pin.iconUrl, btn, pin.title)
+        } else {
+            Favicons.load(requireContext(), pin.url, btn, pin.title)
+        }
     }
 
     private fun loadUrl() {
