@@ -169,6 +169,9 @@ class MainFragment : Fragment() {
 
         viewModel.activeIndex.observe(viewLifecycleOwner) { bind(it, false) }
         viewModel.closeTick.observe(viewLifecycleOwner) { bind(viewModel.activeIndex.value ?: 0, true) }
+        // начальное состояние пина/избранного (после возврата back из табов и т.п.)
+        refreshPinned()
+        refreshFavorites()
     }
 
     override fun onDestroyView() {
