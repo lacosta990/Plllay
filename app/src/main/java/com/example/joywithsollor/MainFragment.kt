@@ -1445,7 +1445,7 @@ class MainFragment : Fragment() {
     /** Обновляет состояние сердца в урлбаре. */
     fun refreshFavorites() {
         val cur = viewModel.getActiveTab()?.url.orEmpty()
-        val inFav = cur.isNotBlank() && Favorites.contains(requireContext(), cur)
+        val inFav = cur.isNotBlank() && Favorites.containsNorm(requireContext(), cur)
         favButton?.setImageResource(if (inFav) R.drawable.ic_fav_filled_24px else R.drawable.ic_fav_24px)
     }
 

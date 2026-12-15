@@ -8,6 +8,7 @@
     <HorizontalScrollView android:id="@+id/favRowScroll"
         android:layout_width="match_parent" android:layout_height="wrap_content"
         android:layout_gravity="top" android:paddingStart="12dp" android:paddingEnd="12dp"
+        android:paddingTop="120dp"
         android:scrollbars="none" android:background="#202020">
         <LinearLayout android:id="@+id/favRow" android:layout_width="wrap_content"
             android:layout_height="wrap_content" android:orientation="horizontal"
@@ -16,7 +17,7 @@
 
     <androidx.recyclerview.widget.RecyclerView android:id="@+id/tabsRecyclerView"
         android:layout_width="match_parent" android:layout_height="match_parent"
-        android:clipToPadding="false" android:paddingTop="72dp" android:paddingBottom="96dp"/>
+        android:clipToPadding="false" android:paddingTop="180dp" android:paddingBottom="96dp"/>
 
     <!-- Кнопка расширений: круглая, иконка, фон экрана, слева -->
     <ImageButton android:id="@+id/extensionsButton" android:layout_width="40dp"
