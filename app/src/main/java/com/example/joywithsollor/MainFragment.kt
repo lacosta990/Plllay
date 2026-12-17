@@ -913,6 +913,8 @@ class MainFragment : Fragment() {
         // иначе она показывает значение, застывшее на момент пересчёта геометрии.
         videoProgress?.progress =
             if (duration > 1.0 && position.isFinite()) (position / duration).coerceIn(0.0, 1.0) else 0.0
+        videoProgress?.buffered =
+            if (duration > 1.0) json.optDouble("bufferedFrac", 0.0).coerceIn(0.0, 1.0) else 0.0
 
         val nowMs = System.currentTimeMillis()
         renderOverlays()

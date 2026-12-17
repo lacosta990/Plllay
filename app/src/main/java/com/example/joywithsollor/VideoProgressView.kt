@@ -25,6 +25,15 @@ class VideoProgressView @JvmOverloads constructor(
             invalidate()
         }
 
+    /** Буферизованная часть (0..1) — белая полоса под прогрессом. */
+    var buffered: Double = 0.0
+        set(value) {
+            field = value.coerceIn(0.0, 1.0)
+            invalidate()
+        }
+
+    private val bufferedPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x80FFFFFF.toInt() }
+
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         super.onMeasure(
             MeasureSpec.makeMeasureSpec((4 * density).toInt(), MeasureSpec.EXACTLY),
@@ -34,6 +43,10 @@ class VideoProgressView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
+        if (buffered > 0.0) {
+            val hb = (height * buffered).toFloat()
+            canvas.drawRect(0f, 0f, width.toFloat(), hb, bufferedPaint)
+        }
         if (progress <= 0.0) return
         val h = (height * progress).toFloat()
         canvas.drawRect(0f, 0f, width.toFloat(), h, paint)

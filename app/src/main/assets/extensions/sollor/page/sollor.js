@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.13';
+window.__sollorLoaded = '11.14';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1497,7 +1497,37 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           const frac = Math.min(1, Math.max(0, Number(value) || 0));
           const dur = isFinite(video.duration) ? video.duration : 0;
           if (!dur) return { ok: false, via: 'video', reason: 'duration unknown' };
-          video.currentTime = Math.min(dur - 0.2, frac * dur);
+          const target = Math.min(dur - 0.2, frac * dur);
+          // Если предыдущий промежуточный seek ещё идёт — дожидаемся его
+          // и повторяем финальный, иначе на паузе кадр может не отрисоваться.
+          window.__sollorFinalSeek = { target: target, tries: 0 };
+          var applyFinalSeek = function () {
+            try { video.currentTime = target; } catch (e) {}
+            sLog('final seek ' + target.toFixed(2) + ' seeking=' + video.seeking +
+                 ' ready=' + video.readyState + ' paused=' + video.paused);
+            if (!video.__sollorFinalBound) {
+              video.__sollorFinalBound = true;
+              video.addEventListener('seeked', function () {
+                var fs = window.__sollorFinalSeek;
+                if (!fs) return;
+                if (Math.abs(video.currentTime - fs.target) > 0.3 && fs.tries < 3) {
+                  fs.tries++;
+                  setTimeout(applyFinalSeek, 120);
+                } else {
+                  window.__sollorFinalSeek = null;
+                }
+              });
+            }
+            setTimeout(function () {
+              var fs = window.__sollorFinalSeek;
+              if (fs && Math.abs(video.currentTime - fs.target) > 0.3 && !video.seeking && fs.tries < 3) {
+                fs.tries++;
+                sLog('final seek retry ' + fs.tries);
+                applyFinalSeek();
+              }
+            }, 450);
+          };
+          applyFinalSeek();
           return { ok: true, via: 'video', time: video.currentTime };
         }
         case 'seek_to': {
@@ -3037,6 +3067,18 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         buffering: v.readyState < 3,
         seeking: !!v.seeking,
         readyState: v.readyState,
+        bufferedFrac: (function () {
+          try {
+            const dur = isFinite(v.duration) ? v.duration : 0;
+            if (!dur) return 0;
+            for (let i = 0; i < v.buffered.length; i++) {
+              if (v.buffered.start(i) <= v.currentTime && v.currentTime <= v.buffered.end(i)) {
+                return Math.min(1, v.buffered.end(i) / dur);
+              }
+            }
+            return 0;
+          } catch (e) { return 0; }
+        })(),
         bufferedAhead: (function () {
           try {
             for (let i = 0; i < v.buffered.length; i++) {
