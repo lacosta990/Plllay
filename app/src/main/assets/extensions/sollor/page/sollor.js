@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.21';
+window.__sollorLoaded = '11.22';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1615,7 +1615,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     tick: 0, sends: 0, frames: 0, latency: 160, inFlight: false, sentAt: 0,
     startedAt: 0, startTarget: 0, fastSeek: null, frameSeq: 0, lastSendAt: 0,
     seekingAt: 0, seekedAt: 0, vfcAt: 0, bufIn: false, bufInfo: '', readyAtSend: 0,
-    seekStarted: false
+    seekStarted: false, mode: '', rateSetup: false, origMuted: false, origPaused: false,
+    rateReq: 0, rateActual: 0, rateFrames: 0
   };
 
   function scrubBufInfo(video, target) {
@@ -1683,8 +1684,14 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     });
     if (typeof video.requestVideoFrameCallback === 'function') {
       const onVfc = function () {
-        if (scrubCtl.inFlight && !scrubCtl.vfcAt) scrubCtl.vfcAt = performance.now();
-        scrubConfirm('vfc');
+        if (scrubCtl.active && scrubCtl.mode === 'rate') {
+          scrubCtl.rateFrames++;
+          if (scrubCtl.rateFrames <= 5) sLog('scrub rate frame #' + scrubCtl.rateFrames +
+              ' at=' + video.currentTime.toFixed(1) + ' rate=' + video.playbackRate.toFixed(1));
+        } else {
+          if (scrubCtl.inFlight && !scrubCtl.vfcAt) scrubCtl.vfcAt = performance.now();
+          scrubConfirm('vfc');
+        }
         try { video.requestVideoFrameCallback(onVfc); } catch (e) {}
       };
       try { video.requestVideoFrameCallback(onVfc); } catch (e) {}
@@ -1698,6 +1705,28 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     const dur = isFinite(video.duration) ? video.duration : 0;
     if (!dur) { scrubCtl.tick = setTimeout(scrubTick, 25); return; }
     const now = performance.now();
+    if (scrubCtl.mode === 'rate') {
+      if (!scrubCtl.rateSetup) {
+        scrubCtl.rateSetup = true;
+        scrubCtl.origMuted = !!video.muted;
+        scrubCtl.origPaused = !!video.paused;
+        try { video.muted = true; } catch (e) {}
+      }
+      if (video.paused) { try { video.play(); } catch (e) {} }
+      const want = Math.max(1, Math.min(40, Math.abs(scrubCtl.v)));
+      if (Math.abs(want - video.playbackRate) >= 1) {
+        try { video.playbackRate = want; } catch (e) {}
+        if (Math.abs(scrubCtl.rateReq - want) >= 1) {
+          scrubCtl.rateReq = want;
+          scrubCtl.rateActual = video.playbackRate;
+          sLog('scrub rate req=' + want.toFixed(1) + ' actual=' + video.playbackRate.toFixed(1) +
+               ' v=' + Math.round(scrubCtl.v));
+        }
+      }
+      if (scrubCtl.ending && now - scrubCtl.endingAt > 300) { scrubFinish(); return; }
+      scrubCtl.tick = setTimeout(scrubTick, 40);
+      return;
+    }
     // Никакого таймаута: ждём подтверждения кадра сколько нужно.
     if (scrubCtl.inFlight) { scrubCtl.tick = setTimeout(scrubTick, 25); return; }
     if (scrubCtl.ending) {
@@ -1742,6 +1771,11 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     const video = scrubVideo();
     scrubCtl.active = true;
     scrubCtl.ending = false;
+    scrubCtl.mode = '';
+    scrubCtl.rateSetup = false;
+    scrubCtl.rateReq = 0;
+    scrubCtl.rateActual = 0;
+    scrubCtl.rateFrames = 0;
     scrubCtl.sends = 0;
     scrubCtl.frames = 0;
     scrubCtl.inFlight = false;
@@ -1775,6 +1809,11 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         scrubCtl.v = scrubCtl.v * 0.7 + inst * 0.3;
       }
     }
+    const cur = isFinite(video.currentTime) ? video.currentTime : 0;
+    if (!scrubCtl.mode) {
+      if (t > cur + 1) { scrubCtl.mode = 'rate'; scrubCtl.inFlight = false; }
+      else if (t < cur - 1) scrubCtl.mode = 'seek';
+    }
     scrubCtl.target = t;
     scrubCtl.prevTarget = t;
     scrubCtl.prevAt = now;
@@ -1783,20 +1822,40 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   }
 
   function scrubEnd() {
-    // Жест закончился, но последние seek'и ещё могут отрисоваться:
-    // держим контроллер живым ещё немного, чтобы дожать кадры.
+    if (scrubCtl.mode === 'rate') {
+      // Вперёд: скорость больше не нужна — сразу останавливаемся и
+      // восстанавливаем состояние; финальный seek применит натив.
+      scrubCtl.ending = true;
+      scrubCtl.endingAt = performance.now();
+      scrubRestore();
+      scrubFinish();
+      return { ok: true };
+    }
+    // Назад: ждём последние кадры (settle).
     scrubCtl.ending = true;
     scrubCtl.endingAt = performance.now();
     return { ok: true };
   }
 
+  function scrubRestore() {
+    if (!scrubCtl.rateSetup) return;
+    const video = scrubVideo();
+    scrubCtl.rateSetup = false;
+    if (!video) return;
+    try { video.playbackRate = 1; } catch (e) {}
+    try { video.muted = scrubCtl.origMuted; } catch (e) {}
+    if (scrubCtl.origPaused) { try { video.pause(); } catch (e) {} }
+  }
+
   function scrubFinish() {
+    scrubRestore();
     if (scrubCtl.tick) { clearTimeout(scrubCtl.tick); scrubCtl.tick = 0; }
     const deltaSec = scrubCtl.target - scrubCtl.startTarget;
     sLog('scrub end: frames=' + scrubCtl.frames + ' sends=' + scrubCtl.sends +
          ' latency=' + Math.round(scrubCtl.latency) + ' v=' + Math.round(scrubCtl.v) +
-         ' delta=' + deltaSec.toFixed(1) + 's settle=' +
-         Math.round(performance.now() - scrubCtl.endingAt) + 'ms');
+         ' delta=' + deltaSec.toFixed(1) + 's mode=' + (scrubCtl.mode || 'seek') +
+         ' rate=' + scrubCtl.rateActual.toFixed(1) + ' rateFrames=' + scrubCtl.rateFrames +
+         ' settle=' + Math.round(performance.now() - scrubCtl.endingAt) + 'ms');
     scrubCtl.active = false;
     scrubCtl.ending = false;
     scrubCtl.inFlight = false;
