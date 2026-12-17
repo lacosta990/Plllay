@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.37';
+window.__sollorLoaded = '11.38';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1686,6 +1686,14 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   function scrubBind(video) {
     if (video.__sollorCntlrBound) return;
     video.__sollorCntlrBound = true;
+    video.addEventListener('ratechange', function () {
+      if (!scrubCtl.active || scrubCtl.mode !== 'rate') return;
+      if (video.__sollorRateSet) { video.__sollorRateSet = false; return; }
+      const want = scrubCtl.rateReq || 1;
+      if (Math.abs(video.playbackRate - want) > 0.05) {
+        try { video.__sollorRateSet = true; video.playbackRate = want; } catch (e) {}
+      }
+    });
     video.addEventListener('seeking', function () {
       if (scrubCtl.inFlight && !scrubCtl.seekingAt) {
         scrubCtl.seekingAt = performance.now();
@@ -1754,7 +1762,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         try { video.play(); } catch (e) {}
       }
       if (Math.abs(want - video.playbackRate) >= 0.05) {
-        try { video.playbackRate = want; } catch (e) {}
+        try { video.__sollorRateSet = true; video.playbackRate = want; } catch (e) {}
         if (Math.abs(scrubCtl.rateReq - want) >= 0.05) {
           scrubCtl.rateReq = want;
           scrubCtl.rateActual = video.playbackRate;
@@ -1865,8 +1873,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     }
     const cur = isFinite(video.currentTime) ? video.currentTime : 0;
     if (!scrubCtl.mode) {
-      if (t > cur + 0.2) { scrubCtl.mode = 'rate'; scrubCtl.inFlight = false; }
-      else if (t < cur - 0.2) scrubCtl.mode = 'seek';
+      if (t > cur + 0.01) { scrubCtl.mode = 'rate'; scrubCtl.inFlight = false; }
+      else if (t < cur - 0.01) scrubCtl.mode = 'seek';
     }
     if (scrubCtl.prevTarget && Math.abs(t - scrubCtl.prevTarget) > 0.2) scrubCtl.seenMotion = true;
     scrubCtl.target = t;
