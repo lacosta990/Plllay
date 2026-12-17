@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.23';
+window.__sollorLoaded = '11.24';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1616,7 +1616,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     startedAt: 0, startTarget: 0, fastSeek: null, frameSeq: 0, lastSendAt: 0,
     seekingAt: 0, seekedAt: 0, vfcAt: 0, bufIn: false, bufInfo: '', readyAtSend: 0,
     seekStarted: false, mode: '', rateSetup: false, origMuted: false, origPaused: false,
-    rateReq: 0, rateActual: 0, rateFrames: 0
+    rateReq: 0, rateActual: 0, rateFrames: 0, minRate: 1, minMeasured: false
   };
 
   function scrubBufInfo(video, target) {
@@ -1714,19 +1714,15 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       }
       const curT = isFinite(video.currentTime) ? video.currentTime : 0;
       const lag = scrubCtl.target - curT;
-      // Догоняющий rate: к скорости пальца добавляем добор отставания.
-      let want = Math.max(1, Math.min(40, Math.abs(scrubCtl.v) + Math.max(0, lag) / 0.35));
-      if (lag < -0.5) want = 1; // перескочили — не разгоняем
-      // Крупное отставание при быстром свайпе: один прыжок вперёд, дальше rate.
-      if (lag > 25 && now - (scrubCtl.lastJumpAt || 0) > 500) {
-        scrubCtl.lastJumpAt = now;
-        try { video.currentTime = Math.min(dur - 0.2, scrubCtl.target - 8); } catch (e) {}
-        sLog('scrub rate jump lag=' + Math.round(lag) + ' to=' + (scrubCtl.target - 8).toFixed(1));
-      }
-      // Палец/цель стоит, а видео уже на месте — держим кадр (пауза).
-      const hold = Math.abs(lag) < 0.4 && Math.abs(scrubCtl.v) < 2;
+      // Догоняющий rate без seek: к скорости пальца добавляем добор отставания.
+      const minR = Math.max(0.05, scrubCtl.minRate || 0.25);
+      let want = Math.max(minR, Math.min(40, Math.abs(scrubCtl.v) + Math.max(0, lag) / 0.35));
+      if (lag < -0.5) want = minR; // перескочили — не разгоняем
+      // Палец/цель фактически стоит, а видео уже на месте — держим кадр.
+      const hold = Math.abs(lag) < 0.35 && Math.abs(scrubCtl.v) < 0.5;
       if (hold) {
         if (!video.paused) { try { video.pause(); } catch (e) {} }
+        want = minR;
       } else if (video.paused && !scrubCtl.ending) {
         try { video.play(); } catch (e) {}
       }
@@ -1783,8 +1779,22 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.tick = setTimeout(scrubTick, 25);
   }
 
+  function measureMinRate(video) {
+    if (!video || scrubCtl.minMeasured) return;
+    scrubCtl.minMeasured = true;
+    try {
+      const old = video.playbackRate;
+      video.playbackRate = 0.05;
+      const actual = video.playbackRate;
+      video.playbackRate = old || 1;
+      scrubCtl.minRate = actual > 0 ? actual : 0.25;
+      sLog('scrub rate min=' + actual + ' (minRate=' + scrubCtl.minRate + ')');
+    } catch (e) { scrubCtl.minRate = 0.25; }
+  }
+
   function scrubBegin() {
     const video = scrubVideo();
+    measureMinRate(video);
     scrubCtl.active = true;
     scrubCtl.ending = false;
     scrubCtl.mode = '';
