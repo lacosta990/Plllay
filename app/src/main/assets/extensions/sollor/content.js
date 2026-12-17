@@ -26,13 +26,14 @@ const VIDEO_ACTIONS = {
     'zoom': 'zoom',
     'zoom_pan_x': 'zoom_pan_x',
     'zoom_pan_y': 'zoom_pan_y',
+    'fullscreen_state': 'fullscreen_state',
     'scrub_begin': 'scrub_begin',
     'scrub_target': 'scrub_target',
     'scrub_target_i': 'scrub_target_i',
     'scrub_end': 'scrub_end'
 };
 
-const SOLLOR_VER = '11.22';
+const SOLLOR_VER = '11.23';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
@@ -141,7 +142,8 @@ document.addEventListener('sollor-state', (e) => {
 document.addEventListener('sollor-fullscreen', (e) => {
     try {
         const fs = !!(e && e.detail && e.detail.fullscreen);
-        browser.runtime.sendMessage({ type: 'FULLSCREEN_STATE', fullscreen: fs }).catch(() => {});
+        browser.runtime.sendMessage({ type: 'FULLSCREEN_STATE', fullscreen: fs,
+            wide: !!(e && e.detail && e.detail.wide) }).catch(() => {});
     } catch (err) {}
 });
 

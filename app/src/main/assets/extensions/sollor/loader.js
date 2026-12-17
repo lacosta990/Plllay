@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const SOLLOR_VER = '11.22';
+    const SOLLOR_VER = '11.23';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
     // Скрипты грузим с сервера разом, затем берём из кэша (storage.local).
@@ -246,6 +246,15 @@
             setTimeout(onFullscreenEvent, 300);
         }
     }, true);
+
+    // Страховка: если событие fullscreenchange потеряно (перезапуск/сбой),
+    // раз в секунду сверяем реальное состояние.
+    setInterval(function () {
+        try {
+            const fs = inFullscreen();
+            if (fs !== lastFullscreen) decide();
+        } catch (e) {}
+    }, 1000);
 
     // ================= ЗАПУСК =================
     loadAndInject(CSS_URL, true);

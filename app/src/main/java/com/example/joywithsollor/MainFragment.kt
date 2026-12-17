@@ -1464,6 +1464,9 @@ class MainFragment : Fragment() {
         // разметка могла быть пересоздана (поворот/фулскрин) — вернуть иконки
         refreshPinned()
         refreshFavorites()
+        // После перезапуска/возврата страница могла остаться в фулскрине,
+        // а натив состояние потерял — спрашиваем страницу.
+        (activity as? MainActivity)?.sendTabCommand("fullscreen_state", null, tab.id)
         updateBack()
     }
 

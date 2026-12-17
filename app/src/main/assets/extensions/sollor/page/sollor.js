@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.22';
+window.__sollorLoaded = '11.23';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1712,15 +1712,31 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         scrubCtl.origPaused = !!video.paused;
         try { video.muted = true; } catch (e) {}
       }
-      if (video.paused) { try { video.play(); } catch (e) {} }
-      const want = Math.max(1, Math.min(40, Math.abs(scrubCtl.v)));
+      const curT = isFinite(video.currentTime) ? video.currentTime : 0;
+      const lag = scrubCtl.target - curT;
+      // Догоняющий rate: к скорости пальца добавляем добор отставания.
+      let want = Math.max(1, Math.min(40, Math.abs(scrubCtl.v) + Math.max(0, lag) / 0.35));
+      if (lag < -0.5) want = 1; // перескочили — не разгоняем
+      // Крупное отставание при быстром свайпе: один прыжок вперёд, дальше rate.
+      if (lag > 25 && now - (scrubCtl.lastJumpAt || 0) > 500) {
+        scrubCtl.lastJumpAt = now;
+        try { video.currentTime = Math.min(dur - 0.2, scrubCtl.target - 8); } catch (e) {}
+        sLog('scrub rate jump lag=' + Math.round(lag) + ' to=' + (scrubCtl.target - 8).toFixed(1));
+      }
+      // Палец/цель стоит, а видео уже на месте — держим кадр (пауза).
+      const hold = Math.abs(lag) < 0.4 && Math.abs(scrubCtl.v) < 2;
+      if (hold) {
+        if (!video.paused) { try { video.pause(); } catch (e) {} }
+      } else if (video.paused && !scrubCtl.ending) {
+        try { video.play(); } catch (e) {}
+      }
       if (Math.abs(want - video.playbackRate) >= 1) {
         try { video.playbackRate = want; } catch (e) {}
         if (Math.abs(scrubCtl.rateReq - want) >= 1) {
           scrubCtl.rateReq = want;
           scrubCtl.rateActual = video.playbackRate;
           sLog('scrub rate req=' + want.toFixed(1) + ' actual=' + video.playbackRate.toFixed(1) +
-               ' v=' + Math.round(scrubCtl.v));
+               ' v=' + Math.round(scrubCtl.v) + ' lag=' + Math.round(lag));
         }
       }
       if (scrubCtl.ending && now - scrubCtl.endingAt > 300) { scrubFinish(); return; }
@@ -1811,8 +1827,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     }
     const cur = isFinite(video.currentTime) ? video.currentTime : 0;
     if (!scrubCtl.mode) {
-      if (t > cur + 1) { scrubCtl.mode = 'rate'; scrubCtl.inFlight = false; }
-      else if (t < cur - 1) scrubCtl.mode = 'seek';
+      if (t > cur + 0.2) { scrubCtl.mode = 'rate'; scrubCtl.inFlight = false; }
+      else if (t < cur - 0.2) scrubCtl.mode = 'seek';
     }
     scrubCtl.target = t;
     scrubCtl.prevTarget = t;
@@ -1863,6 +1879,14 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
   // Публичный вход: вызывается из content.js (расширения)
   window.__sollorExecuteVideoCommand = function (action, value) {
+    if (action === 'fullscreen_state') {
+      const fs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
+      if (fs) {
+        document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: true, wide: fsWide(), resync: true } }));
+      }
+      sLog('fullscreen_state probe -> ' + fs);
+      return { ok: true, fullscreen: fs };
+    }
     if (action === 'scrub_begin') return scrubBegin();
     if (action === 'scrub_end') return scrubEnd();
     if (action === 'scrub_target' || action === 'scrub_target_i') {
@@ -3018,6 +3042,14 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   }
 
   // Выход из фулскрина любым способом: возвращаем родной интерфейс
+  function fsWide() {
+    try {
+      const v = findVideo();
+      if (v && v.videoWidth && v.videoHeight) return v.videoWidth > v.videoHeight;
+    } catch (e) {}
+    return true;
+  }
+
   function onFsChange() {
     try {
       const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
@@ -3052,7 +3084,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       } else {
         sLog('FS_EVENT true ' + (fsEl && fsEl.tagName));
         // Вход в фулскрин: раньше событие не отправлялось вовсе
-        document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: true } }));
+        document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: true, wide: fsWide() } }));
       }
     } catch (e) {}
   }

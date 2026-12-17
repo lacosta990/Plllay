@@ -341,7 +341,10 @@ class MainActivity : AppCompatActivity() {
             "FULLSCREEN_STATE" -> {
                 val fs = json.optBoolean("fullscreen", false)
                 SLog.d(TAG, "[DIAG] FULLSCREEN_STATE=$fs")
+                val wide = json.optBoolean("wide", false)
                 if (!fs) requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                else requestedOrientation = if (wide) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                                           else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 runOnUiThread {
                     (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment)
                         ?.setPageFullscreen(fs)
