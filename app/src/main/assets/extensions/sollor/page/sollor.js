@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.35';
+window.__sollorLoaded = '11.36';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -309,7 +309,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
 
       /* === ХАКИ ДЛЯ FULLSCREEN И LANDSCAPE В GECKOVIEW === */
-      video::-webkit-media-controls { display: none !important; }
       
       /* Принудительно развораем контейнер на весь экран, если он в фуллскрине */
       .sollor-host-container:fullscreen,
@@ -3315,15 +3314,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       sLog('bootstrap: alwaysCss ok, shadowRoots=' + _roots.length);
     }
     catch (e) { try { sLog('bootstrap: alwaysCss fail ' + e); } catch (e2) {} }
-    setInterval(function () {
-      // нативные контролы видео не нужны: у нас свои
-      try {
-        const vs = document.querySelectorAll('video');
-        for (let i = 0; i < vs.length; i++) {
-          if (vs[i].controls) vs[i].controls = false;
-        }
-      } catch (e) {}
-    }, 2000);
     try { injectCSS(); sLog('bootstrap: css ok'); } catch (e) { try { sLog('bootstrap: css fail ' + e); } catch (e2) {} }
     if (DISABLED) { try { sLog('bootstrap: disabled'); } catch (e) {} return; }
     
