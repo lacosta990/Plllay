@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.20';
+window.__sollorLoaded = '11.21';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1706,7 +1706,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           (settleIdle > 3500)) { scrubFinish(); return; }
     }
     const delta = scrubCtl.target - scrubCtl.pPrev;
-    if (Math.abs(delta) >= 0.5 && now - scrubCtl.lastSendAt >= 20) {
+    if (Math.abs(delta) >= 0.5 && now - scrubCtl.lastSendAt >= 100) {
       let step = Math.abs(delta) / 8;
       step = Math.max(2, Math.min(5, step));
       if (step > Math.abs(delta)) step = Math.abs(delta);
