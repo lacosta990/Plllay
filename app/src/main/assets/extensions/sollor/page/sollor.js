@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.19';
+window.__sollorLoaded = '11.20';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1614,7 +1614,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     active: false, target: 0, pPrev: 0, prevTarget: 0, prevAt: 0, v: 0,
     tick: 0, sends: 0, frames: 0, latency: 160, inFlight: false, sentAt: 0,
     startedAt: 0, startTarget: 0, fastSeek: null, frameSeq: 0, lastSendAt: 0,
-    seekingAt: 0, seekedAt: 0, vfcAt: 0, bufIn: false, bufInfo: '', readyAtSend: 0
+    seekingAt: 0, seekedAt: 0, vfcAt: 0, bufIn: false, bufInfo: '', readyAtSend: 0,
+    seekStarted: false
   };
 
   function scrubBufInfo(video, target) {
@@ -1646,6 +1647,9 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   function scrubConfirm(source) {
     if (!scrubCtl.active) return;
     if (!scrubCtl.inFlight) return;
+    // rVFC приходит на ЛЮБОЙ показанный кадр (в т.ч. старый, до старта seek).
+    // Засчитываем его только если наш seek реально начался.
+    if (source === 'vfc' && !scrubCtl.seekStarted) return;
     scrubCtl.inFlight = false;
     scrubCtl.frames++;
     const now = performance.now();
@@ -1668,7 +1672,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     if (video.__sollorCntlrBound) return;
     video.__sollorCntlrBound = true;
     video.addEventListener('seeking', function () {
-      if (scrubCtl.inFlight && !scrubCtl.seekingAt) scrubCtl.seekingAt = performance.now();
+      if (scrubCtl.inFlight && !scrubCtl.seekingAt) {
+        scrubCtl.seekingAt = performance.now();
+        scrubCtl.seekStarted = true;
+      }
     });
     video.addEventListener('seeked', function () {
       if (scrubCtl.inFlight) scrubCtl.seekedAt = performance.now();
@@ -1711,6 +1718,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       scrubCtl.seekingAt = 0;
       scrubCtl.seekedAt = 0;
       scrubCtl.vfcAt = 0;
+      scrubCtl.seekStarted = false;
       scrubCtl.readyAtSend = video.readyState;
       var bi = scrubBufInfo(video, scrubCtl.pPrev);
       scrubCtl.bufIn = bi.inside;
