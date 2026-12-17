@@ -106,7 +106,8 @@ class MainActivity : AppCompatActivity() {
         trimCaches()
         val shared = sharedRuntime
         runtime = if (shared != null) shared else GeckoRuntime.create(this, settings).also { sharedRuntime = it }
-        registerSollorExtension()
+        // ДИАГНОСТИКА: расширение временно не регистрируем
+        // registerSollorExtension()
 
         viewModel = ViewModelProvider(this).get(TabsViewModel::class.java)
         viewModel.initFirstTab(runtime)
