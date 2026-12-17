@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.31';
+window.__sollorLoaded = '11.32';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1717,9 +1717,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       const lag = scrubCtl.target - curT;
       // Рабочий вариант: скорость = скорость цели (без добора).
       // Медленный драг → rate < 1 (slow-mo); инерция — по затуханию v.
-      const minR = Math.max(0.05, scrubCtl.minRate || 0.25);
-      let want = Math.max(minR, Math.min(40, Math.abs(scrubCtl.v)));
-      if (lag < -0.5) want = minR; // перескочили — не разгоняем
+      // Как в рабочем тесте: минимум 1× — VK сбрасывает/ломается на rate<1.
+      // (0.1 на старте жеста ломал ускорение — в рабочем варианте его не было.)
+      let want = Math.max(1, Math.min(40, Math.abs(scrubCtl.v)));
+      if (lag < -0.5) want = 1; // перескочили — не разгоняем
       // «Почти-стоп» только после того, как движение реально началось.
       const moving = Math.abs(scrubCtl.v) >= 0.05;
       if (scrubCtl.holdState == null) scrubCtl.holdState = false;
@@ -1729,7 +1730,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         scrubCtl.holdState = false;
       }
       if (scrubCtl.holdState) {
-        want = minR;
+        want = 1;
       } else if (video.paused && !scrubCtl.ending) {
         try { video.play(); } catch (e) {}
       }
