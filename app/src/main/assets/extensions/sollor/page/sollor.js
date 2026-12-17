@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.30';
+window.__sollorLoaded = '11.31';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1617,7 +1617,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     seekingAt: 0, seekedAt: 0, vfcAt: 0, bufIn: false, bufInfo: '', readyAtSend: 0,
     seekStarted: false, mode: '', rateSetup: false, origMuted: false, origPaused: false,
     rateReq: 0, rateActual: 0, rateFrames: 0, minRate: 1, minMeasured: false,
-    inertia: false
+    inertia: false, seenMotion: false
   };
 
   function scrubBufInfo(video, target) {
@@ -1715,30 +1715,20 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       }
       const curT = isFinite(video.currentTime) ? video.currentTime : 0;
       const lag = scrubCtl.target - curT;
-      // Инерция: едем строго по затухающей скорости цели, без «добора».
-      // Драг: добавляем добор только при большом отставании, чтобы
-      // медленный драг оставался slow-mo (rate < 1).
+      // Рабочий вариант: скорость = скорость цели (без добора).
+      // Медленный драг → rate < 1 (slow-mo); инерция — по затуханию v.
       const minR = Math.max(0.05, scrubCtl.minRate || 0.25);
-      let want;
-      if (scrubCtl.inertia) {
-        want = Math.abs(scrubCtl.v);
-      } else {
-        want = Math.abs(scrubCtl.v) + Math.max(0, lag - 1.0) / 0.5;
-      }
-      want = Math.max(minR, Math.min(40, want));
+      let want = Math.max(minR, Math.min(40, Math.abs(scrubCtl.v)));
       if (lag < -0.5) want = minR; // перескочили — не разгоняем
-      // Диапазон безопасности: палец стоит → пауза; палец поехал
-      // (v > 0.08) → показываем с малой скоростью. Гистерезис против дёрганья.
-      const moving = Math.abs(scrubCtl.v) >= 0.08;
+      // «Почти-стоп» только после того, как движение реально началось.
+      const moving = Math.abs(scrubCtl.v) >= 0.05;
       if (scrubCtl.holdState == null) scrubCtl.holdState = false;
-      if (!moving && Math.abs(lag) < 1.0) {
+      if (scrubCtl.seenMotion && !moving && Math.abs(lag) < 1.0) {
         scrubCtl.holdState = true;
       } else if (moving || Math.abs(lag) > 1.2) {
         scrubCtl.holdState = false;
       }
       if (scrubCtl.holdState) {
-        // Не ставим на паузу: после паузы play() без user activation
-        // может быть отклонён, и превью «замирает». Почти-стоп через rate.
         want = minR;
       } else if (video.paused && !scrubCtl.ending) {
         try { video.play(); } catch (e) {}
@@ -1858,6 +1848,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       if (t > cur + 0.2) { scrubCtl.mode = 'rate'; scrubCtl.inFlight = false; }
       else if (t < cur - 0.2) scrubCtl.mode = 'seek';
     }
+    if (scrubCtl.prevTarget && Math.abs(t - scrubCtl.prevTarget) > 0.2) scrubCtl.seenMotion = true;
     scrubCtl.target = t;
     scrubCtl.prevTarget = t;
     scrubCtl.prevAt = now;
