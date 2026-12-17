@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.26';
+window.__sollorLoaded = '11.27';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1727,17 +1727,24 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       }
       want = Math.max(minR, Math.min(40, want));
       if (lag < -0.5) want = minR; // перескочили — не разгоняем
-      // Цель стоит, а видео уже на месте — держим кадр.
-      const hold = Math.abs(lag) < 0.5 && Math.abs(scrubCtl.v) < 0.05;
-      if (hold) {
+      // Диапазон безопасности: палец стоит → пауза; палец поехал
+      // (v > 0.08) → показываем с малой скоростью. Гистерезис против дёрганья.
+      const moving = Math.abs(scrubCtl.v) >= 0.08;
+      if (scrubCtl.holdState == null) scrubCtl.holdState = false;
+      if (!moving && Math.abs(lag) < 1.0) {
+        scrubCtl.holdState = true;
+      } else if (moving || Math.abs(lag) > 1.2) {
+        scrubCtl.holdState = false;
+      }
+      if (scrubCtl.holdState) {
         if (!video.paused) { try { video.pause(); } catch (e) {} }
         want = minR;
       } else if (video.paused && !scrubCtl.ending) {
         try { video.play(); } catch (e) {}
       }
-      if (Math.abs(want - video.playbackRate) >= 1) {
+      if (Math.abs(want - video.playbackRate) >= 0.05) {
         try { video.playbackRate = want; } catch (e) {}
-        if (Math.abs(scrubCtl.rateReq - want) >= 1) {
+        if (Math.abs(scrubCtl.rateReq - want) >= 0.05) {
           scrubCtl.rateReq = want;
           scrubCtl.rateActual = video.playbackRate;
           sLog('scrub rate req=' + want.toFixed(1) + ' actual=' + video.playbackRate.toFixed(1) +
@@ -1810,6 +1817,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.rateSetup = false;
     scrubCtl.rateReq = 0;
     scrubCtl.rateActual = 0;
+    scrubCtl.holdState = null;
     scrubCtl.rateFrames = 0;
     scrubCtl.sends = 0;
     scrubCtl.frames = 0;
