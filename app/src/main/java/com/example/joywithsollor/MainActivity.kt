@@ -96,6 +96,11 @@ class MainActivity : AppCompatActivity() {
             // треугольник поверх видео и не убираются через DOM
             add("--setpref=media.videocontrols.enabled=false")
             add("--setpref=media.videocontrols.always.enabled=false")
+            // GeckoView-сборка не содержит PictureInPictureControls.sys.mjs —
+            // отключаем PiP-актор, иначе его ошибка ломает JS плееров.
+            add("--setpref=media.videocontrols.picture-in-picture.enabled=false")
+            add("--setpref=media.videocontrols.picture-in-picture.video-toggle.enabled=false")
+            add("--setpref=media.videocontrols.picture-in-picture.enable-when-switching-tabs.enabled=false")
         }
 
         trimCaches()
