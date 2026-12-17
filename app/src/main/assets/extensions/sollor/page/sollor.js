@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.18';
+window.__sollorLoaded = '11.19';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1500,6 +1500,11 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           const target = Math.min(dur - 0.2, frac * dur);
           // Если предыдущий промежуточный seek ещё идёт — дожидаемся его
           // и повторяем финальный, иначе на паузе кадр может не отрисоваться.
+          try {
+            scrubCtl.target = target;
+            scrubCtl.pPrev = target;
+            scrubCtl.endingAt = performance.now();
+          } catch (e) {}
           window.__sollorFinalSeek = { target: target, tries: 0 };
           var applyFinalSeek = function () {
             try { video.currentTime = target; } catch (e) {}
@@ -1686,15 +1691,12 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     const dur = isFinite(video.duration) ? video.duration : 0;
     if (!dur) { scrubCtl.tick = setTimeout(scrubTick, 25); return; }
     const now = performance.now();
-    // Таймаут: кадр не пришёл (буферизация/пауза) — не залипаем.
-    if (scrubCtl.inFlight) {
-      const limit = Math.max(250, Math.min(500, scrubCtl.latency * 2.5));
-      if (now - scrubCtl.sentAt < limit) { scrubCtl.tick = setTimeout(scrubTick, 25); return; }
-      scrubCtl.inFlight = false;
-      scrubCtl.latency = Math.min(1200, scrubCtl.latency * 1.3);
-      sLog('scrub seek timeout ' + Math.round(now - scrubCtl.sentAt) + 'ms buf=' +
-           (scrubCtl.bufIn ? 'IN' : 'OUT') + '(' + scrubCtl.bufInfo + ') ready0=' + scrubCtl.readyAtSend +
-           ' readyNow=' + video.readyState + ' seeking=' + video.seeking);
+    // Никакого таймаута: ждём подтверждения кадра сколько нужно.
+    if (scrubCtl.inFlight) { scrubCtl.tick = setTimeout(scrubTick, 25); return; }
+    if (scrubCtl.ending) {
+      const settleIdle = now - scrubCtl.endingAt;
+      if ((settleIdle > 1600 && !scrubCtl.inFlight) ||
+          (settleIdle > 3500)) { scrubFinish(); return; }
     }
     const delta = scrubCtl.target - scrubCtl.pPrev;
     if (Math.abs(delta) >= 0.5 && now - scrubCtl.lastSendAt >= 20) {
@@ -1731,6 +1733,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   function scrubBegin() {
     const video = scrubVideo();
     scrubCtl.active = true;
+    scrubCtl.ending = false;
     scrubCtl.sends = 0;
     scrubCtl.frames = 0;
     scrubCtl.inFlight = false;
@@ -1772,14 +1775,23 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   }
 
   function scrubEnd() {
+    // Жест закончился, но последние seek'и ещё могут отрисоваться:
+    // держим контроллер живым ещё немного, чтобы дожать кадры.
+    scrubCtl.ending = true;
+    scrubCtl.endingAt = performance.now();
+    return { ok: true };
+  }
+
+  function scrubFinish() {
     if (scrubCtl.tick) { clearTimeout(scrubCtl.tick); scrubCtl.tick = 0; }
     const deltaSec = scrubCtl.target - scrubCtl.startTarget;
     sLog('scrub end: frames=' + scrubCtl.frames + ' sends=' + scrubCtl.sends +
          ' latency=' + Math.round(scrubCtl.latency) + ' v=' + Math.round(scrubCtl.v) +
-         ' delta=' + deltaSec.toFixed(1) + 's');
+         ' delta=' + deltaSec.toFixed(1) + 's settle=' +
+         Math.round(performance.now() - scrubCtl.endingAt) + 'ms');
     scrubCtl.active = false;
+    scrubCtl.ending = false;
     scrubCtl.inFlight = false;
-    return { ok: true };
   }
 
   // Публичный вход: вызывается из content.js (расширения)
