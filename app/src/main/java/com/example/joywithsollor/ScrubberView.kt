@@ -109,7 +109,9 @@ class ScrubberView @JvmOverloads constructor(
     private val inertiaFriction = 0.92f        // затухание за 16 мс
     private val inertiaStopPxPerSec = 10f
     private val inertiaMinPxPerSec = 50f
-    private val inertiaMaxPxPerSec = 5000f
+    private val inertiaMaxPxPerSec = 40f * pxPerSecond // максимум 40 с видео / с
+    private val maxSeekSpeedSec = 40.0                 // предел скорости скраббера
+    private var dragTargetPos = 0.0
     private var lastInertiaSeekAt = 0L
     private val inertiaSeekIntervalMs = 120L
 
@@ -151,6 +153,17 @@ class ScrubberView @JvmOverloads constructor(
             val now = SystemClock.uptimeMillis()
             val dt = if (lastFrameAt == 0L) 0L else now - lastFrameAt
             lastFrameAt = now
+
+            if (dragging) {
+                val dtSec = (if (dt <= 0L) 16L else dt.coerceAtMost(50L)) / 1000.0
+                val maxStep = maxSeekSpeedSec * dtSec
+                if (dragTargetPos != position) {
+                    position = (position + (dragTargetPos - position).coerceIn(-maxStep, maxStep))
+                        .coerceIn(0.0, if (duration > 0) duration else position)
+                    invalidate()
+                    scheduleSeek()
+                }
+            }
 
             if (inertiaRunning && !dragging && duration > 0.0) {
                 if (dt in 1..200) {
@@ -318,6 +331,7 @@ class ScrubberView @JvmOverloads constructor(
                 velocityTracker?.addMovement(event)
                 dragStartY = event.y
                 dragStartPos = position
+                dragTargetPos = position
                 onSeekStart?.invoke()
                 return true
             }
@@ -325,7 +339,14 @@ class ScrubberView @JvmOverloads constructor(
                 if (!dragging) return false
                 velocityTracker?.addMovement(event)
                 val deltaSec = ((dragStartY - event.y) / pxPerSecond).toDouble()
-                position = (dragStartPos + deltaSec).coerceIn(0.0, duration)
+                dragTargetPos = (dragStartPos + deltaSec).coerceIn(0.0, duration)
+                // Скорость скраббера ограничена 40 с/с — иначе цель уезжает
+                // вперёд быстрее, чем rate-режим успевает за ней.
+                val dtSec = (if (lastFrameAt == 0L) 16L else (SystemClock.uptimeMillis() - lastFrameAt))
+                    .coerceIn(1L, 100L) / 1000.0
+                val maxStep = maxSeekSpeedSec * dtSec
+                position = (position + (dragTargetPos - position).coerceIn(-maxStep, maxStep))
+                    .coerceIn(0.0, duration)
                 invalidate()
                 scheduleSeek()
                 return true
