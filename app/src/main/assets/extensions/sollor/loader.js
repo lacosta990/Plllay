@@ -4,7 +4,7 @@
 
     const SOLLOR_VER = '11.25';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
-    const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
+    const CSS_URL = LOCAL.css;
     // Скрипты грузим с сервера разом, затем берём из кэша (storage.local).
     // Кнопка обновления скриптов перекачивает всё заново.
     const CLOUD = {
@@ -13,6 +13,7 @@
         ads: BASE + '/ads.js?v=' + SOLLOR_VER
     };
     const LOCAL = {
+        css: browser.runtime.getURL('page/sollor.css') + '?v=' + SOLLOR_VER,
         js: browser.runtime.getURL('page/sollor.js') + '?v=' + SOLLOR_VER,
         gestures: browser.runtime.getURL('page/gestures.js') + '?v=' + SOLLOR_VER,
         ads: browser.runtime.getURL('page/ads.js') + '?v=' + SOLLOR_VER
@@ -60,6 +61,7 @@
     }
 
     function localFor(url) {
+        if (url.indexOf('sollor.css') >= 0) return LOCAL.css;
         if (url.indexOf('sollor.js') >= 0) return LOCAL.js;
         if (url.indexOf('gestures.js') >= 0) return LOCAL.gestures;
         if (url.indexOf('ads.js') >= 0) return LOCAL.ads;

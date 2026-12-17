@@ -1646,6 +1646,36 @@ class MainFragment : Fragment() {
             override fun onCanGoForward(s: GeckoSession, canGoForward: Boolean) { }
         }
 
+        session.permissionDelegate = object : GeckoSession.PermissionDelegate {
+            override fun onContentPermissionRequest(
+                s: GeckoSession, perm: GeckoSession.PermissionDelegate.ContentPermission
+            ): GeckoResult<Int>? {
+                val name = when (perm.permission) {
+                    GeckoSession.PermissionDelegate.PERMISSION_GEOLOCATION -> "geolocation"
+                    GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION -> "notification"
+                    GeckoSession.PermissionDelegate.PERMISSION_PERSISTENT_STORAGE -> "persistent_storage"
+                    GeckoSession.PermissionDelegate.PERMISSION_XR -> "xr"
+                    GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE -> "autoplay_inaudible"
+                    GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE -> "autoplay_audible"
+                    GeckoSession.PermissionDelegate.PERMISSION_MEDIA_KEY_SYSTEM_ACCESS -> "media_key_system"
+                    GeckoSession.PermissionDelegate.PERMISSION_TRACKING -> "tracking"
+                    GeckoSession.PermissionDelegate.PERMISSION_STORAGE_ACCESS -> "storage_access"
+                    else -> "unknown_" + perm.permission
+                }
+                SLog.d(TAG, "PERMISSION request=$name uri=" + perm.uri + " third=" + perm.thirdPartyOrigin)
+                // Временно: разрешаем только безобидные (storage/notifications/autoplay).
+                val allow = perm.permission == GeckoSession.PermissionDelegate.PERMISSION_STORAGE_ACCESS ||
+                        perm.permission == GeckoSession.PermissionDelegate.PERMISSION_PERSISTENT_STORAGE ||
+                        perm.permission == GeckoSession.PermissionDelegate.PERMISSION_DESKTOP_NOTIFICATION ||
+                        perm.permission == GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE ||
+                        perm.permission == GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE
+                return GeckoResult.fromValue(
+                    if (allow) GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW
+                    else GeckoSession.PermissionDelegate.ContentPermission.VALUE_DENY
+                )
+            }
+        }
+
         session.contentDelegate = object : GeckoSession.ContentDelegate {
             override fun onCrash(s: GeckoSession) {
                 SLog.w(TAG, "content process crashed, recreating tab")
