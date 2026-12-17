@@ -456,25 +456,19 @@ class MainFragment : Fragment() {
         controlMute?.setOnClickListener { SLog.d(TAG, "tap mute"); sendVideo("mute") }
         controlFullscreen?.setOnClickListener {
             SLog.d(TAG, "tap fullscreen (native)")
-            // Единый путь: просим страницу войти/выйти из настоящего fullscreen.
-            // Состояние и ориентацию пришлёт само событие (onFullScreen).
-            val wasFs = isPageFullscreen
-            sendVideo("fullscreen")
-            // Fallback: если сайт не поддержал API — включаем CSS-фулскрин сами.
-            view?.postDelayed({
-                if (isPageFullscreen == wasFs && isAdded) {
-                    SLog.w(TAG, "fullscreen fallback (fake)")
-                    if (!wasFs) {
-                        sendVideoWithValue("fake_fullscreen", 1f)
-                        (requireActivity() as? MainActivity)?.requestedOrientation =
-                            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                        setPageFullscreen(true)
-                    } else {
-                        sendVideoWithValue("fake_fullscreen", 0f)
-                        setPageFullscreen(false)
-                    }
-                }
-            }, 700L)
+            // Как в рабочем варианте: сразу CSS-фулскрин + принудительный
+            // ландскейп. Настоящий API для кнопки сайта обрабатывается событием.
+            if (!isPageFullscreen) {
+                sendVideoWithValue("fake_fullscreen", 1f)
+                (requireActivity() as? MainActivity)?.requestedOrientation =
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                setPageFullscreen(true)
+            } else {
+                sendVideoWithValue("fake_fullscreen", 0f)
+                setPageFullscreen(false)
+                (requireActivity() as? MainActivity)?.requestedOrientation =
+                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
         }
         controlFit?.setOnClickListener {
             val now = !prefs.getBoolean("cover", false)
