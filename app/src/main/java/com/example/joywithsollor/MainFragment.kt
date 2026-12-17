@@ -1445,6 +1445,9 @@ class MainFragment : Fragment() {
         }
         val shown = if (tab.url == "about:blank") "" else tab.url
         if (urlInput?.hasFocus() != true) urlInput?.setText(shown)
+        // разметка могла быть пересоздана (поворот/фулскрин) — вернуть иконки
+        refreshPinned()
+        refreshFavorites()
         updateBack()
     }
 
@@ -1607,6 +1610,22 @@ class MainFragment : Fragment() {
         }
 
         session.contentDelegate = object : GeckoSession.ContentDelegate {
+            override fun onCrash(s: GeckoSession) {
+                SLog.w(TAG, "content process crashed, recreating tab")
+                crashed = true
+                view?.post {
+                    reloadButton?.setImageResource(R.drawable.ic_refresh_24px)
+                    if (isActive(tabId)) {
+                        val act = activity as? MainActivity ?: return@post
+                        val i = viewModel.tabs.value?.indexOfFirst { it.id == tabId } ?: -1
+                        if (i >= 0 && viewModel.recreateTab(i, act.runtime)) {
+                            boundSession = null
+                            bind(i, true)
+                        }
+                    }
+                }
+            }
+
             override fun onFullScreen(s: GeckoSession, fullScreen: Boolean) {
                 // Нативный сигнал GeckoView: не зависим от того, какое событие шлёт сайт
                 view?.post {

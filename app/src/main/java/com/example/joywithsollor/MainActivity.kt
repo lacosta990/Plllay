@@ -267,14 +267,12 @@ class MainActivity : AppCompatActivity() {
             // Gecko HTTP-кэш: удаляем содержимое cache2, если он разросся
             val prof = cacheDir.listFiles()?.firstOrNull { it.name.endsWith(".default") }
             val c2 = prof?.let { java.io.File(it, "cache2") }
+            // Кэш Gecko НЕ чистим автоматически: удаление cache2 под работающим
+            // рантаймом приводит к «чёрным» вкладкам и обрыву видео.
             if (c2 != null && c2.exists()) {
                 var size = 0L
                 c2.walkTopDown().forEach { if (it.isFile) size += it.length() }
                 SLog.d(TAG, "cache2 size=" + (size / 1024 / 1024) + " MB")
-                if (size > 300L * 1024 * 1024) {
-                    c2.deleteRecursively()
-                    SLog.d(TAG, "cache2 cleared")
-                }
             }
         }
     }
