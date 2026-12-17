@@ -27,6 +27,7 @@ class MainFragment : Fragment() {
     private var urlInput: EditText? = null
     private var favButton: ImageButton? = null
     private var pinButton: ImageButton? = null
+    private var lastScrubSendAt: Long = 0L
     /** Последняя найденная аватарка сообщества (ВК) на странице. */
     private var lastAvatar: String = ""
     private var urlBar: View? = null
@@ -474,8 +475,10 @@ class MainFragment : Fragment() {
         updateSideIcon()
         renderIcons()
 
+        scrubberView?.seekDuringInertia = true
         scrubberView?.onSeekStart = {
             barInteracting = true
+            (requireActivity() as? MainActivity)?.sendTabCommand("scrub_begin", null, ownerTabId)
             targetSeekFrac = null
             view?.postOnAnimation(syncBarsRunnable)
             scrubberOverlay?.visibility = View.VISIBLE
@@ -489,10 +492,19 @@ class MainFragment : Fragment() {
                 seekBar?.progress = frac
                 videoProgress?.progress = frac
                 pendingSeekFrac = frac
+                // Живое превью: контроллер промежуточных seek'ов в скрипте
+                val nowMs = System.currentTimeMillis()
+                if (nowMs - lastScrubSendAt >= 40) {
+                    lastScrubSendAt = nowMs
+                    val act = requireActivity() as? MainActivity
+                    val actName = if (scrubberView?.inInertia == true) "scrub_target_i" else "scrub_target"
+                    act?.sendTabCommand(actName, frac.toFloat(), ownerTabId)
+                }
             }
         }
         scrubberView?.onSeekEnd = {
             barInteracting = false
+            (requireActivity() as? MainActivity)?.sendTabCommand("scrub_end", null, ownerTabId)
             // один запрос на отпускание (и после инерции)
             val frac = pendingSeekFrac
             if (frac != null && (scrubberView?.duration ?: 0.0) > 0.0) {
