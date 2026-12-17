@@ -1010,7 +1010,12 @@ class MainFragment : Fragment() {
 
     /** Полноэкранное состояние пришло со страницы (или от Gecko). */
     fun setPageFullscreen(fs: Boolean) {
-        if (isPageFullscreen == fs) return
+        if (isPageFullscreen == fs) {
+            // Даже если состояние то же — при выходе гарантированно возвращаем
+            // родной интерфейс плеера (иначе после рассинхрона он остаётся скрыт).
+            if (!fs) sendVideo("show_player_ui")
+            return
+        }
         // Выход из фулскрина в clear view должен возвращать ОБЫЧНЫЙ режим.
         if (!fs && isBarsHidden) {
             isBarsHidden = false
@@ -1476,6 +1481,7 @@ class MainFragment : Fragment() {
         // разметка могла быть пересоздана (поворот/фулскрин) — вернуть иконки
         refreshPinned()
         refreshFavorites()
+        if (!isPageFullscreen) sendVideo("show_player_ui")
         // После перезапуска/возврата страница могла остаться в фулскрине,
         // а натив состояние потерял — спрашиваем страницу.
         (activity as? MainActivity)?.sendTabCommand("fullscreen_state", null, tab.id)
