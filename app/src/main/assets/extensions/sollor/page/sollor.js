@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.12';
+window.__sollorLoaded = '11.13';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1582,11 +1582,16 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   };
 
   function scrubVideo() {
+    // тот же элемент, который использует seek_frac (tryLevel1 → findVideo)
+    try {
+      const fv = findVideo();
+      if (fv && fv.isConnected) return fv;
+    } catch (e) {}
     try {
       const ov = window.__sollorOwnerVideo;
       if (ov && ov.isConnected) return ov;
     } catch (e) {}
-    try { return findVideo(); } catch (e) { return null; }
+    return null;
   }
 
   function scrubBufferedAt(video, t) {
@@ -1607,12 +1612,23 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       const lat = Math.max(10, performance.now() - scrubCtl.t0);
       scrubCtl.latency = Math.max(20, scrubCtl.latency * 0.75 + lat * 0.25);
       scrubCtl.inFlight = false;
+      if (scrubCtl.seeks <= 5) sLog('scrub seeked lat=' + Math.round(lat) + ' latency=' + Math.round(scrubCtl.latency));
       scrubMaybe();
     });
   }
 
   function scrubMaybe() {
-    if (!scrubCtl.active || scrubCtl.inFlight) return;
+    if (!scrubCtl.active) return;
+    const now0 = performance.now();
+    // Если seek не подтверждён за разумное время (пауза/буферизация) —
+    // не залипаем навсегда: считаем по таймауту.
+    if (scrubCtl.inFlight) {
+      const limit = Math.max(900, scrubCtl.latency * 4);
+      if (now0 - scrubCtl.t0 < limit) return;
+      sLog('scrub seek timeout ' + Math.round(now0 - scrubCtl.t0) + 'ms');
+      scrubCtl.inFlight = false;
+      scrubCtl.latency = Math.min(1200, scrubCtl.latency * 1.5);
+    }
     const video = scrubVideo();
     if (!video) return;
     const dur = isFinite(video.duration) ? video.duration : 0;
@@ -1642,6 +1658,11 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.t0 = now;
     scrubCtl.lastSentTarget = scrubCtl.target;
     scrubCtl.sends++;
+    if (scrubCtl.sends <= 6) {
+      sLog('scrub seek #' + scrubCtl.sends + ' t=' + scrubCtl.target.toFixed(2) +
+           ' cur=' + video.currentTime.toFixed(2) + ' v=' + Math.round(scrubCtl.v) +
+           ' lat=' + Math.round(scrubCtl.latency) + ' int=' + Math.round(interval));
+    }
     try {
       video.currentTime = Math.max(0, Math.min(dur - 0.2, scrubCtl.target));
     } catch (e) { scrubCtl.inFlight = false; }

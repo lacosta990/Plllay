@@ -32,7 +32,7 @@ const VIDEO_ACTIONS = {
     'scrub_end': 'scrub_end'
 };
 
-const SOLLOR_VER = '11.12';
+const SOLLOR_VER = '11.13';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
@@ -189,11 +189,13 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
             sendResponse({ ok: false, error: 'unknown action ' + message.action });
             return true;
         }
-        log('нажато: ' + message.action + (message.value != null ? ' ' + message.value : ''));
+        // скраб-цели летят часто — не засоряем лог и не тормозим
+        const quiet = String(message.action).indexOf('scrub_') === 0;
+        if (!quiet) log('нажато: ' + message.action + (message.value != null ? ' ' + message.value : ''));
         const res = (message.value != null)
             ? executeVideoValue(action, message.value)
             : executeVideo(action);
-        log((res.ok ? 'OK' : 'FAIL') + ' | ' + message.action + (res.error ? ' | ' + res.error : ''));
+        if (!quiet) log((res.ok ? 'OK' : 'FAIL') + ' | ' + message.action + (res.error ? ' | ' + res.error : ''));
         sendResponse(res);
         return true;
     }

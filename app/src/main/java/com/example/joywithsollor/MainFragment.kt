@@ -494,7 +494,7 @@ class MainFragment : Fragment() {
                 pendingSeekFrac = frac
                 // Живое превью: контроллер промежуточных seek'ов в скрипте
                 val nowMs = System.currentTimeMillis()
-                if (nowMs - lastScrubSendAt >= 40) {
+                if (nowMs - lastScrubSendAt >= 100) {
                     lastScrubSendAt = nowMs
                     val act = requireActivity() as? MainActivity
                     val actName = if (scrubberView?.inInertia == true) "scrub_target_i" else "scrub_target"
