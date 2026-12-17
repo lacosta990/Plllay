@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.14';
+window.__sollorLoaded = '11.15';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1694,7 +1694,14 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
            ' lat=' + Math.round(scrubCtl.latency) + ' int=' + Math.round(interval));
     }
     try {
-      video.currentTime = Math.max(0, Math.min(dur - 0.2, scrubCtl.target));
+      // Промежуточное превью — только по ключевым кадрам: fastSeek дешевле
+      // точного seek и не требует декодирования до конкретного кадра.
+      const t2 = Math.max(0, Math.min(dur - 0.2, scrubCtl.target));
+      if (typeof video.fastSeek === 'function') {
+        video.fastSeek(t2);
+      } else {
+        video.currentTime = t2;
+      }
     } catch (e) { scrubCtl.inFlight = false; }
   }
 
