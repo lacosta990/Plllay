@@ -500,3 +500,63 @@ TODO: ЗАДЕРЖКА ПРИ СОЗДАНИИ ВКЛАДКИ
      страницу дорисовывать по onPageStop.
   3. Создавать сессию вне главного потока (если GeckoSession.open
      допускает фоновый вызов — проверить).
+
+СКРАББЕР: RATE-РЕЖИМ (ВПЕРЁД) + SEARCH-РЕЖИМ (НАЗАД) — ЗАФИКСИРОВАНО 2026-12-17
+============================================================================
+
+Основные величины:
+  target    — виртуальная позиция скраббера (куда указывает палец/инерция), сек;
+  v         — скорость target: d(target)/dt, сек видео / сек реального времени;
+  lag       — target − video.currentTime (насколько видео отстало);
+  buffered  — диапазоны video.buffered; target «в буфере» ищется с допуском ±0.5с.
+
+Направление:
+  ВПЕРЁД (target > currentTime) — rate-режим (playbackRate).
+  НАЗАД  (target < currentTime) — seek-режим (шаги по ключевым кадрам).
+  Направление фиксируется в scrubTarget при первом движении (порог 0.01с).
+
+RATE-РЕЖИМ (вперёд):
+  - rate = clamp(|v|, 1, 40); под-единичные значения НЕ используются
+    (VK после rate<1 перестаёт ускоряться);
+  - на время жеста: muted=true; если видео на паузе — play();
+  - каждый scrub_target_i обновляет v (EMA 0.7/0.3);
+  - тик 40мс; rate выставляется, если |want − playbackRate| ≥ 0.05;
+  - перехват ratechange: сайт сбросил скорость — возвращаем свою;
+  - «hold» (палец стоит: seenMotion && |v|<0.05 && |lag|<1.0) → want=1,
+    БЕЗ pause() (иначе play() без user activation может быть отклонён);
+  - watchdog: нет целей 1.5с или вкладка hidden → scrubFinish → rate=1,
+    восстановить muted/paused;
+  - на scrub_end: rate=1, восстановление muted/paused;
+  - финальный seek: отправляется всегда, КРОМЕ случая rate-режима,
+    когда target в буфере И |lag| ≤ 0.5с; иначе seek (иначе расход 18с);
+  - цель в небуфере — финальный seek обязателен.
+
+SEEK-РЕЖИМ (назад):
+  - шаги: |delta|/8, clamp 2..5с, не чаще 10 запросов/с (интервал 100мс);
+  - один seek в полёте; следующий — после кадра (seeked/rVFC) или таймаута;
+  - rVFC засчитывается только после старта seek (seeking);
+  - после scrub_end settle до 1.6с (жёстко 3.5с) дожать последние кадры;
+  - финальный точный seek_frac обязателен; forward seek в небуфер ждёт данные
+    (спиннер сайта — его состояние).
+
+Скорость скраббера (ScrubberView):
+  - drag/inertia ограничены 40 с/с (maxSeekSpeedSec, inertiaMaxPxPerSec=40*pxPerSecond);
+  - drag: position едет к dragTargetPos не быстрее 40 с/с (frame-loop),
+    это не даёт цели обогнать rate-потолок.
+
+Логи (debug): GESTURE dur/delta/speed; scrub begin; scrub rate req/actual v lag;
+  scrub rate frame; scrub frame # (seek-режим: via/buf/ready); scrub end
+  (mode, frames, sends, rateFrames, settle); final seek (lag/buffered);
+  scrub auto-finish (no targets/hidden).
+
+ПРИМЕНИМОСТЬ К ДРУГИМ ПЛЕЕРАМ:
+  ExoPlayer: rate → player.setPlaybackParameters(PlaybackParameters(speed, pitch));
+    seek → player.seekTo + SeekParameters (CLOSEST_SYNC для превью, EXACT для
+    финального), буфер → player.bufferedPosition, подтверждение кадра —
+    onRenderedFirstFrame/onPositionDiscontinuity. Ограничения сайта (сброс rate)
+    отсутствуют; rate<1 для локальных файлов безопасен.
+  mpv (локальный): rate → свойство "speed"; seek → seek <sec> absolute exact
+    (назад/финал); кадры подтверждаются по позиции/кадрам через mpv-события.
+  Логика (target/v/lag/режимы/финальный seek) переносится целиком; меняется
+    только транспорт: playbackRate↔PlaybackParameters↔mpv speed, currentTime↔
+    seekTo↔mpv seek.
