@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.34';
+window.__sollorLoaded = '11.35';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -193,14 +193,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
   // Скрываем дублирующую кнопку play и в теневых деревьях плеера
   function installShadowHide(res) {
-    try {
-      if (!res.querySelector('#sollor-shadow-hide')) {
-        const st = document.createElement('style');
-        st.id = 'sollor-shadow-hide';
-        st.textContent = '.playButton,.playButtonBackground,[class*="playButtonBackground"]{display:none !important}';
-        res.appendChild(st);
-      }
-    } catch (e) {}
+    // Не скрываем play-кнопку сайта (она может быть частью управления плеером).
   }
 
   function ensureAlwaysHiddenCss() {
@@ -208,11 +201,9 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       if (document.getElementById('sollor-always-hidden')) return;
       const st = document.createElement('style');
       st.id = 'sollor-always-hidden';
-      st.textContent =
-        '.playButton,.playButtonBackground,[class*="playButtonBackground"]{display:none !important}' +
-        '[class*="adOverlay"],[class*="AdOverlay"],[class*="video_ads"],[class*="VideoAds"]{display:none !important}' +
-        'video::-webkit-media-controls{display:none !important}' +
-        'video::-webkit-media-controls-enclosure{display:none !important}';
+      // Ничего не скрываем вне фулскрина: родной интерфейс плеера должен
+      // открываться по тапу. Прячем только свои дубли внутри setPlayerUiHidden.
+      st.textContent = '';
       (document.head || document.documentElement).appendChild(st);
     } catch (e) {}
   }
