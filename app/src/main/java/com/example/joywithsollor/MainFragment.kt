@@ -28,6 +28,7 @@ class MainFragment : Fragment() {
     private var favButton: ImageButton? = null
     private var pinButton: ImageButton? = null
     private var lastScrubSendAt: Long = 0L
+    private var probeTries: Int = 0
     private var gestureStartedAt: Long = 0L
     private var gestureStartPos: Double = 0.0
     /** Последняя найденная аватарка сообщества (ВК) на странице. */
@@ -455,13 +456,25 @@ class MainFragment : Fragment() {
         controlMute?.setOnClickListener { SLog.d(TAG, "tap mute"); sendVideo("mute") }
         controlFullscreen?.setOnClickListener {
             SLog.d(TAG, "tap fullscreen (native)")
-            if (!isPageFullscreen) {
-                sendVideoWithValue("fake_fullscreen", 1f)
-                setPageFullscreen(true)
-            } else {
-                sendVideoWithValue("fake_fullscreen", 0f)
-                setPageFullscreen(false)
-            }
+            // Единый путь: просим страницу войти/выйти из настоящего fullscreen.
+            // Состояние и ориентацию пришлёт само событие (onFullScreen).
+            val wasFs = isPageFullscreen
+            sendVideo("fullscreen")
+            // Fallback: если сайт не поддержал API — включаем CSS-фулскрин сами.
+            view?.postDelayed({
+                if (isPageFullscreen == wasFs && isAdded) {
+                    SLog.w(TAG, "fullscreen fallback (fake)")
+                    if (!wasFs) {
+                        sendVideoWithValue("fake_fullscreen", 1f)
+                        (requireActivity() as? MainActivity)?.requestedOrientation =
+                            android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        setPageFullscreen(true)
+                    } else {
+                        sendVideoWithValue("fake_fullscreen", 0f)
+                        setPageFullscreen(false)
+                    }
+                }
+            }, 700L)
         }
         controlFit?.setOnClickListener {
             val now = !prefs.getBoolean("cover", false)
@@ -930,6 +943,11 @@ class MainFragment : Fragment() {
         videoProgress?.buffered =
             if (duration > 1.0) json.optDouble("bufferedFrac", 0.0).coerceIn(0.0, 1.0) else 0.0
 
+        // Resync фулскрина: порт готов только после первого состояния.
+        if (probeTries < 2) {
+            probeTries++
+            (activity as? MainActivity)?.sendTabCommand("fullscreen_state", null, tabId)
+        }
         val nowMs = System.currentTimeMillis()
         renderOverlays()
         val seekingNow = json.optBoolean("seeking", false)

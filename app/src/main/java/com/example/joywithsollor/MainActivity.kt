@@ -332,7 +332,7 @@ class MainActivity : AppCompatActivity() {
                 SLog.d(TAG, "[DIAG] page orientation: $action")
                 runOnUiThread {
                     when (action) {
-                        "landscape" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                        "landscape" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                         "portrait" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                         "unspecified" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                     }
@@ -347,7 +347,7 @@ class MainActivity : AppCompatActivity() {
                 } else if (json.has("wide")) {
                     // loader шлёт FULLSCREEN_STATE без wide — ориентацию он
                     // задаёт отдельным SCREEN_ORIENTATION_CONTROL, не перетираем её.
-                    requestedOrientation = if (wide) ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+                    requestedOrientation = if (wide) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                                            else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
                 }
                 runOnUiThread {
