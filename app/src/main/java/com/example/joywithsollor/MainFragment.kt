@@ -28,6 +28,8 @@ class MainFragment : Fragment() {
     private var favButton: ImageButton? = null
     private var pinButton: ImageButton? = null
     private var lastScrubSendAt: Long = 0L
+    private var gestureStartedAt: Long = 0L
+    private var gestureStartPos: Double = 0.0
     /** Последняя найденная аватарка сообщества (ВК) на странице. */
     private var lastAvatar: String = ""
     private var urlBar: View? = null
@@ -478,6 +480,8 @@ class MainFragment : Fragment() {
         scrubberView?.seekDuringInertia = true
         scrubberView?.onSeekStart = {
             barInteracting = true
+            gestureStartedAt = System.currentTimeMillis()
+            gestureStartPos = scrubberView?.position ?: 0.0
             (requireActivity() as? MainActivity)?.sendTabCommand("scrub_begin", null, ownerTabId)
             targetSeekFrac = null
             view?.postOnAnimation(syncBarsRunnable)
@@ -504,6 +508,16 @@ class MainFragment : Fragment() {
         }
         scrubberView?.onSeekEnd = {
             barInteracting = false
+            run {
+                val now = System.currentTimeMillis()
+                val dur = scrubberView?.duration ?: 0.0
+                val endPos = scrubberView?.position ?: 0.0
+                val dtMs = now - gestureStartedAt
+                val deltaSec = endPos - gestureStartPos
+                val speed = if (dtMs > 0) deltaSec / (dtMs / 1000.0) else 0.0
+                SLog.d(TAG, "GESTURE dur=" + dtMs + "ms delta=" + String.format("%.1f", deltaSec) +
+                        "s speed=" + String.format("%.1f", speed) + "s/s durVideo=" + String.format("%.0f", dur))
+            }
             (requireActivity() as? MainActivity)?.sendTabCommand("scrub_end", null, ownerTabId)
             // один запрос на отпускание (и после инерции)
             val frac = pendingSeekFrac

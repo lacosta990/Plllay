@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.15';
+window.__sollorLoaded = '11.16';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1603,16 +1603,15 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
 
   // ---- Контроллер промежуточных seek'ов при скраббинге ----
-  // Цель: живое превью без шторма запросов. Один seek в полёте, интервал
-  // зависит от измеренной latency, скорости цели, направления и буфера.
+  // Шаговый таймер: гуляем по ключевым кадрам небольшими шагами к цели,
+  // не дожидаясь 'seeked'. FastSeek — опция, не основа.
   const scrubCtl = {
-    active: false, target: 0, prevTarget: 0, prevAt: 0, v: 0,
-    inFlight: false, sentAt: 0, t0: 0, lastSentTarget: -1, latency: 160,
-    inertia: false, sends: 0, seeks: 0
+    active: false, target: 0, pPrev: 0, prevTarget: 0, prevAt: 0, v: 0,
+    timer: 0, lastSendAt: 0, sends: 0, frames: 0, latency: 160,
+    startedAt: 0, startTarget: 0, fastSeek: null, framesSeen: 0
   };
 
   function scrubVideo() {
-    // тот же элемент, который использует seek_frac (tryLevel1 → findVideo)
     try {
       const fv = findVideo();
       if (fv && fv.isConnected) return fv;
@@ -1624,98 +1623,69 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     return null;
   }
 
-  function scrubBufferedAt(video, t) {
-    try {
-      for (let i = 0; i < video.buffered.length; i++) {
-        if (t >= video.buffered.start(i) - 1 && t <= video.buffered.end(i) + 1) return true;
-      }
-    } catch (e) {}
-    return false;
-  }
-
   function scrubBind(video) {
     if (!video || video.__sollorCntlrBound) return;
     video.__sollorCntlrBound = true;
     video.addEventListener('seeked', function () {
-      if (!scrubCtl.inFlight) return;
-      scrubCtl.seeks++;
-      const lat = Math.max(10, performance.now() - scrubCtl.t0);
-      scrubCtl.latency = Math.max(20, scrubCtl.latency * 0.75 + lat * 0.25);
-      scrubCtl.inFlight = false;
-      if (scrubCtl.seeks <= 5) sLog('scrub seeked lat=' + Math.round(lat) + ' latency=' + Math.round(scrubCtl.latency));
-      scrubMaybe();
+      scrubCtl.frames++;
+      const now = performance.now();
+      if (scrubCtl.lastSendAt) {
+        const lat = Math.max(10, now - scrubCtl.lastSendAt);
+        scrubCtl.latency = Math.max(20, scrubCtl.latency * 0.75 + lat * 0.25);
+      }
+      if (scrubCtl.frames <= 6) sLog('scrub frame #' + scrubCtl.frames + ' at=' + video.currentTime.toFixed(1) +
+                                    ' lat=' + Math.round(scrubCtl.latency));
     });
   }
 
-  function scrubMaybe() {
+  function scrubTick() {
     if (!scrubCtl.active) return;
-    const now0 = performance.now();
-    // Если seek не подтверждён за разумное время (пауза/буферизация) —
-    // не залипаем навсегда: считаем по таймауту.
-    if (scrubCtl.inFlight) {
-      const limit = Math.max(900, scrubCtl.latency * 4);
-      if (now0 - scrubCtl.t0 < limit) return;
-      sLog('scrub seek timeout ' + Math.round(now0 - scrubCtl.t0) + 'ms');
-      scrubCtl.inFlight = false;
-      scrubCtl.latency = Math.min(1200, scrubCtl.latency * 1.5);
-    }
     const video = scrubVideo();
     if (!video) return;
     const dur = isFinite(video.duration) ? video.duration : 0;
-    if (!dur || dur <= 0) return;
+    if (!dur) return;
     const now = performance.now();
-    if (now - scrubCtl.sentAt < 100) return; // минимум 100мс между seek'ами
-    let interval = Math.max(100, scrubCtl.latency * 1.25);
-    const speed = Math.abs(scrubCtl.v);
-    let mult = Math.max(0.6, Math.min(2.0, speed / 30));
-    const backward = scrubCtl.target < video.currentTime;
-    if (backward) mult *= 1.5;
-    interval = Math.max(100, Math.min(600, interval * mult));
-    const bufEnd = (function () {
-      try { return video.buffered.length ? video.buffered.end(video.buffered.length - 1) : 0; } catch (e) { return 0; }
-    })();
-    const bufStart = (function () {
-      try { return video.buffered.length ? video.buffered.start(0) : 0; } catch (e) { return 0; }
-    })();
-    let outOfBuffer = false;
-    if (!backward && scrubCtl.target > bufEnd) outOfBuffer = true;
-    if (backward && scrubCtl.target < bufStart) outOfBuffer = true;
-    if (outOfBuffer) interval = Math.max(interval, 400);
-    if (now - scrubCtl.sentAt < interval) return;
-    if (Math.abs(scrubCtl.target - scrubCtl.lastSentTarget) < 0.25) return;
-    scrubCtl.inFlight = true;
-    scrubCtl.sentAt = now;
-    scrubCtl.t0 = now;
-    scrubCtl.lastSentTarget = scrubCtl.target;
+    if (now - scrubCtl.lastSendAt < 80) return;
+    const delta = scrubCtl.target - scrubCtl.pPrev;
+    if (Math.abs(delta) < 0.5) return;
+    // N кадров на оставшийся путь: шаг 2..5 секунд
+    let step = Math.abs(delta) / 8;
+    step = Math.max(2, Math.min(5, step));
+    if (step > Math.abs(delta)) step = Math.abs(delta);
+    scrubCtl.pPrev = Math.max(0, Math.min(dur - 0.2, scrubCtl.pPrev + Math.sign(delta) * step));
+    scrubCtl.lastSendAt = now;
     scrubCtl.sends++;
-    if (scrubCtl.sends <= 6) {
-      sLog('scrub seek #' + scrubCtl.sends + ' t=' + scrubCtl.target.toFixed(2) +
-           ' cur=' + video.currentTime.toFixed(2) + ' v=' + Math.round(scrubCtl.v) +
-           ' lat=' + Math.round(scrubCtl.latency) + ' int=' + Math.round(interval));
+    if (scrubCtl.sends <= 10) {
+      sLog('scrub step #' + scrubCtl.sends + ' to=' + scrubCtl.pPrev.toFixed(1) +
+           ' target=' + scrubCtl.target.toFixed(1) + ' v=' + Math.round(scrubCtl.v) +
+           ' lat=' + Math.round(scrubCtl.latency));
     }
     try {
-      // Промежуточное превью — только по ключевым кадрам: fastSeek дешевле
-      // точного seek и не требует декодирования до конкретного кадра.
-      const t2 = Math.max(0, Math.min(dur - 0.2, scrubCtl.target));
-      if (typeof video.fastSeek === 'function') {
-        video.fastSeek(t2);
-      } else {
-        video.currentTime = t2;
-      }
-    } catch (e) { scrubCtl.inFlight = false; }
+      const t = Math.max(0, Math.min(dur - 0.2, scrubCtl.pPrev));
+      if (typeof video.fastSeek === 'function') video.fastSeek(t);
+      else video.currentTime = t;
+    } catch (e) {}
   }
 
   function scrubBegin() {
+    const video = scrubVideo();
     scrubCtl.active = true;
-    scrubCtl.inFlight = false;
-    scrubCtl.lastSentTarget = -1;
-    scrubCtl.sentAt = 0;
+    scrubCtl.sends = 0;
+    scrubCtl.frames = 0;
+    scrubCtl.lastSendAt = 0;
     scrubCtl.prevAt = 0;
     scrubCtl.v = 0;
-    scrubCtl.sends = 0;
-    scrubCtl.seeks = 0;
     scrubCtl.latency = 160;
-    return { ok: true };
+    scrubCtl.startedAt = performance.now();
+    scrubCtl.pPrev = video ? video.currentTime : 0;
+    scrubCtl.target = scrubCtl.pPrev;
+    scrubCtl.startTarget = scrubCtl.pPrev;
+    scrubCtl.fastSeek = video ? (typeof video.fastSeek === 'function') : false;
+    if (video) scrubBind(video);
+    if (scrubCtl.timer) clearInterval(scrubCtl.timer);
+    scrubCtl.timer = setInterval(scrubTick, 90);
+    sLog('scrub begin fastSeek=' + scrubCtl.fastSeek + ' start=' + scrubCtl.pPrev.toFixed(1));
+    return { ok: true, fastSeek: scrubCtl.fastSeek };
   }
 
   function scrubTarget(frac, inertia) {
@@ -1735,16 +1705,17 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.target = t;
     scrubCtl.prevTarget = t;
     scrubCtl.prevAt = now;
-    scrubCtl.inertia = !!inertia;
-    scrubCtl.active = true;
-    scrubBind(video);
-    scrubMaybe();
-    return { ok: true, sends: scrubCtl.sends };
+    if (!scrubCtl.active) scrubBegin();
+    return { ok: true };
   }
 
   function scrubEnd() {
-    sLog('scrub end: seeks=' + scrubCtl.seeks + ' sends=' + scrubCtl.sends +
-         ' latency=' + Math.round(scrubCtl.latency) + ' v=' + Math.round(scrubCtl.v));
+    if (scrubCtl.timer) { clearInterval(scrubCtl.timer); scrubCtl.timer = 0; }
+    const dur = (function () { try { const v = scrubVideo(); return v && isFinite(v.duration) ? v.duration : 0; } catch (e) { return 0; } })();
+    const deltaSec = scrubCtl.target - scrubCtl.startTarget;
+    sLog('scrub end: frames=' + scrubCtl.frames + ' sends=' + scrubCtl.sends +
+         ' latency=' + Math.round(scrubCtl.latency) + ' v=' + Math.round(scrubCtl.v) +
+         ' delta=' + deltaSec.toFixed(1) + 's');
     scrubCtl.active = false;
     return { ok: true };
   }
