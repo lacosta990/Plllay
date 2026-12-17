@@ -1,8 +1,13 @@
 // loader.js — загрузка внешних скриптов + ориентация в fullscreen
 (function () {
     'use strict';
+    // Временная диагностика: на этих хостах не инжектим ничего.
+    const SOLLOR_DISABLE_HOSTS = ['sosalkino'];
+    try {
+        if (SOLLOR_DISABLE_HOSTS.some(function (h) { return location.host.indexOf(h) >= 0; })) return;
+    } catch (e) {}
 
-    const SOLLOR_VER = '11.27';
+    const SOLLOR_VER = '11.28';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
     // Скрипты грузим с сервера разом, затем берём из кэша (storage.local).
