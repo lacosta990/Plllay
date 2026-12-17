@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.36';
+window.__sollorLoaded = '11.37';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1630,7 +1630,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     seekingAt: 0, seekedAt: 0, vfcAt: 0, bufIn: false, bufInfo: '', readyAtSend: 0,
     seekStarted: false, mode: '', rateSetup: false, origMuted: false, origPaused: false,
     rateReq: 0, rateActual: 0, rateFrames: 0, minRate: 1, minMeasured: false,
-    inertia: false, seenMotion: false
+    inertia: false, seenMotion: false, lastTargetAt: 0
   };
 
   function scrubBufInfo(video, target) {
@@ -1714,6 +1714,12 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
   function scrubTick() {
     if (!scrubCtl.active) { scrubCtl.tick = 0; return; }
+    const idle = performance.now() - (scrubCtl.lastTargetAt || 0);
+    if (scrubCtl.lastTargetAt && idle > 1500) {
+      sLog('scrub auto-finish (no targets 1.5s) mode=' + scrubCtl.mode);
+      scrubFinish();
+      return;
+    }
     const video = scrubVideo();
     if (!video) { scrubCtl.tick = setTimeout(scrubTick, 25); return; }
     const dur = isFinite(video.duration) ? video.duration : 0;
@@ -1864,6 +1870,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     }
     if (scrubCtl.prevTarget && Math.abs(t - scrubCtl.prevTarget) > 0.2) scrubCtl.seenMotion = true;
     scrubCtl.target = t;
+    scrubCtl.lastTargetAt = now;
     scrubCtl.prevTarget = t;
     scrubCtl.prevAt = now;
     scrubCtl.inertia = !!inertia;
@@ -3137,6 +3144,16 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       document.dispatchEvent(new CustomEvent('sollor-tap'));
     } catch (e) {}
   }, true);
+
+  // Ушли со страницы/вкладки — обязательно вернуть обычную скорость.
+  document.addEventListener('visibilitychange', function () {
+    try {
+      if (document.hidden && scrubCtl && scrubCtl.active) {
+        sLog('scrub auto-finish (hidden)');
+        scrubFinish();
+      }
+    } catch (e) {}
+  });
 
   // Плеер начал играть — значит он есть, пытаемся привязаться сразу
   document.addEventListener('play', function () {
