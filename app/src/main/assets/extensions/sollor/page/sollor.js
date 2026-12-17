@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.32';
+window.__sollorLoaded = '11.33';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1498,6 +1498,26 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           const dur = isFinite(video.duration) ? video.duration : 0;
           if (!dur) return { ok: false, via: 'video', reason: 'duration unknown' };
           const target = Math.min(dur - 0.2, frac * dur);
+          // Rate-режим: видео уже уехало вперёд изменением скорости.
+          // Финальный seek нужен только при прыжке в небуферизованную зону.
+          if (scrubCtl.mode === 'rate') {
+            let inBuf = false;
+            try {
+              for (let i = 0; i < video.buffered.length; i++) {
+                if (target >= video.buffered.start(i) - 0.5 && target <= video.buffered.end(i) + 0.5) {
+                  inBuf = true; break;
+                }
+              }
+            } catch (e) {}
+            if (inBuf) {
+              sLog('final seek skipped (rate, buffered) target=' + target.toFixed(1) +
+                   ' cur=' + video.currentTime.toFixed(1));
+              scrubCtl.mode = '';
+              return { ok: true, via: 'rate' };
+            }
+            sLog('final seek (rate, out of buffer) target=' + target.toFixed(1) +
+                 ' cur=' + video.currentTime.toFixed(1));
+          }
           // Если предыдущий промежуточный seek ещё идёт — дожидаемся его
           // и повторяем финальный, иначе на паузе кадр может не отрисоваться.
           try {
