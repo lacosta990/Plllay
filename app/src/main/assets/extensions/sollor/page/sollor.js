@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.17';
+window.__sollorLoaded = '11.18';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1608,8 +1608,23 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   const scrubCtl = {
     active: false, target: 0, pPrev: 0, prevTarget: 0, prevAt: 0, v: 0,
     tick: 0, sends: 0, frames: 0, latency: 160, inFlight: false, sentAt: 0,
-    startedAt: 0, startTarget: 0, fastSeek: null, frameSeq: 0, lastSendAt: 0
+    startedAt: 0, startTarget: 0, fastSeek: null, frameSeq: 0, lastSendAt: 0,
+    seekingAt: 0, seekedAt: 0, vfcAt: 0, bufIn: false, bufInfo: '', readyAtSend: 0
   };
+
+  function scrubBufInfo(video, target) {
+    try {
+      let start = 0, end = 0, inside = false;
+      for (let i = 0; i < video.buffered.length; i++) {
+        const s = video.buffered.start(i), e = video.buffered.end(i);
+        if (target >= s - 2 && target <= e + 2) { start = s; end = e; inside = true; break; }
+      }
+      if (!inside && video.buffered.length) {
+        start = video.buffered.start(0); end = video.buffered.end(video.buffered.length - 1);
+      }
+      return { inside: inside, text: start.toFixed(0) + '..' + end.toFixed(0) };
+    } catch (e) { return { inside: false, text: '?' }; }
+  }
 
   function scrubVideo() {
     try {
@@ -1631,18 +1646,32 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     const now = performance.now();
     const lat = Math.max(10, now - scrubCtl.sentAt);
     scrubCtl.latency = Math.max(20, scrubCtl.latency * 0.75 + lat * 0.25);
-    if (scrubCtl.frames <= 8) {
-      sLog('scrub frame #' + scrubCtl.frames + ' via=' + source + ' lat=' + Math.round(lat) +
-           ' at=' + (scrubVideo() ? scrubVideo().currentTime.toFixed(1) : '?'));
+    if (scrubCtl.frames <= 10) {
+      const v = scrubVideo();
+      sLog('scrub frame #' + scrubCtl.frames + ' via=' + source +
+           ' send→seek=' + (scrubCtl.seekingAt ? Math.round(scrubCtl.seekingAt - scrubCtl.sentAt) : -1) +
+           ' →seeked=' + (scrubCtl.seekedAt ? Math.round(scrubCtl.seekedAt - scrubCtl.sentAt) : -1) +
+           ' →now=' + Math.round(lat) +
+           ' buf=' + (scrubCtl.bufIn ? 'IN' : 'OUT') + '(' + scrubCtl.bufInfo + ')' +
+           ' ready0=' + scrubCtl.readyAtSend +
+           ' readyNow=' + (v ? v.readyState : '?') +
+           ' at=' + (v ? v.currentTime.toFixed(1) : '?'));
     }
   }
 
   function scrubBind(video) {
     if (video.__sollorCntlrBound) return;
     video.__sollorCntlrBound = true;
-    video.addEventListener('seeked', function () { scrubConfirm('seeked'); });
+    video.addEventListener('seeking', function () {
+      if (scrubCtl.inFlight && !scrubCtl.seekingAt) scrubCtl.seekingAt = performance.now();
+    });
+    video.addEventListener('seeked', function () {
+      if (scrubCtl.inFlight) scrubCtl.seekedAt = performance.now();
+      scrubConfirm('seeked');
+    });
     if (typeof video.requestVideoFrameCallback === 'function') {
       const onVfc = function () {
+        if (scrubCtl.inFlight && !scrubCtl.vfcAt) scrubCtl.vfcAt = performance.now();
         scrubConfirm('vfc');
         try { video.requestVideoFrameCallback(onVfc); } catch (e) {}
       };
@@ -1663,7 +1692,9 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       if (now - scrubCtl.sentAt < limit) { scrubCtl.tick = setTimeout(scrubTick, 25); return; }
       scrubCtl.inFlight = false;
       scrubCtl.latency = Math.min(1200, scrubCtl.latency * 1.3);
-      sLog('scrub seek timeout ' + Math.round(now - scrubCtl.sentAt) + 'ms');
+      sLog('scrub seek timeout ' + Math.round(now - scrubCtl.sentAt) + 'ms buf=' +
+           (scrubCtl.bufIn ? 'IN' : 'OUT') + '(' + scrubCtl.bufInfo + ') ready0=' + scrubCtl.readyAtSend +
+           ' readyNow=' + video.readyState + ' seeking=' + video.seeking);
     }
     const delta = scrubCtl.target - scrubCtl.pPrev;
     if (Math.abs(delta) >= 0.5 && now - scrubCtl.lastSendAt >= 20) {
@@ -1675,6 +1706,13 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       scrubCtl.sends++;
       scrubCtl.sentAt = now;
       scrubCtl.inFlight = true;
+      scrubCtl.seekingAt = 0;
+      scrubCtl.seekedAt = 0;
+      scrubCtl.vfcAt = 0;
+      scrubCtl.readyAtSend = video.readyState;
+      var bi = scrubBufInfo(video, scrubCtl.pPrev);
+      scrubCtl.bufIn = bi.inside;
+      scrubCtl.bufInfo = bi.text;
       scrubCtl.frameSeq++;
       if (scrubCtl.sends <= 10) {
         sLog('scrub step #' + scrubCtl.sends + ' to=' + scrubCtl.pPrev.toFixed(1) +
