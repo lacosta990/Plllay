@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.33';
+window.__sollorLoaded = '11.34';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1509,13 +1509,16 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
                 }
               }
             } catch (e) {}
-            if (inBuf) {
-              sLog('final seek skipped (rate, buffered) target=' + target.toFixed(1) +
+            // Без seek пропускаем только если видео уже практически в цели.
+            // На практике rate не успевает — оставлять 18-секундный разрыв нельзя.
+            if (inBuf && Math.abs(target - video.currentTime) <= 0.5) {
+              sLog('final seek skipped (rate, buffered, at target) target=' + target.toFixed(1) +
                    ' cur=' + video.currentTime.toFixed(1));
               scrubCtl.mode = '';
               return { ok: true, via: 'rate' };
             }
-            sLog('final seek (rate, out of buffer) target=' + target.toFixed(1) +
+            sLog('final seek (rate, lag=' + Math.abs(target - video.currentTime).toFixed(1) +
+                 ' buffered=' + inBuf + ') target=' + target.toFixed(1) +
                  ' cur=' + video.currentTime.toFixed(1));
           }
           // Если предыдущий промежуточный seek ещё идёт — дожидаемся его
