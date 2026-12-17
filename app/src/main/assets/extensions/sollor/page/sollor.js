@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.24';
+window.__sollorLoaded = '11.25';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1616,7 +1616,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     startedAt: 0, startTarget: 0, fastSeek: null, frameSeq: 0, lastSendAt: 0,
     seekingAt: 0, seekedAt: 0, vfcAt: 0, bufIn: false, bufInfo: '', readyAtSend: 0,
     seekStarted: false, mode: '', rateSetup: false, origMuted: false, origPaused: false,
-    rateReq: 0, rateActual: 0, rateFrames: 0, minRate: 1, minMeasured: false
+    rateReq: 0, rateActual: 0, rateFrames: 0, minRate: 1, minMeasured: false,
+    inertia: false
   };
 
   function scrubBufInfo(video, target) {
@@ -1714,12 +1715,20 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       }
       const curT = isFinite(video.currentTime) ? video.currentTime : 0;
       const lag = scrubCtl.target - curT;
-      // Догоняющий rate без seek: к скорости пальца добавляем добор отставания.
+      // Инерция: едем строго по затухающей скорости цели, без «добора».
+      // Драг: добавляем добор только при большом отставании, чтобы
+      // медленный драг оставался slow-mo (rate < 1).
       const minR = Math.max(0.05, scrubCtl.minRate || 0.25);
-      let want = Math.max(minR, Math.min(40, Math.abs(scrubCtl.v) + Math.max(0, lag) / 0.35));
+      let want;
+      if (scrubCtl.inertia) {
+        want = Math.abs(scrubCtl.v);
+      } else {
+        want = Math.abs(scrubCtl.v) + Math.max(0, lag - 1.0) / 0.5;
+      }
+      want = Math.max(minR, Math.min(40, want));
       if (lag < -0.5) want = minR; // перескочили — не разгоняем
-      // Палец/цель фактически стоит, а видео уже на месте — держим кадр.
-      const hold = Math.abs(lag) < 0.35 && Math.abs(scrubCtl.v) < 0.5;
+      // Цель стоит, а видео уже на месте — держим кадр.
+      const hold = Math.abs(lag) < 0.5 && Math.abs(scrubCtl.v) < 0.05;
       if (hold) {
         if (!video.paused) { try { video.pause(); } catch (e) {} }
         want = minR;
@@ -1843,6 +1852,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.target = t;
     scrubCtl.prevTarget = t;
     scrubCtl.prevAt = now;
+    scrubCtl.inertia = !!inertia;
     if (!scrubCtl.active) scrubBegin();
     return { ok: true };
   }
