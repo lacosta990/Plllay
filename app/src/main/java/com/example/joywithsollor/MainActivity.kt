@@ -96,6 +96,9 @@ class MainActivity : AppCompatActivity() {
             // треугольник поверх видео и не убираются через DOM
             add("--setpref=media.videocontrols.enabled=false")
             add("--setpref=media.videocontrols.always.enabled=false")
+            // Разрешаем сайтам screen.orientation.lock в фулскрине (в GeckoView
+            // по умолчанию отклоняется с NotSupportedError).
+            add("--setpref=dom.screenorientation.allow-lock=true")
         }
 
         trimCaches()
