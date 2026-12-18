@@ -79,8 +79,20 @@ class MainActivity : AppCompatActivity() {
             window.attributes = attrs
         }
 
+        // Префы GeckoView применяются только через конфиг-файл (arguments
+        // с --setpref не работают).
+        val gvConfig = java.io.File(filesDir, "geckoview-config.yaml")
+        runCatching {
+            gvConfig.writeText(
+                "prefs:\n" +
+                "  dom.screenorientation.allow-lock: true\n" +
+                "  media.videocontrols.enabled: false\n" +
+                "  media.videocontrols.always.enabled: false\n"
+            )
+        }
         val settingsBuilder = GeckoRuntimeSettings.Builder()
             .consoleOutput(BuildConfig.DEBUG)
+            .configFilePath(gvConfig.absolutePath)
         if (BuildConfig.DEBUG) {
             // Только для отладки: иначе смешанный контент без предупреждений.
             settingsBuilder.allowInsecureConnections(GeckoRuntimeSettings.ALLOW_ALL)
@@ -88,19 +100,6 @@ class MainActivity : AppCompatActivity() {
         val settings = settingsBuilder
             .preferredColorScheme(GeckoRuntimeSettings.COLOR_SCHEME_DARK)
             .build()
-        settings.arguments.toMutableList().apply {
-            add("--setpref=network.dns.disableIPv6=true")
-            add("--setpref=layout.css.prefers-color-scheme.content-override=0")
-            add("--setpref=ui.systemUsesDarkTheme=1")
-            // Отключаем встроенные медиа-контролы Gecko: они рисуют свой
-            // треугольник поверх видео и не убираются через DOM
-            add("--setpref=media.videocontrols.enabled=false")
-            add("--setpref=media.videocontrols.always.enabled=false")
-            // Разрешаем сайтам screen.orientation.lock в фулскрине (в GeckoView
-            // по умолчанию отклоняется с NotSupportedError).
-            add("--setpref=dom.screenorientation.allow-lock=true")
-        }
-
         trimCaches()
         val shared = sharedRuntime
         runtime = if (shared != null) shared else GeckoRuntime.create(this, settings).also { sharedRuntime = it }
