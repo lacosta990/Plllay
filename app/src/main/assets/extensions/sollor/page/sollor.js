@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.68';
+window.__sollorLoaded = '11.69';
 
 
 // ============================================================
@@ -838,10 +838,11 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
               if (scrubCtl.active && !scrubCtl.ourSetFlag) {
                 let st = '';
                 try { st = String((new Error().stack) || '').replace(/\n/g, ' | ').slice(0, 500); } catch (e) {}
-                sLog('EXTERNAL currentTime id=' + scrubCtl.gestureId +
+                sLog('EXTERNAL currentTime BLOCKED id=' + scrubCtl.gestureId +
                      ' val=' + Number(v).toFixed(2) +
                      ' cur=' + Number(desc.get.call(video)).toFixed(2) +
                      ' stack=' + st);
+                return; // во время жеста позицией владеем мы
               }
               desc.set.call(video, v);
             }
@@ -1051,12 +1052,13 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       const sinceRate = scrubCtl.lastRateSetAt ? (now - scrubCtl.lastRateSetAt) : 999999;
       let doSet = false;
       let setWant = want;
-      // Оба режима (drag и inertia) обновляют rate ограниченно: первое
-      // значение сразу, далее не чаще RATE_UPDATE_MS. Причина прежних
-      // внешних seeking — частый ratechange; 200мс — компромисс.
+      // Драг: редко (200мс). Инерция: каждый target — плавное затухание
+      // (внешние currentTime от VK при этом блокируются).
+      const isInertia = scrubCtl.phase === 'inertia';
       doSet = scrubCtl.motionSeen && Math.abs(scrubCtl.v) >= 0.05 &&
         Math.abs(want - curRate) >= 0.05 &&
-        (!scrubCtl.lastRateSetAt || (now - scrubCtl.lastRateSetAt) >= RATE_UPDATE_MS);
+        (isInertia || !scrubCtl.lastRateSetAt ||
+         (now - scrubCtl.lastRateSetAt) >= RATE_UPDATE_MS);
       setWant = want;
       if (doSet) {
         try {
