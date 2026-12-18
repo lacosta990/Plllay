@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.39';
+window.__sollorLoaded = '11.42';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1733,13 +1733,25 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     const dur = isFinite(video.duration) ? video.duration : 0;
     if (!dur) { scrubCtl.tick = setTimeout(scrubTick, 25); return; }
     const now = performance.now();
-    if (scrubCtl.mode === 'rate') {
-      if (!scrubCtl.rateSetup) {
-        scrubCtl.rateSetup = true;
-        scrubCtl.origMuted = !!video.muted;
-        scrubCtl.origPaused = !!video.paused;
-        try { video.muted = true; } catch (e) {}
+    const curNow = isFinite(video.currentTime) ? video.currentTime : 0;
+    const lagNow = scrubCtl.target - curNow;
+    const movingNow = Math.abs(scrubCtl.v) >= 0.05;
+    if (scrubCtl.holdState == null) scrubCtl.holdState = false;
+    if (scrubCtl.seenMotion && !movingNow && Math.abs(lagNow) < 1.0) {
+      scrubCtl.holdState = true;
+    } else if (movingNow || Math.abs(lagNow) > 1.2) {
+      scrubCtl.holdState = false;
+    }
+    // Палец/цель стоят — держим кадр паузой; поехали — play().
+    if (!scrubCtl.ending) {
+      if (scrubCtl.holdState) {
+        if (!video.paused) { try { video.pause(); } catch (e) {} }
+      } else if (video.paused) {
+        try { video.play(); } catch (e) {}
       }
+    }
+    if (scrubCtl.mode === 'rate') {
+      try { if (!video.muted) video.muted = true; } catch (e) {}
       const curT = isFinite(video.currentTime) ? video.currentTime : 0;
       const lag = scrubCtl.target - curT;
       // Рабочий вариант: скорость = скорость цели (без добора).
@@ -1748,19 +1760,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       // (0.1 на старте жеста ломал ускорение — в рабочем варианте его не было.)
       let want = Math.max(1, Math.min(40, Math.abs(scrubCtl.v)));
       if (lag < -0.5) want = 1; // перескочили — не разгоняем
-      // «Почти-стоп» только после того, как движение реально началось.
-      const moving = Math.abs(scrubCtl.v) >= 0.05;
-      if (scrubCtl.holdState == null) scrubCtl.holdState = false;
-      if (scrubCtl.seenMotion && !moving && Math.abs(lag) < 1.0) {
-        scrubCtl.holdState = true;
-      } else if (moving || Math.abs(lag) > 1.2) {
-        scrubCtl.holdState = false;
-      }
-      if (scrubCtl.holdState) {
-        want = 1;
-      } else if (video.paused && !scrubCtl.ending) {
-        try { video.play(); } catch (e) {}
-      }
+      if (scrubCtl.holdState) want = 1;
       if (Math.abs(want - video.playbackRate) >= 0.05) {
         try { video.__sollorRateSet = true; video.playbackRate = want; } catch (e) {}
         if (Math.abs(scrubCtl.rateReq - want) >= 0.05) {
@@ -1837,6 +1837,11 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.rateReq = 0;
     scrubCtl.rateActual = 0;
     scrubCtl.holdState = null;
+    if (video) {
+      scrubCtl.rateSetup = true;
+      scrubCtl.origMuted = !!video.muted;
+      scrubCtl.origPaused = !!video.paused;
+    }
     scrubCtl.rateFrames = 0;
     scrubCtl.sends = 0;
     scrubCtl.frames = 0;
@@ -1875,6 +1880,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     if (!scrubCtl.mode) {
       if (t > cur + 0.01) { scrubCtl.mode = 'rate'; scrubCtl.inFlight = false; }
       else if (t < cur - 0.01) scrubCtl.mode = 'seek';
+    } else if (scrubCtl.mode === 'seek' && t > cur + 0.5) {
+      // вперёд-драг, ошибочно попавший в seek: переключаемся на rate
+      scrubCtl.mode = 'rate';
+      scrubCtl.inFlight = false;
     }
     if (scrubCtl.prevTarget && Math.abs(t - scrubCtl.prevTarget) > 0.2) scrubCtl.seenMotion = true;
     scrubCtl.target = t;
