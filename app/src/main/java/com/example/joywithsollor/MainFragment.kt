@@ -531,11 +531,15 @@ class MainFragment : Fragment() {
                     SLog.d(TAG, "SCRUB vel id=" + scrubGestureSeq + " samples=" + scrubSamples.size +
                             " vel=" + String.format("%.2f", vel) + " inertia=" + inInertia)
                 }
-                if (nowMs - lastScrubSendAt >= 40) {
+                // Как в старой рабочей схеме: инерция — target не чаще 100мс,
+                // драг — 40мс. Для инерции скорость считает page по EMA.
+                val sendInterval = if (inInertia) 100L else 40L
+                if (nowMs - lastScrubSendAt >= sendInterval) {
                     lastScrubSendAt = nowMs
                     val act = requireActivity() as? MainActivity
                     val actName = if (inInertia) "scrub_target_i" else "scrub_target"
-                    act?.sendTabCommand(actName, frac.toFloat(), -1L, -1, vel.toFloat())
+                    val velParam = if (inInertia) null else vel.toFloat()
+                    act?.sendTabCommand(actName, frac.toFloat(), -1L, -1, velParam)
                 }
             }
         }

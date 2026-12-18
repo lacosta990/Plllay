@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.73';
+window.__sollorLoaded = '11.74';
 
 
 // ============================================================
@@ -31,7 +31,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 (function() {
   // ===== КОНСТАНТЫ =====
   var RATE_UPDATE_MS = 200;      // drag: не чаще 200мс
-  var INERTIA_RATE_UPDATE_MS = 100; // inertia: как раньше, не чаще 100мс
+  var INERTIA_RATE_UPDATE_MS = 0;   // inertia: как раньше — на каждом target
   const END_GAP = 0.15;
   const PX_PER_SECOND = 12;
   const TOOLTIP_HIDE_DELAY = 300;
@@ -825,31 +825,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   function scrubBind(video) {
     if (video.__sollorCntlrBound) return;
     video.__sollorCntlrBound = true;
-    // Диагностика: кто, кроме page, двигает currentTime (VK JS).
-    if (!video.__sollorCtWrapped) {
-      try {
-        const desc = Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'currentTime');
-        if (desc && desc.get && desc.set) {
-          video.__sollorCtWrapped = true;
-          Object.defineProperty(video, 'currentTime', {
-            configurable: true,
-            enumerable: desc.enumerable,
-            get: function () { return desc.get.call(video); },
-            set: function (v) {
-              if (scrubCtl.active && !scrubCtl.ourSetFlag) {
-                let st = '';
-                try { st = String((new Error().stack) || '').replace(/\n/g, ' | ').slice(0, 500); } catch (e) {}
-                sLog('EXTERNAL currentTime (allowed) id=' + scrubCtl.gestureId +
-                     ' val=' + Number(v).toFixed(2) +
-                     ' cur=' + Number(desc.get.call(video)).toFixed(2) +
-                     ' stack=' + st);
-              }
-              desc.set.call(video, v);
-            }
-          });
-        }
-      } catch (e) {}
-    }
     video.addEventListener('ratechange', function () {
       if (!scrubCtl.active) return;
       const ours = !!video.__sollorRateSet;
