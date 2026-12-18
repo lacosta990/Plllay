@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.67';
+window.__sollorLoaded = '11.68';
 
 
 // ============================================================
@@ -30,8 +30,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
 (function() {
   // ===== КОНСТАНТЫ =====
-  var TEST_FIXED_RATE = true;   // тест A: фиксированный rate на drag
-  var RARE_INERTIA_RATE_MS = 400; // редкие обновления rate в инерции
+  var RATE_UPDATE_MS = 200;      // обновление rate не чаще 200мс (drag и inertia)
   const END_GAP = 0.15;
   const PX_PER_SECOND = 12;
   const TOOLTIP_HIDE_DELAY = 300;
@@ -952,7 +951,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   }
 
   function scrubTick() {
-    if (typeof TEST_FIXED_RATE === 'undefined') logOnce('scrubTick: TEST_FIXED_RATE undefined');
+    if (typeof RATE_UPDATE_MS === 'undefined') logOnce('scrubTick: RATE_UPDATE_MS undefined');
     if (!scrubCtl.active) { scrubCtl.tick = 0; return; }
     const tickNow = performance.now();
     const idle = tickNow - (scrubCtl.lastReceivedAt || 0);
@@ -1045,35 +1044,20 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       // Медленный драг → rate < 1 (slow-mo); инерция — по затуханию v.
       // Как в рабочем тесте: минимум 1× — VK сбрасывает/ломается на rate<1.
       // (0.1 на старте жеста ломал ускорение — в рабочем варианте его не было.)
-      let want = Math.max(1, Math.min(40, Math.abs(scrubCtl.v)));
+      let want = Math.max(1, Math.min(60, Math.abs(scrubCtl.v)));
       if (lag < -0.5) want = 1; // перескочили — не разгоняем
       if (scrubCtl.holdState) want = 1;
       const curRate = video.playbackRate;
       const sinceRate = scrubCtl.lastRateSetAt ? (now - scrubCtl.lastRateSetAt) : 999999;
       let doSet = false;
       let setWant = want;
-      if (TEST_FIXED_RATE) {
-        if (scrubCtl.phase === 'inertia') {
-          // Инерция: скорость затухает, но rate меняем редко (не чаще 400мс),
-          // чтобы не устраивать VK шторм ratechange/внешних seeking.
-          if (scrubCtl.motionSeen && Math.abs(scrubCtl.v) > 0.05 &&
-              (now - (scrubCtl.lastRateSetAt || 0)) >= RARE_INERTIA_RATE_MS &&
-              Math.abs(want - curRate) >= 0.05) {
-            doSet = true;
-            setWant = want;
-          }
-        } else if (scrubCtl.motionSeen && !scrubCtl.rateFixed && Math.abs(scrubCtl.v) >= 1.0) {
-          // Драг: фиксируем первый rate с |v| >= 1 и больше не обновляем.
-          doSet = true;
-          setWant = Math.max(1, Math.min(40, Math.abs(scrubCtl.v)));
-        }
-      } else {
-        const rateInterval = 100;
-        const rateDelta = 0.75;
-        const wantKnown = scrubCtl.motionSeen;
-        doSet = wantKnown && Math.abs(want - curRate) >= 0.05 &&
-          (sinceRate >= rateInterval || Math.abs(want - curRate) >= rateDelta || !scrubCtl.lastRateSetAt);
-      }
+      // Оба режима (drag и inertia) обновляют rate ограниченно: первое
+      // значение сразу, далее не чаще RATE_UPDATE_MS. Причина прежних
+      // внешних seeking — частый ratechange; 200мс — компромисс.
+      doSet = scrubCtl.motionSeen && Math.abs(scrubCtl.v) >= 0.05 &&
+        Math.abs(want - curRate) >= 0.05 &&
+        (!scrubCtl.lastRateSetAt || (now - scrubCtl.lastRateSetAt) >= RATE_UPDATE_MS);
+      setWant = want;
       if (doSet) {
         try {
           video.__sollorRateSet = true;
@@ -1086,26 +1070,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           scrubCtl.rateReq = read;
           scrubCtl.rateActual = read;
           scrubCtl.curAfterSet = isFinite(video.currentTime) ? video.currentTime : 0;
-          if (TEST_FIXED_RATE) {
-            if (scrubCtl.phase === 'inertia') {
-              sLog('rate RARE id=' + scrubCtl.gestureId + ' set=' + setWant.toFixed(2) +
-                   ' read=' + read.toFixed(2) + ' v=' + scrubCtl.v.toFixed(2) +
-                   ' since=' + Math.round(sinceRate) + 'ms');
-            } else {
-              scrubCtl.rateFixed = true;
-              scrubCtl.fixedRate = read;
-              scrubCtl.fixedAtVelocity = scrubCtl.v;
-              scrubCtl.fixedAtTarget = scrubCtl.target;
-              sLog('rate FIXED id=' + scrubCtl.gestureId + ' fixedRate=' + read.toFixed(2) +
-                   ' fixedAtVelocity=' + scrubCtl.v.toFixed(2) +
-                   ' fixedAtTarget=' + scrubCtl.target.toFixed(2) +
-                   ' set=' + setWant.toFixed(2) + ' read=' + video.playbackRate.toFixed(2));
-            }
-          } else {
-            sLog('scrub rate set want=' + setWant.toFixed(2) + ' set=' + setWant.toFixed(2) +
-                 ' read=' + read.toFixed(2) + ' v=' + Math.round(scrubCtl.v) +
-                 ' lag=' + Math.round(lag) + ' since=' + Math.round(sinceRate) + 'ms');
-          }
+          sLog('rate set id=' + scrubCtl.gestureId + ' phase=' + (scrubCtl.phase || '?') +
+               ' want=' + setWant.toFixed(2) + ' set=' + setWant.toFixed(2) +
+               ' read=' + read.toFixed(2) + ' v=' + scrubCtl.v.toFixed(2) +
+               ' lag=' + Math.round(lag) + ' since=' + Math.round(sinceRate) + 'ms');
         } catch (e) {}
       }
       if (scrubCtl.ending && now - scrubCtl.endingAt > 300) { scrubFinish(); return; }
@@ -1267,7 +1235,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     let dir = 0;
     if (velocity != null && isFinite(velocity)) {
       // Скорость и направление — от натива (жест/инерция), не угадываем.
-      scrubCtl.v = Math.min(40, Math.abs(Number(velocity)));
+      scrubCtl.v = Math.min(60, Math.abs(Number(velocity)));
       scrubCtl.speedSource = 'native';
       if (Math.abs(Number(velocity)) > 0.005) dir = Math.sign(Number(velocity));
     } else if (scrubCtl.prevAt) {

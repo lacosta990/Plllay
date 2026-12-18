@@ -511,7 +511,7 @@ class MainFragment : Fragment() {
                 // Скорость — по скользящему окну 200мс; время удержания не учитываем.
                 var vel = 0.0
                 if (inInertia) {
-                    vel = (scrubberView?.inertiaVelocitySecPerSec ?: 0.0).coerceIn(-40.0, 40.0)
+                    vel = (scrubberView?.inertiaVelocitySecPerSec ?: 0.0).coerceIn(-60.0, 60.0)
                 } else {
                     if (scrubSamples.isNotEmpty() && nowMs - scrubSamples.last().second > 250L) {
                         scrubSamples.clear()   // был idle/удержание — baseline заново
@@ -523,7 +523,7 @@ class MainFragment : Fragment() {
                     if (scrubSamples.size >= 2) {
                         val first = scrubSamples.first(); val last = scrubSamples.last()
                         val dt = (last.second - first.second) / 1000.0
-                        if (dt > 0.0) vel = ((last.first - first.first) / dt).coerceIn(-40.0, 40.0)
+                        if (dt > 0.0) vel = ((last.first - first.first) / dt).coerceIn(-60.0, 60.0)
                     }
                 }
                 if (nowMs - lastVelLogAt > 300L) {
