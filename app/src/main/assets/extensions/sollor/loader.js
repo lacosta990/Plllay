@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const SOLLOR_VER = '11.46';
+    const SOLLOR_VER = '11.47';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
     // Скрипты грузим с сервера разом, затем берём из кэша (storage.local).
@@ -13,11 +13,12 @@
         ads: BASE + '/ads.js?v=' + SOLLOR_VER
     };
     const LOCAL = {
+        orientation: browser.runtime.getURL('page/plllay-orientation.js') + '?v=' + SOLLOR_VER,
         js: browser.runtime.getURL('page/sollor.js') + '?v=' + SOLLOR_VER,
         gestures: browser.runtime.getURL('page/gestures.js') + '?v=' + SOLLOR_VER,
         ads: browser.runtime.getURL('page/ads.js') + '?v=' + SOLLOR_VER
     };
-    const JS_URLS = [LOCAL.js, LOCAL.gestures];
+    const JS_URLS = [LOCAL.orientation, LOCAL.js, LOCAL.gestures];
     const STORAGE_PREFIX = 'sollor_';
     const REFRESH = new URLSearchParams(location.search).get('sollor') === 'refresh';
 

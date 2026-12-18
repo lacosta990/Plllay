@@ -113,6 +113,15 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
         return true;
     }
 
+    if (message.type === 'ORIENTATION_REQUEST') {
+        try {
+            if (nativePort) nativePort.postMessage({ type: 'ORIENTATION_REQUEST',
+                action: message.action || '', orientation: message.orientation || '' });
+        } catch (e) {}
+        sendResponse({ ok: true });
+        return true;
+    }
+
     if (message.type === 'AVATAR') {
         try { if (nativePort) nativePort.postMessage({ type: 'AVATAR', url: message.url || '' }); } catch (e) {}
         sendResponse({ ok: true });

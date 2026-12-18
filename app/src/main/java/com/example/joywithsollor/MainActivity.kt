@@ -329,6 +329,22 @@ class MainActivity : AppCompatActivity() {
         }
 
         when (json.optString("type")) {
+            "ORIENTATION_REQUEST" -> {
+                // Мост для screen.orientation.lock: GeckoView сам его не умеет,
+                // сайт просит ориентацию — применяем в активити.
+                val action = json.optString("action", "")
+                val orient = json.optString("orientation", "").lowercase()
+                SLog.d(TAG, "ORIENT_REQ action=$action orientation=$orient")
+                runOnUiThread {
+                    if (action == "lock") {
+                        if (orient.startsWith("portrait")) applyFullscreenOrientation("portrait")
+                        else if (orient.startsWith("landscape")) applyFullscreenOrientation("landscape")
+                    } else if (action == "unlock") {
+                        // сайт снял lock — оставляем жёсткий портрет (как выход)
+                        applyFullscreenOrientation("portrait")
+                    }
+                }
+            }
             "VIDEO_TAP" -> {
                 runOnUiThread {
                     (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment)
@@ -428,6 +444,11 @@ class MainActivity : AppCompatActivity() {
 
     fun applyFullscreenOrientation(orientation: String?) {
         when (orientation) {
+            "landscape" -> {
+                fullscreenLandscape = true
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                startOrientationSensor()
+            }
             "portrait" -> {
                 fullscreenLandscape = false
                 stopOrientationSensor()
