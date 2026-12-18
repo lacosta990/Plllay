@@ -146,11 +146,7 @@ document.addEventListener('sollor-state', (e) => {
     } catch (err) {}
 });
 
-// Страница сама вышла из фулскрина — сообщаем в натив
 // Фулскрин полностью на нативе (GeckoView.onFullScreen).
-
-    } catch (err) {}
-});
 
 // Тап по видео в фулскрине — отдаём в натив
 document.addEventListener('sollor-tap', () => {
