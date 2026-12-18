@@ -28,7 +28,6 @@ class MainFragment : Fragment() {
     private var favButton: ImageButton? = null
     private var pinButton: ImageButton? = null
     private var lastScrubSendAt: Long = 0L
-    private var probeTries: Int = 0
     private var gestureStartedAt: Long = 0L
     private var gestureStartPos: Double = 0.0
     /** Последняя найденная аватарка сообщества (ВК) на странице. */
@@ -288,8 +287,6 @@ class MainFragment : Fragment() {
                         SLog.d(TAG, "gesture tap")
                         onVideoTap()
                         sendVideoOwner("play-pause")
-                        (requireActivity() as? MainActivity)
-                            ?.sendTabCommand("probe", null, ownerTabId, ownerFrameId)
                         true
                     } else false
                 }
@@ -848,29 +845,13 @@ class MainFragment : Fragment() {
         val overlay = scrubberOverlay ?: return
 
         val now = System.currentTimeMillis()
-        val av = json.optString("avatar", "")
-        if (av.isNotBlank() && av != lastAvatar) {
-            lastAvatar = av
-            SLog.d(TAG, "AVATAR " + av.take(90))
-            // если сайт закреплён без иконки — подставляем аватарку
-            val pin = Pinned.get(requireContext())
-            if (pin != null && pin.iconUrl.isBlank()) {
-                Pinned.set(requireContext(), pin.url, pin.title, av)
-                refreshPinned()
-            }
-        }
-        val area = json.optDouble("areaRatio", 0.0)
-        val topFrame = json.optBoolean("topFrame", false)
-        val dur = json.optDouble("duration", 0.0)
 
-        // выбор владельца: приоритет верхнему фрейму с большой площадью видео
+        // Владелец = видео в фулскрине (страница помечает его inFullscreen).
         val ownerStale = now - ownerSeenAt > 4000
-        if (ownerStale || (topFrame && !(ownerArea > 0.25)) || area > ownerArea + 0.05) {
-            if (tabId >= 0 && (topFrame || area > 0.25 || ownerTabId < 0)) {
-                ownerTabId = tabId
-                ownerFrameId = frameId
-                ownerArea = area
-            }
+        val inFs = json.optBoolean("inFullscreen", false)
+        if (tabId >= 0 && (inFs || ownerTabId < 0 || ownerStale)) {
+            ownerTabId = tabId
+            ownerFrameId = frameId
         }
         if (tabId >= 0 && ownerTabId >= 0 && tabId != ownerTabId) return
         if (frameId >= 0 && ownerFrameId >= 0 && frameId != ownerFrameId) return
@@ -919,9 +900,8 @@ class MainFragment : Fragment() {
 
         // преролл и превью: нулевая/микроскопическая длительность не должна
         // обнулять шкалу, если у нас уже есть нормальная
-        if (dur <= 1.0 && (scrubberView?.duration ?: 0.0) > 1.0) return
-
         val duration = json.optDouble("duration", 0.0)
+        if (duration <= 1.0 && (scrubberView?.duration ?: 0.0) > 1.0) return
         SLog.d(TAG, "VIDEO_INFO tab=" + tabId + " frame=" + frameId + " vid=" + videoId +
                 " dur=" + duration + " pos=" + json.optDouble("position", 0.0) +
                 " paused=" + json.optBoolean("paused", false) +
@@ -1401,7 +1381,6 @@ class MainFragment : Fragment() {
     // Владелец состояния: одна пара (вкладка, фрейм)
     private var ownerTabId: Long = -1L
     private var ownerFrameId: Int = -1
-    private var ownerArea: Double = 0.0
     private var ownerSeenAt: Long = 0L
     private var ownerVideoId: String = ""
     private var ownerPaused: Boolean = true
@@ -1475,7 +1454,6 @@ class MainFragment : Fragment() {
             scrubberView?.duration = 0.0
             ownerTabId = -1L
             ownerFrameId = -1
-            ownerArea = 0.0
             ownerVideoId = ""
         }
         if (force || boundSession !== tab.session) {

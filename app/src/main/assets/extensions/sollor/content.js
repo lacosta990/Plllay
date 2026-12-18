@@ -16,13 +16,8 @@ const VIDEO_ACTIONS = {
     'show_player_ui': 'show_player_ui',
     'cover_off': 'cover_off',
     'pause': 'pause',
-    'seek_to': 'seek_frac',
     'seek_frac': 'seek_frac',
     'timecode': 'timecode',
-    'swipe_move': 'swipe_move',
-    'swipe_end': 'swipe_end',
-    'tap_center': 'tap_center',
-    'probe': 'probe',
     'zoom': 'zoom',
     'zoom_pan_x': 'zoom_pan_x',
     'zoom_pan_y': 'zoom_pan_y',
@@ -32,7 +27,7 @@ const VIDEO_ACTIONS = {
     'scrub_end': 'scrub_end'
 };
 
-const SOLLOR_VER = '11.51';
+const SOLLOR_VER = '11.52';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
@@ -125,14 +120,10 @@ document.addEventListener('sollor-state', (e) => {
             return;
         }
 
-        // Площадь видео относительно вьюпорта: по ней натив выберет владельца
         const r = data.rect || {};
-        const vpArea = Math.max(1, (data.vpWidth || 1) * (data.vpHeight || 1));
-        data.areaRatio = ((r.w || 0) * (r.h || 0)) / vpArea;
-        data.topFrame = (window === window.top);
         data.seq = ++stateSeq;
         // Нулевая длительность от невидимых превью — не шлём вообще
-        if (!(data.duration > 1) && !data.topFrame) return;
+        if (!(data.duration > 1)) return;
         browser.runtime.sendMessage({ type: 'VIDEO_INFO', data: data }).catch(() => {});
     } catch (err) {}
 });
