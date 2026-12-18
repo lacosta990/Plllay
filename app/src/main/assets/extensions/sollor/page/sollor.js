@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.39';
+window.__sollorLoaded = '11.40';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1757,7 +1757,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         scrubCtl.holdState = false;
       }
       if (scrubCtl.holdState) {
+        // Палец стоит — держим кадр паузой (без autoplay-разрешения;
+        // на странице, где видео уже запускали кликом, play() проходит).
         want = 1;
+        if (!video.paused) { try { video.pause(); } catch (e) {} }
       } else if (video.paused && !scrubCtl.ending) {
         try { video.play(); } catch (e) {}
       }
