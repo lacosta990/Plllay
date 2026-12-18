@@ -327,16 +327,6 @@ class MainActivity : AppCompatActivity() {
         }
 
         when (json.optString("type")) {
-            "SCREEN_ORIENTATION_CONTROL" -> {
-                val action = json.optString("action")
-                SLog.d(TAG, "[DIAG] page orientation: $action")
-                runOnUiThread {
-                    when (action) {
-                        "landscape" -> applyFullscreenOrientation("landscape")
-                        "portrait", "unspecified" -> applyFullscreenOrientation("portrait")
-                    }
-                }
-            }
             "VIDEO_TAP" -> {
                 runOnUiThread {
                     (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment)
@@ -436,11 +426,6 @@ class MainActivity : AppCompatActivity() {
 
     fun applyFullscreenOrientation(orientation: String?) {
         when (orientation) {
-            "landscape" -> {
-                fullscreenLandscape = true
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                startOrientationSensor()
-            }
             "portrait" -> {
                 fullscreenLandscape = false
                 stopOrientationSensor()
@@ -449,11 +434,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** В фулскрине: только переворот 180°, саму ориентацию выбирает сайт/Gecko. */
+    fun startFullscreenOrientationSensor() {
+        fullscreenLandscape = true
+        startOrientationSensor()
+    }
+
     private fun startOrientationSensor() {
         if (orientListener == null) {
             orientListener = object : android.view.OrientationEventListener(this) {
                 override fun onOrientationChanged(angle: Int) {
                     if (!fullscreenLandscape || angle == ORIENTATION_UNKNOWN) return
+                    // ориентацию (портрет/ландскейп) выбирает сайт через Gecko;
+                    // мы вмешиваемся только если он уже в ландскейпе.
+                    if (resources.configuration.orientation != android.content.res.Configuration.ORIENTATION_LANDSCAPE) return
                     try {
                         // явный запрос игнорирует замок автоповорота
                         if (angle in 45..134) {

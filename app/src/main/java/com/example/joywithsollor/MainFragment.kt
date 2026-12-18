@@ -334,7 +334,9 @@ class MainFragment : Fragment() {
         content.findViewById<ImageButton>(R.id.fsForward)?.setOnClickListener { sendVideo("forward") }
         content.findViewById<ImageButton>(R.id.fsRewind)?.setOnClickListener { sendVideo("rewind") }
         content.findViewById<ImageButton>(R.id.fsCover)?.setOnClickListener { sendVideo("cover") }
-        content.findViewById<ImageButton>(R.id.fsFullscreen)?.setOnClickListener { sendVideo("fullscreen") }
+        content.findViewById<ImageButton>(R.id.fsFullscreen)?.setOnClickListener {
+            if (ownerTabId >= 0) sendTabCommandToOwner("fullscreen") else sendVideo("fullscreen")
+        }
 
 
         // Зум: нажал и держишь → 1.5×, отпустил → назад
@@ -457,18 +459,9 @@ class MainFragment : Fragment() {
         controlForward?.setOnClickListener { SLog.d(TAG, "tap forward"); sendVideo("forward") }
         controlMute?.setOnClickListener { SLog.d(TAG, "tap mute"); sendVideo("mute") }
         controlFullscreen?.setOnClickListener {
-            SLog.d(TAG, "tap fullscreen (native)")
-            // Как в рабочем варианте: сразу CSS-фулскрин + принудительный
-            // ландскейп. Настоящий API для кнопки сайта обрабатывается событием.
-            if (!isPageFullscreen) {
-                sendVideoWithValue("fake_fullscreen", 1f)
-                (requireActivity() as? MainActivity)?.applyFullscreenOrientation("landscape")
-                setPageFullscreen(true)
-            } else {
-                sendVideoWithValue("fake_fullscreen", 0f)
-                setPageFullscreen(false)
-                (requireActivity() as? MainActivity)?.applyFullscreenOrientation("portrait")
-            }
+            SLog.d(TAG, "tap fullscreen")
+            // Только настоящий Fullscreen API сайта; адресуем владельцу видео.
+            if (ownerTabId >= 0) sendTabCommandToOwner("fullscreen") else sendVideo("fullscreen")
         }
         controlFit?.setOnClickListener {
             val now = !prefs.getBoolean("cover", false)
@@ -1663,8 +1656,9 @@ class MainFragment : Fragment() {
                 // Единственный источник истины: сигнал GeckoView.
                 view?.post {
                     setPageFullscreen(fullScreen)
-                    (requireActivity() as? MainActivity)
-                        ?.applyFullscreenOrientation(if (fullScreen) "landscape" else "portrait")
+                    val act = requireActivity() as? MainActivity
+                    if (fullScreen) act?.startFullscreenOrientationSensor()
+                    else act?.applyFullscreenOrientation("portrait") // жёстко портрет
                 }
             }
 
