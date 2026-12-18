@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.69';
+window.__sollorLoaded = '11.70';
 
 
 // ============================================================
@@ -838,11 +838,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
               if (scrubCtl.active && !scrubCtl.ourSetFlag) {
                 let st = '';
                 try { st = String((new Error().stack) || '').replace(/\n/g, ' | ').slice(0, 500); } catch (e) {}
-                sLog('EXTERNAL currentTime BLOCKED id=' + scrubCtl.gestureId +
+                sLog('EXTERNAL currentTime (allowed) id=' + scrubCtl.gestureId +
                      ' val=' + Number(v).toFixed(2) +
                      ' cur=' + Number(desc.get.call(video)).toFixed(2) +
                      ' stack=' + st);
-                return; // во время жеста позицией владеем мы
               }
               desc.set.call(video, v);
             }
@@ -1045,7 +1044,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       // Медленный драг → rate < 1 (slow-mo); инерция — по затуханию v.
       // Как в рабочем тесте: минимум 1× — VK сбрасывает/ломается на rate<1.
       // (0.1 на старте жеста ломал ускорение — в рабочем варианте его не было.)
-      let want = Math.max(1, Math.min(60, Math.abs(scrubCtl.v)));
+      let want = Math.max(1, Math.min(40, Math.abs(scrubCtl.v)));
       if (lag < -0.5) want = 1; // перескочили — не разгоняем
       if (scrubCtl.holdState) want = 1;
       const curRate = video.playbackRate;
@@ -1237,7 +1236,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     let dir = 0;
     if (velocity != null && isFinite(velocity)) {
       // Скорость и направление — от натива (жест/инерция), не угадываем.
-      scrubCtl.v = Math.min(60, Math.abs(Number(velocity)));
+      scrubCtl.v = Math.min(40, Math.abs(Number(velocity)));
       scrubCtl.speedSource = 'native';
       if (Math.abs(Number(velocity)) > 0.005) dir = Math.sign(Number(velocity));
     } else if (scrubCtl.prevAt) {
