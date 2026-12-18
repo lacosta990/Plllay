@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.65';
+window.__sollorLoaded = '11.66';
 
 
 // ============================================================
@@ -1181,6 +1181,20 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.lastSeekSource = '';
     scrubCtl.lastSetCurrentTimeAt = 0;
     scrubCtl.lastPauseSource = '';
+    scrubCtl.motionSeen = false;
+    scrubCtl.lastNonZeroVelAt = performance.now();
+    scrubCtl.holdReason = '';
+    scrubCtl.rateFixed = false;
+    scrubCtl.fixedRate = 0;
+    scrubCtl.fixedAtVelocity = 0;
+    scrubCtl.fixedAtTarget = 0;
+    scrubCtl.lastRateSetAt = 0;
+    scrubCtl.rateSetTimes = [];
+    scrubCtl.ourSetFlag = false;
+    scrubCtl.curAfterSet = 0;
+    scrubCtl.seekingCount = 0;
+    scrubCtl.lastSeekingAt = 0;
+    scrubCtl.rateSetsAtLastSeeking = 0;
     scrubCtl.lastRateAppliedLogged = 0;
     scrubCtl.lastRatechangesLogged = 0;
     scrubCtl.lastOursRateChange = '';
