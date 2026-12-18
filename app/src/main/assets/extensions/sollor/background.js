@@ -40,11 +40,10 @@ function createNativePort() {
                     try { nativePort.postMessage({ type: 'VIDEO_STATE', error: 'no active tab' }); } catch (e) {}
                     return;
                 }
-                browser.tabs.sendMessage(targetTab, {
-                    type: 'SOLLOR_VIDEO',
-                    action: message.action,
-                    value: message.value
-                }, { frameId: (message.frameId != null && message.frameId >= 0) ? message.frameId : 0 })
+                const msg = { type: 'SOLLOR_VIDEO', action: message.action, value: message.value };
+                const opts = (message.frameId != null && message.frameId >= 0)
+                    ? { frameId: message.frameId } : undefined;
+                browser.tabs.sendMessage(targetTab, msg, opts)
                     .then(r => {
                         try {
                             nativePort.postMessage(r && r.ok

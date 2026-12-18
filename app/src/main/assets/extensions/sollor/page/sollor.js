@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.52';
+window.__sollorLoaded = '11.53';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -27,6 +27,7 @@ var SOLLOR_LOG_MAX = 200;
 
 window.__sollorLog = [];
 window.Sollor = window.Sollor || {};
+function sLog(msg) { window.Sollor.log('video', msg); }
 window.Sollor.log = function (layer, msg) {
   var time = new Date();
   var stamp = String(time.getMinutes()).padStart(2, '0') + ':' +
@@ -320,6 +321,24 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       sLog('hide ui: roots=' + roots.length + ', candidates=' + candidates +
            ', hidden=' + hidden + ', fs=' + (fsEl ? fsEl.tagName : 'none') + '; over video:' + dump + '; buttons:' + buttons);
     } catch (e) {}
+  }
+
+  function findVideoIn(el) {
+    if (!el) return null;
+    if (el.tagName === 'VIDEO') return el;
+    let v = null;
+    try { v = el.querySelector('video'); } catch (e) {}
+    if (v) return v;
+    try {
+      const all = el.querySelectorAll('*');
+      for (let i = 0; i < all.length; i++) {
+        if (all[i].shadowRoot) {
+          v = findVideoIn(all[i].shadowRoot);
+          if (v) return v;
+        }
+      }
+    } catch (e) {}
+    return null;
   }
 
   function findVideo() {
@@ -1014,6 +1033,13 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
   // Публичный вход: вызывается из content.js (расширения)
   window.__sollorExecuteVideoCommand = function (action, value) {
+    // Управляем только видео в фулскрине. Команды приходят broadcast'ом во
+    // все фреймы, поэтому остальные просто игнорируют их.
+    const ALWAYS = { fullscreen: 1, show_player_ui: 1, cover_on: 1, cover_off: 1, pause: 1 };
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    const fsV = fsEl ? findVideoIn(fsEl) : null;
+    if (!ALWAYS[action] && !(fsEl && fsV)) return { ok: false, reason: 'не в фулскрине' };
+    if (action === 'fullscreen' && !fsEl && window !== window.top) return { ok: false, reason: 'не top-frame' };
     if (action === 'scrub_begin') return scrubBegin();
     if (action === 'scrub_end') return scrubEnd();
     if (action === 'scrub_target' || action === 'scrub_target_i') {
@@ -1466,6 +1492,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     if (fsV) v = fsV;
     if (!v) { try { v = findVideo(); } catch (e) {} }
     if (!v || v.tagName !== 'VIDEO' || !v.isConnected) return;
+    if (!fsV) return;
     try {
       window.__sollorStateVideo = v;
       const detail = {

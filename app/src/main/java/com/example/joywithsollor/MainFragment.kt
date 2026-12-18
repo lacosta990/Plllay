@@ -281,7 +281,7 @@ class MainFragment : Fragment() {
                         val dir = if (dx < 0) 1 else -1   // влево — следующая метка
                         SLog.d(TAG, "gesture swipe dir=$dir dx=$dx")
                         (requireActivity() as? MainActivity)
-                            ?.sendTabCommand("timecode", dir.toFloat(), ownerTabId, ownerFrameId)
+                            let { sendVideoValue("timecode", dir.toFloat()) }
                         true
                     } else if (Math.abs(dx) < TAP_MAX_PX && Math.abs(dy) < TAP_MAX_PX) {
                         SLog.d(TAG, "gesture tap")
@@ -310,7 +310,7 @@ class MainFragment : Fragment() {
                 val dir = if (totalFrac < 0f) 1 else -1   // влево — следующая метка
                 SLog.d(TAG, "swipe end dir=$dir frac=$totalFrac")
                 (requireActivity() as? MainActivity)
-                    ?.sendTabCommand("timecode", dir.toFloat(), ownerTabId, ownerFrameId)
+                    let { sendVideoValue("timecode", dir.toFloat()) }
             }
             swipeAccum = 0.0
         }
@@ -349,14 +349,14 @@ class MainFragment : Fragment() {
                         val act = requireActivity() as? MainActivity
                         // Как и pan/release — адресуем владельцу видео, а не
                         // «активной вкладке» (она может быть уже другой).
-                        act?.sendTabCommand("zoom", 1.5f, ownerTabId, ownerFrameId)
+                        sendVideoValue("zoom", 1.5f)
                         // В clear view места для пальца в сторону баров нет:
                         // стартуем уже смещёнными в противоположную сторону.
                         zoomBaseTx = 0f
                         if (isLandscape && isBarsHidden) {
                             val startTx = if (barsOnLeft) 18.75f else -18.75f
                             zoomBaseTx = startTx
-                            act?.sendTabCommand("zoom_pan_x", startTx, ownerTabId, ownerFrameId)
+                            sendVideoValue("zoom_pan_x", startTx)
                         }
                         setControlsEnabled(false)
                         true
@@ -371,8 +371,8 @@ class MainFragment : Fragment() {
                         val tx = (zoomBaseTx - dx / w * 200f).coerceIn(-18.75f, 18.75f)
                         val ty = (-dy / h * 100f).coerceIn(-25f, 25f)
                         val act = requireActivity() as? MainActivity
-                        act?.sendTabCommand("zoom_pan_x", tx, ownerTabId, ownerFrameId)
-                        act?.sendTabCommand("zoom_pan_y", ty, ownerTabId, ownerFrameId)
+                        sendVideoValue("zoom_pan_x", tx)
+                        sendVideoValue("zoom_pan_y", ty)
                         true
                     }
                     android.view.MotionEvent.ACTION_UP,
@@ -380,7 +380,7 @@ class MainFragment : Fragment() {
                         SLog.d(TAG, "ZOOM up, reset")
                         zoomActive = false
                         (requireActivity() as? MainActivity)
-                            ?.sendTabCommand("zoom", 0f, ownerTabId, ownerFrameId)
+                            ?.let { sendVideoValue("zoom", 0f) }
                         setControlsEnabled(true)
                         true
                     }
@@ -481,7 +481,7 @@ class MainFragment : Fragment() {
             lastScrubSendAt = 0L
             gestureStartedAt = System.currentTimeMillis()
             gestureStartPos = scrubberView?.position ?: 0.0
-            (requireActivity() as? MainActivity)?.sendTabCommand("scrub_begin", null, ownerTabId, ownerFrameId)
+            sendVideo("scrub_begin")
             targetSeekFrac = null
             view?.postOnAnimation(syncBarsRunnable)
             scrubberOverlay?.visibility = View.VISIBLE
@@ -501,7 +501,7 @@ class MainFragment : Fragment() {
                     lastScrubSendAt = nowMs
                     val act = requireActivity() as? MainActivity
                     val actName = if (scrubberView?.inInertia == true) "scrub_target_i" else "scrub_target"
-                    act?.sendTabCommand(actName, frac.toFloat(), ownerTabId, ownerFrameId)
+                    sendVideoValue(actName, frac.toFloat())
                 }
             }
         }
@@ -517,7 +517,7 @@ class MainFragment : Fragment() {
                 SLog.d(TAG, "GESTURE dur=" + dtMs + "ms delta=" + String.format("%.1f", deltaSec) +
                         "s speed=" + String.format("%.1f", speed) + "s/s durVideo=" + String.format("%.0f", dur))
             }
-            (requireActivity() as? MainActivity)?.sendTabCommand("scrub_end", null, ownerTabId, ownerFrameId)
+            sendVideo("scrub_end")
             // один запрос на отпускание (и после инерции)
             val frac = pendingSeekFrac
             if (frac != null && (scrubberView?.duration ?: 0.0) > 0.0) {
@@ -525,7 +525,7 @@ class MainFragment : Fragment() {
                 targetSeekAt = System.currentTimeMillis()
                 SLog.d(TAG, "seek_frac commit=$frac")
                 (requireActivity() as? MainActivity)
-                    ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId)
+                    ?.let { sendVideoValue("seek_frac", frac.toFloat()) }
             }
             pendingSeekFrac = null
         }
@@ -551,7 +551,7 @@ class MainFragment : Fragment() {
             // таймер НЕ запускаем: отсчёт начнётся, когда плеер реально поедет
             cancelFadeTimers()
             (requireActivity() as? MainActivity)
-                ?.sendTabCommand("seek_frac", frac.toFloat(), ownerTabId, ownerFrameId)
+                ?.let { sendVideoValue("seek_frac", frac.toFloat()) }
             SLog.d(TAG, "seek commit frac=$frac")
             }
         }
@@ -845,16 +845,7 @@ class MainFragment : Fragment() {
         val overlay = scrubberOverlay ?: return
 
         val now = System.currentTimeMillis()
-
-        // Владелец = видео в фулскрине (страница помечает его inFullscreen).
         val ownerStale = now - ownerSeenAt > 4000
-        val inFs = json.optBoolean("inFullscreen", false)
-        if (tabId >= 0 && (inFs || ownerTabId < 0 || ownerStale)) {
-            ownerTabId = tabId
-            ownerFrameId = frameId
-        }
-        if (tabId >= 0 && ownerTabId >= 0 && tabId != ownerTabId) return
-        if (frameId >= 0 && ownerFrameId >= 0 && frameId != ownerFrameId) return
 
         // Внутри одного фрейма тоже может быть несколько <video>:
         // держимся одного элемента, иначе позиция и флаги скачут.
@@ -1245,6 +1236,9 @@ class MainFragment : Fragment() {
             progressOverlay?.visibility = View.GONE
             seekBar?.visibility = View.GONE
             swipeLayer?.visibility = View.GONE
+        } else {
+            scrubberOverlay?.visibility = View.VISIBLE
+            progressOverlay?.visibility = View.VISIBLE
         }
 
         // В ландскейпе urlBar — контейнер GeckoView, его не прячем
@@ -1379,8 +1373,6 @@ class MainFragment : Fragment() {
     private var lastActiveTabId: Long = -1L
 
     // Владелец состояния: одна пара (вкладка, фрейм)
-    private var ownerTabId: Long = -1L
-    private var ownerFrameId: Int = -1
     private var ownerSeenAt: Long = 0L
     private var ownerVideoId: String = ""
     private var ownerPaused: Boolean = true
@@ -1393,19 +1385,17 @@ class MainFragment : Fragment() {
 
     /** Команда той вкладке, чьё видео мы сейчас показываем (по id Gecko). */
     private fun sendTabCommandToOwner(action: String) {
-        val activity = requireActivity() as? MainActivity ?: return
-        if (ownerTabId >= 0) activity.sendTabCommand(action, null, ownerTabId, ownerFrameId)
-        else activity.sendVideoCommand(action)
+        sendVideo(action)
     }
 
-    /** Все команды нашему UI идут владельцу видео (не «активной вкладке»). */
+    /** Команды идут в активную вкладку broadcast'ом; page-скрипт фильтрует по фулскрину. */
     private fun sendVideoOwner(action: String) {
-        val activity = activity as? MainActivity
-        if (ownerTabId >= 0 && activity != null) {
-            activity.sendTabCommand(action, null, ownerTabId, ownerFrameId)
-        } else {
-            sendVideo(action)
-        }
+        sendVideo(action)
+    }
+
+    private fun sendVideoValue(action: String, value: Float) {
+        val act = activity as? MainActivity ?: return
+        act.sendTabCommand(action, value, -1L, -1)
     }
 
     /** Выход из фулскрина на уровне Gecko (без JS). */
@@ -1452,8 +1442,6 @@ class MainFragment : Fragment() {
             // Скреббер не должен показывать данные прошлой вкладки
             scrubberOverlay?.visibility = View.INVISIBLE
             scrubberView?.duration = 0.0
-            ownerTabId = -1L
-            ownerFrameId = -1
             ownerVideoId = ""
         }
         if (force || boundSession !== tab.session) {
@@ -1719,7 +1707,7 @@ class MainFragment : Fragment() {
             }
         }
         val ok = (requireActivity() as? MainActivity)
-            ?.sendTabCommand(action, null, ownerTabId, ownerFrameId) ?: false
+            ?.sendVideoCommand(action) ?: false
         if (!ok) SLog.w(TAG, "extension not ready: " + action)
         logUi("sendVideo $action")
     }
