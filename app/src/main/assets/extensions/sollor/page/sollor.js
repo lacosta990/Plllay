@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.54';
+window.__sollorLoaded = '11.55';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -91,6 +91,49 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
   // Кнопка play самого плеера VK дублирует нашу — скрываем всегда.
 
+  function deepQuery(sel, root) {
+    const out = [];
+    (function walk(node) {
+      if (!node) return;
+      try { node.querySelectorAll && node.querySelectorAll(sel).forEach(n => out.push(n)); } catch (e) {}
+      let kids = [];
+      try { kids = node.querySelectorAll('*'); } catch (e) { kids = []; }
+      kids.forEach(k => { if (k.shadowRoot) walk(k.shadowRoot); });
+    })(root || document);
+    return out;
+  }
+
+  function videoArea(v) {
+    try { const r = v.getBoundingClientRect(); return (r.width || 0) * (r.height || 0); } catch (e) { return 0; }
+  }
+
+  function collectShadowRoots() {
+    const roots = [];
+    (function walk(node) {
+      let kids = [];
+      try { kids = node.querySelectorAll('*'); } catch (e) { return; }
+      for (let i = 0; i < kids.length; i++) {
+        const k = kids[i];
+        if (k.shadowRoot) { roots.push(k.shadowRoot); walk(k.shadowRoot); }
+      }
+    })(document);
+    return roots;
+  }
+
+  const VK_UI_SELECTOR =
+    '[data-testid="unstarted-thumb"],.unstarted-thumb,' +
+    '[data-testid="player_controls"],[class*="PlayerOverlayContainer"],' +
+    '[data-testid="player-overlay-container"],.wrapper-bottom,.overlay-container,' +
+    '.playButton,.playButtonBackground,[data-testid="play-btn"],[data-testid="btn-next"],' +
+    '[data-testid="autoplay-next-toggle"],.top-gradient-mobile,' +
+    '[data-testid="subtitles-container"],.subtitles-caption,.subtitles-container,' +
+    '.overlay-mobile,.wrapper-top-right,.btn-m--prev,[data-testid="btn-prev"],' +
+    '[data-testid="prev-btn"],[class*="prevButton"],[class*="ButtonBackground"]';
+  const VK_UI_CSS = VK_UI_SELECTOR + '{display:none !important;visibility:hidden !important;pointer-events:none !important}';
+  let hiddenUiStyle = null;
+  const shadowUiStyles = [];
+  let hideUiTimer = null;
+
   function setPlayerUiHidden(hide) {
     try {
       if (hide) {
@@ -126,7 +169,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           hideUiTimer = setInterval(function () {
             if (!hiddenUiStyle) { clearInterval(hideUiTimer); hideUiTimer = null; return; }
             hideGenericOverlays();
-            diagLayers(false);
             const roots = collectShadowRoots();
             for (let i = 0; i < roots.length; i++) {
               try {
@@ -265,7 +307,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       }
     } catch (e) {}
     const hidden = hideGenericOverlays();
-    diagLayers(true);
     try {
       const roots = collectShadowRoots();
       let candidates = 0;
@@ -342,43 +383,24 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   }
 
   function findVideo() {
-    // Тот же элемент, чьё состояние мы отправляем нативу — чтобы команды
-    // и данные относились к одному и тому же видео.
+    // 1) видео, для которого мы уже шлём состояние
     const shared = window.__sollorStateVideo;
-    if (shared && shared.isConnected && shared.tagName === 'VIDEO' && (shared.videoWidth > 0 || shared.paused === false)) {
-      return shared;
+    if (shared && shared.isConnected && shared.tagName === 'VIDEO') return shared;
+    // 2) видео фулскрина (сам VIDEO или внутри контейнера, с shadow DOM)
+    const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
+    if (fsEl) {
+      if (fsEl.tagName === 'VIDEO') return fsEl;
+      const v = findVideoIn(fsEl);
+      if (v) return v;
     }
-    // Общий элемент «пустой» (videoWidth 0) — ищем элемент с готовым кадром
-    try {
-      const ready = Array.prototype.slice.call(document.querySelectorAll('video'))
-        .filter(function (el) {
-          return el.isConnected && el.videoWidth > 0 && el.getBoundingClientRect().width > 0;
-        })
-        .sort(function (a, b) {
-          const ra = a.getBoundingClientRect(), rb = b.getBoundingClientRect();
-          return rb.width * rb.height - ra.width * ra.height;
-        });
-      if (ready.length) { cachedVideo = ready[0]; return ready[0]; }
-    } catch (e) {}
-
-    if (cachedVideo && cachedVideo.isConnected && cachedVideo.tagName === 'VIDEO') return cachedVideo;
+    // 3) fallback: без выбора по площади/кэша
     let list = [];
     try { list = deepQuery('video'); } catch (e) {}
-    if (!list.length) return null;
-
-    // 1) видимые: рекламные <video> часто скрыты или нулевого размера
-    const onlyVideos = list.filter(function (v) { return v && v.tagName === 'VIDEO'; });
-    const visible = onlyVideos.filter(v => videoArea(v) > 0);
-    const pool = visible.length ? visible : onlyVideos;
+    const pool = list.filter(v => v && v.isConnected && videoArea(v) > 0);
     if (!pool.length) return null;
-
-    // 2) приоритет: играющее → с валидной duration → с максимальной площадью
-    const chosen =
-      pool.find(v => !v.paused && v.readyState >= 2) ||
-      pool.find(v => isFinite(v.duration) && v.duration > 0) ||
-      pool.slice().sort((a, b) => videoArea(b) - videoArea(a))[0];
-    cachedVideo = chosen || null;
-    return cachedVideo;
+    return pool.find(v => !v.paused) ||
+           pool.find(v => isFinite(v.duration) && v.duration > 0) ||
+           pool[0];
   }
 
   function sendKey(k, video) {
@@ -433,19 +455,19 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
                           const r = video.play();
                           if (r && r.catch) r.catch(function (e2) {
                             sLog('повтор play() не удался: ' + e2 + ' → L2');
-                            sendKey(VIDEO_KEYS['play-pause'][0], video);
+                            sendKey({ key: ' ', code: 'Space' }, video);
                           });
                         } catch (e3) {
-                          sendKey(VIDEO_KEYS['play-pause'][0], video);
+                          sendKey({ key: ' ', code: 'Space' }, video);
                         }
                       }, 300);
                     } else {
-                      sendKey(VIDEO_KEYS['play-pause'][0], video);
+                      sendKey({ key: ' ', code: 'Space' }, video);
                     }
                   });
                 }
               } catch (e) {
-                sendKey(VIDEO_KEYS['play-pause'][0], video);
+                sendKey({ key: ' ', code: 'Space' }, video);
               }
             };
             // Ждём, пока элемент готов играть (не дольше 2 с)
@@ -1051,19 +1073,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       ', ' + (video.paused ? 'пауза' : 'играет')) : 'не найдено') + (video && video.getRootNode() !== document ? ', в shadow DOM' : ''));
 
     let res = tryLevel1(action, value, video);
-    if (!res.ok) {
-      const keys = VIDEO_KEYS[action];
-      if (keys) {
-        const sent = sendKey(keys[0], video);
-        res = { ok: sent > 0, via: 'key', note: 'отправлено клавишёров: ' + sent };
-      }
-    }
     if (!res.ok) res = tryLevel3(action, value);
-
-    const level = res.ok
-      ? (res.via === 'key' ? VIDEO_LEVELS.L2 : (res.via === 'video' || res.via === 'player_button' ? VIDEO_LEVELS.L1 : (VIDEO_LEVELS.L3)))
-      : 'не сработало';
-    sLog('результат: ' + (res.ok ? 'OK' : 'FAIL') + ' | ' + level +
+    sLog('результат: ' + (res.ok ? 'OK' : 'FAIL') +
       (res.reason ? ' | ' + res.reason : '') + (res.via ? ' | via=' + res.via : ''));
     return res;
   };
@@ -1520,7 +1531,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       };
       document.dispatchEvent(new CustomEvent('sollor-state', { detail: detail }));
       /* diagnostics disabled */
-      if (detail.paused) { try { diagLayers(false); diagLayers3(); } catch (e) {} }
     } catch (e) {}
   }
 
