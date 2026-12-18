@@ -348,7 +348,9 @@ class MainFragment : Fragment() {
                         zoomMoved = false
                         zoomActive = true
                         val act = requireActivity() as? MainActivity
-                        act?.sendVideoCommand("zoom")
+                        // Как и pan/release — адресуем владельцу видео, а не
+                        // «активной вкладке» (она может быть уже другой).
+                        act?.sendTabCommand("zoom", 1.5f, ownerTabId, ownerFrameId)
                         // В clear view места для пальца в сторону баров нет:
                         // стартуем уже смещёнными в противоположную сторону.
                         zoomBaseTx = 0f
