@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.72';
+window.__sollorLoaded = '11.73';
 
 
 // ============================================================
@@ -30,7 +30,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
 (function() {
   // ===== КОНСТАНТЫ =====
-  var RATE_UPDATE_MS = 200;      // обновление rate не чаще 200мс (drag и inertia)
+  var RATE_UPDATE_MS = 200;      // drag: не чаще 200мс
+  var INERTIA_RATE_UPDATE_MS = 100; // inertia: как раньше, не чаще 100мс
   const END_GAP = 0.15;
   const PX_PER_SECOND = 12;
   const TOOLTIP_HIDE_DELAY = 300;
@@ -1054,10 +1055,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       // Драг: редко (200мс). Инерция: каждый target — плавное затухание
       // (внешние currentTime от VK при этом блокируются).
       const isInertia = scrubCtl.phase === 'inertia';
+      const rateInterval = isInertia ? INERTIA_RATE_UPDATE_MS : RATE_UPDATE_MS;
       doSet = scrubCtl.motionSeen && Math.abs(scrubCtl.v) >= 0.05 &&
         Math.abs(want - curRate) >= 0.05 &&
-        (isInertia || !scrubCtl.lastRateSetAt ||
-         (now - scrubCtl.lastRateSetAt) >= RATE_UPDATE_MS);
+        (!scrubCtl.lastRateSetAt || (now - scrubCtl.lastRateSetAt) >= rateInterval);
       setWant = want;
       if (doSet) {
         try {
