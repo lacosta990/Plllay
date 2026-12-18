@@ -26,14 +26,13 @@ const VIDEO_ACTIONS = {
     'zoom': 'zoom',
     'zoom_pan_x': 'zoom_pan_x',
     'zoom_pan_y': 'zoom_pan_y',
-    'fullscreen_state': 'fullscreen_state',
     'scrub_begin': 'scrub_begin',
     'scrub_target': 'scrub_target',
     'scrub_target_i': 'scrub_target_i',
     'scrub_end': 'scrub_end'
 };
 
-const SOLLOR_VER = '11.50';
+const SOLLOR_VER = '11.51';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [

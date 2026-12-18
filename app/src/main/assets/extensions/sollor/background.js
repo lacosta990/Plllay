@@ -3,8 +3,6 @@
 
 let nativePort = null;
 let activeTabId = null;
-let pendingOrientation = null;
-let pendingFullscreen = null;
 
 function closeNativePort() {
     if (!nativePort) return;
@@ -18,18 +16,6 @@ function createNativePort() {
     try {
         nativePort = browser.runtime.connectNative('browser');
         console.log('[sollor-bg] connectNative OK');
-
-        // Отложенные сообщения, пришедшие до готовности порта
-        if (pendingFullscreen !== null) {
-            const fs = pendingFullscreen;
-            pendingFullscreen = null;
-            try { nativePort.postMessage({ type: 'FULLSCREEN_STATE', fullscreen: fs }); } catch (e) {}
-        }
-        if (pendingOrientation !== null) {
-            const action = pendingOrientation;
-            pendingOrientation = null;
-            try { nativePort.postMessage({ type: 'SCREEN_ORIENTATION_CONTROL', action: action }); } catch (e) {}
-        }
 
         nativePort.onMessage.addListener((message) => {
             if (!message) return;
@@ -129,28 +115,6 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
                 data: message.data || null
             });
         } catch (e) {}
-        sendResponse({ ok: true });
-        return true;
-    }
-
-    if (message.type === 'FULLSCREEN_STATE') {
-        if (nativePort) {
-            try { nativePort.postMessage({ type: 'FULLSCREEN_STATE', fullscreen: !!message.fullscreen }); } catch (e) {}
-        } else {
-            pendingFullscreen = !!message.fullscreen;
-            createNativePort();
-        }
-        sendResponse({ ok: true });
-        return true;
-    }
-
-    if (message.type === 'SCREEN_ORIENTATION_CONTROL') {
-        if (nativePort) {
-            try { nativePort.postMessage({ type: 'SCREEN_ORIENTATION_CONTROL', action: message.action }); } catch (e) {}
-        } else {
-            pendingOrientation = message.action;
-            createNativePort();
-        }
         sendResponse({ ok: true });
         return true;
     }

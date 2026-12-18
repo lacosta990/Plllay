@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.50';
+window.__sollorLoaded = '11.51';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1904,9 +1904,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
   // Публичный вход: вызывается из content.js (расширения)
   window.__sollorExecuteVideoCommand = function (action, value) {
-    if (action === 'fullscreen_state') {
-      return { ok: true };
-    }
     if (action === 'scrub_begin') return scrubBegin();
     if (action === 'scrub_end') return scrubEnd();
     if (action === 'scrub_target' || action === 'scrub_target_i') {
@@ -3061,54 +3058,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     return false;
   }
 
-  // Выход из фулскрина любым способом: возвращаем родной интерфейс
-  function fsWide() {
-    try {
-      const v = findVideo();
-      if (v && v.videoWidth && v.videoHeight) return v.videoWidth > v.videoHeight;
-    } catch (e) {}
-    return true;
-  }
-
-  function onFsChange() {
-    try {
-      const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
-      if (!fsEl) {
-        setPlayerUiHidden(false);
-        try {
-          const roots = collectShadowRoots();
-          for (let i = 0; i < roots.length; i++) {
-            const el = roots[i].querySelector('#sollor-shadow-hide');
-            if (el) el.remove();
-          }
-          const docEl = document.getElementById('sollor-always-hidden');
-          if (docEl) docEl.remove();
-        } catch (e) {}
-        restoreGenericOverlays();
-        const restoredCount = hardHidden.length;
-        restoreHardHidden();
-        try {
-          const vids = deepQuery('video');
-          const v = vids.length ? vids[0] : null;
-          if (v) {
-            const r = v.getBoundingClientRect();
-            sLog('fs exit: video ' + Math.round(r.width) + 'x' + Math.round(r.height) +
-                 ' readyState=' + v.readyState + ' paused=' + v.paused +
-                 ' display=' + getComputedStyle(v).display +
-                 ' parentDisplay=' + (v.parentElement ? getComputedStyle(v.parentElement).display : '?') +
-                 ' restored=' + restoredCount);
-          }
-        } catch (e) {}
-        sLog('FS_EVENT false');
-        document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: false } }));
-      } else {
-        sLog('FS_EVENT true ' + (fsEl && fsEl.tagName));
-        // Вход в фулскрин: раньше событие не отправлялось вовсе
-        document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: true, wide: fsWide(), orientation: fsWide() ? 'landscape' : 'portrait' } }));
-      }
-    } catch (e) {}
-  }
-  // Фулскрин и ориентация — только натив (GeckoView.onFullScreen).
 
 
   // Тап по странице в фулскрине — сообщаем приложению

@@ -1719,11 +1719,6 @@ class MainFragment : Fragment() {
         }
     }
 
-    private fun sendVideoWithValue(action: String, value: Float) {
-        val act = activity as? MainActivity ?: return
-        act.sendTabCommand(action, value, ownerTabId, ownerFrameId)
-    }
-
     private fun sendVideo(action: String) {
         traceTap("send:$action")
         when (action) {
