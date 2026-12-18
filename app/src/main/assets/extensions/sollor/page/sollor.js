@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.53';
+window.__sollorLoaded = '11.54';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1035,7 +1035,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   window.__sollorExecuteVideoCommand = function (action, value) {
     // Управляем только видео в фулскрине. Команды приходят broadcast'ом во
     // все фреймы, поэтому остальные просто игнорируют их.
-    const ALWAYS = { fullscreen: 1, show_player_ui: 1, cover_on: 1, cover_off: 1, pause: 1 };
+    const ALWAYS = { fullscreen: 1, hide_player_ui: 1, show_player_ui: 1, cover_on: 1, cover_off: 1, pause: 1 };
     const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
     const fsV = fsEl ? findVideoIn(fsEl) : null;
     if (!ALWAYS[action] && !(fsEl && fsV)) return { ok: false, reason: 'не в фулскрине' };
