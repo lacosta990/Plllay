@@ -344,11 +344,12 @@ class MainActivity : AppCompatActivity() {
                 val wide = json.optBoolean("wide", false)
                 if (!fs) {
                     requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                } else if (json.has("wide")) {
-                    // loader шлёт FULLSCREEN_STATE без wide — ориентацию он
-                    // задаёт отдельным SCREEN_ORIENTATION_CONTROL, не перетираем её.
-                    requestedOrientation = if (wide) ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                                           else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                } else if (json.has("wide") && wide) {
+                    // Только ландскейп: портретную ориентацию в фулскрине задаёт
+                    // loader отдельным SCREEN_ORIENTATION_CONTROL (по размерам
+                    // видео). Раньше широкий FULLSCREEN_STATE с wide=false мог
+                    // перетереть ландскейп на портрет.
+                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 }
                 runOnUiThread {
                     (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment)
