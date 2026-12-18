@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.41';
+window.__sollorLoaded = '11.40';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1850,7 +1850,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.startedAt = performance.now();
     scrubCtl.pPrev = video ? video.currentTime : 0;
     scrubCtl.target = scrubCtl.pPrev;
-    scrubCtl.prevTarget = scrubCtl.pPrev;
     scrubCtl.startTarget = scrubCtl.pPrev;
     scrubCtl.lastSendAt = 0;
     scrubCtl.fastSeek = video ? (typeof video.fastSeek === 'function') : false;
@@ -1875,14 +1874,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         scrubCtl.v = scrubCtl.v * 0.7 + inst * 0.3;
       }
     }
-    // Направление режима определяем по ДВИЖЕНИЮ ЦЕЛИ, а не по сравнению
-    // target с currentTime: позиция скраббера могла отставать/опережать
-    // видео, и вперёд-драг ошибочно попадал в seek-режим.
-    const prevT = (scrubCtl.prevTarget != null && isFinite(scrubCtl.prevTarget)) ? scrubCtl.prevTarget : t;
-    if (t > prevT + 0.01) {
-      if (scrubCtl.mode !== 'rate') { scrubCtl.mode = 'rate'; scrubCtl.inFlight = false; }
-    } else if (t < prevT - 0.01) {
-      if (scrubCtl.mode !== 'seek') scrubCtl.mode = 'seek';
+    const cur = isFinite(video.currentTime) ? video.currentTime : 0;
+    if (!scrubCtl.mode) {
+      if (t > cur + 0.01) { scrubCtl.mode = 'rate'; scrubCtl.inFlight = false; }
+      else if (t < cur - 0.01) scrubCtl.mode = 'seek';
     }
     if (scrubCtl.prevTarget && Math.abs(t - scrubCtl.prevTarget) > 0.2) scrubCtl.seenMotion = true;
     scrubCtl.target = t;
