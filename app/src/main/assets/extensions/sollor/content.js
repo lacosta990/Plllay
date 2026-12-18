@@ -33,7 +33,7 @@ const VIDEO_ACTIONS = {
     'scrub_end': 'scrub_end'
 };
 
-const SOLLOR_VER = '11.49';
+const SOLLOR_VER = '11.50';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
@@ -99,14 +99,6 @@ async function store(url) {
     const o = {}; o[PREFIX + url] = text;
     await browser.storage.local.set(o);
 }
-
-document.addEventListener('plllay-orientation', (e) => {
-    try {
-        const d = (e && e.detail) || {};
-        browser.runtime.sendMessage({ type: 'ORIENTATION_REQUEST',
-            action: d.action || '', orientation: d.orientation || '' }).catch(() => {});
-    } catch (err) {}
-});
 
 document.addEventListener('sollor-avatar', (e) => {
     try {

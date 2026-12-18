@@ -208,6 +208,20 @@ class MainFragment : Fragment() {
         root.addView(content)
 
         geckoView = content.findViewById(R.id.geckoView)
+        // Нативный OrientationDelegate (как в Firefox): сайт просит
+        // screen.orientation.lock -> GeckoView спрашивает нас -> мы ставим
+        // requestedOrientation. Без JS-инъекций.
+        geckoView?.orientationController?.setDelegate(object : org.mozilla.geckoview.OrientationController.OrientationDelegate {
+            override fun onOrientationLock(orientation: Int): org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.AllowOrDeny> {
+                SLog.d(TAG, "ORIENT_LOCK native=$orientation")
+                (activity as? MainActivity)?.applyGeckoOrientation(orientation)
+                return org.mozilla.geckoview.GeckoResult.allow()
+            }
+            override fun onOrientationUnlock() {
+                SLog.d(TAG, "ORIENT_UNLOCK native")
+                (activity as? MainActivity)?.applyFullscreenOrientation("portrait")
+            }
+        })
         geckoView?.setBackgroundColor(0xFF17171A.toInt())
         // Скругления веб-контейнера: без тени и elevation
         geckoView?.outlineProvider = object : android.view.ViewOutlineProvider() {
