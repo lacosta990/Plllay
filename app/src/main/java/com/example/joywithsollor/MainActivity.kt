@@ -462,8 +462,10 @@ class MainActivity : AppCompatActivity() {
             ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE,
             ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE,
             ActivityInfo.SCREEN_ORIENTATION_USER_LANDSCAPE -> {
+                // Жёсткий ландскейп: SENSOR_LANDSCAPE при выключенном
+                // автоповороте остаётся портретом. 180° делает наш сенсор.
                 fullscreenLandscape = true
-                requestedOrientation = orientation
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
                 startOrientationSensor()
             }
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
@@ -472,7 +474,7 @@ class MainActivity : AppCompatActivity() {
             ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT -> {
                 fullscreenLandscape = false
                 stopOrientationSensor()
-                requestedOrientation = orientation
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             }
             else -> {
                 requestedOrientation = orientation

@@ -535,7 +535,7 @@ class MainFragment : Fragment() {
                     lastScrubSendAt = nowMs
                     val act = requireActivity() as? MainActivity
                     val actName = if (inInertia) "scrub_target_i" else "scrub_target"
-                    act?.sendTabCommand(actName, frac.toFloat(), -1L, -1, vel.toFloat())
+                    act?.sendTabCommand(actName, frac.toFloat(), activeTabIdForCommands(), -1, vel.toFloat())
                 }
             }
         }
@@ -1035,6 +1035,11 @@ class MainFragment : Fragment() {
         mismatchMuted = null
         logUi("fullscreen=$fs")
         sendVideo(if (fs) "hide_player_ui" else "show_player_ui")
+        if (fs) {
+            // Страница могла ещё не успеть выставить document.fullscreenElement —
+            // повторяем скрытие после первого кадра фулскрина.
+            view?.postDelayed({ if (isPageFullscreen) sendVideo("hide_player_ui") }, 250)
+        }
         fsEnteredAt = if (fs) System.currentTimeMillis() else 0L
         onFullscreenChanged(fs)
         applyBars()
@@ -1437,9 +1442,11 @@ class MainFragment : Fragment() {
         scrubHeartbeatRunnable = null
     }
 
+    private fun activeTabIdForCommands(): Long = viewModel.getActiveTab()?.id ?: -1L
+
     private fun sendVideoValue(action: String, value: Float) {
         val act = activity as? MainActivity ?: return
-        act.sendTabCommand(action, value, -1L, -1)
+        act.sendTabCommand(action, value, activeTabIdForCommands(), -1)
     }
 
     /** Выход из фулскрина на уровне Gecko (без JS). */
@@ -1751,7 +1758,7 @@ class MainFragment : Fragment() {
             }
         }
         val ok = (requireActivity() as? MainActivity)
-            ?.sendVideoCommand(action) ?: false
+            ?.sendTabCommand(action, null, activeTabIdForCommands()) ?: false
         if (!ok) SLog.w(TAG, "extension not ready: " + action)
         logUi("sendVideo $action")
     }
