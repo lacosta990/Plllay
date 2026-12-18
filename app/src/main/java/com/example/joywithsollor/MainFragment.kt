@@ -287,7 +287,7 @@ class MainFragment : Fragment() {
                     } else if (Math.abs(dx) < TAP_MAX_PX && Math.abs(dy) < TAP_MAX_PX) {
                         SLog.d(TAG, "gesture tap")
                         onVideoTap()
-                        sendVideo("play-pause")
+                        sendVideoOwner("play-pause")
                         (requireActivity() as? MainActivity)
                             ?.sendTabCommand("probe", null, ownerTabId, ownerFrameId)
                         true
@@ -300,7 +300,7 @@ class MainFragment : Fragment() {
         swipeLayer?.onTap = {
             onVideoTap()
             // явный признак, что слой жив: пауза/воспроизведение
-            if (isPageFullscreen) sendVideo("play-pause")
+            if (isPageFullscreen) sendVideoOwner("play-pause")
             SLog.d(TAG, "swipe layer tap -> pause toggle")
         }
         swipeLayer?.onSwipeStart = {
@@ -330,12 +330,12 @@ class MainFragment : Fragment() {
         (scrubberOverlay as? android.view.ViewGroup)?.clipChildren = false
         fsScrim = content.findViewById(R.id.fsScrim)
         fsControlBar = content.findViewById(R.id.fsControlBar)
-        content.findViewById<ImageButton>(R.id.fsPlay)?.setOnClickListener { sendVideo("play-pause") }
-        content.findViewById<ImageButton>(R.id.fsForward)?.setOnClickListener { sendVideo("forward") }
-        content.findViewById<ImageButton>(R.id.fsRewind)?.setOnClickListener { sendVideo("rewind") }
-        content.findViewById<ImageButton>(R.id.fsCover)?.setOnClickListener { sendVideo("cover") }
+        content.findViewById<ImageButton>(R.id.fsPlay)?.setOnClickListener { sendVideoOwner("play-pause") }
+        content.findViewById<ImageButton>(R.id.fsForward)?.setOnClickListener { sendVideoOwner("forward") }
+        content.findViewById<ImageButton>(R.id.fsRewind)?.setOnClickListener { sendVideoOwner("rewind") }
+        content.findViewById<ImageButton>(R.id.fsCover)?.setOnClickListener { sendVideoOwner("cover") }
         content.findViewById<ImageButton>(R.id.fsFullscreen)?.setOnClickListener {
-            if (ownerTabId >= 0) sendTabCommandToOwner("fullscreen") else sendVideo("fullscreen")
+            if (isPageFullscreen) exitFullscreenNative() else sendVideoOwner("fullscreen")
         }
 
 
@@ -454,20 +454,20 @@ class MainFragment : Fragment() {
         barsToggleButton?.setOnClickListener { setBarsStage(1) }
         barsRestoreButton?.setOnClickListener { setBarsStage(0) }
 
-        controlPlay?.setOnClickListener { traceTap("controlPlay"); sendVideo("play-pause") }
-        controlRewind?.setOnClickListener { SLog.d(TAG, "tap rewind"); sendVideo("rewind") }
-        controlForward?.setOnClickListener { SLog.d(TAG, "tap forward"); sendVideo("forward") }
-        controlMute?.setOnClickListener { SLog.d(TAG, "tap mute"); sendVideo("mute") }
+        controlPlay?.setOnClickListener { traceTap("controlPlay"); sendVideoOwner("play-pause") }
+        controlRewind?.setOnClickListener { SLog.d(TAG, "tap rewind"); sendVideoOwner("rewind") }
+        controlForward?.setOnClickListener { SLog.d(TAG, "tap forward"); sendVideoOwner("forward") }
+        controlMute?.setOnClickListener { SLog.d(TAG, "tap mute"); sendVideoOwner("mute") }
         controlFullscreen?.setOnClickListener {
             SLog.d(TAG, "tap fullscreen")
             // Только настоящий Fullscreen API сайта; адресуем владельцу видео.
-            if (ownerTabId >= 0) sendTabCommandToOwner("fullscreen") else sendVideo("fullscreen")
+            if (isPageFullscreen) exitFullscreenNative() else sendVideoOwner("fullscreen")
         }
         controlFit?.setOnClickListener {
             val now = !prefs.getBoolean("cover", false)
             prefs.edit().putBoolean("cover", now).apply()
             coverApplied = now
-            sendVideo(if (now) "cover_on" else "cover_off")
+            sendVideoOwner(if (now) "cover_on" else "cover_off")
             renderIcons()
             pulseGeckoResize()
         }
@@ -484,7 +484,7 @@ class MainFragment : Fragment() {
             lastScrubSendAt = 0L
             gestureStartedAt = System.currentTimeMillis()
             gestureStartPos = scrubberView?.position ?: 0.0
-            (requireActivity() as? MainActivity)?.sendTabCommand("scrub_begin", null, ownerTabId)
+            (requireActivity() as? MainActivity)?.sendTabCommand("scrub_begin", null, ownerTabId, ownerFrameId)
             targetSeekFrac = null
             view?.postOnAnimation(syncBarsRunnable)
             scrubberOverlay?.visibility = View.VISIBLE
@@ -504,7 +504,7 @@ class MainFragment : Fragment() {
                     lastScrubSendAt = nowMs
                     val act = requireActivity() as? MainActivity
                     val actName = if (scrubberView?.inInertia == true) "scrub_target_i" else "scrub_target"
-                    act?.sendTabCommand(actName, frac.toFloat(), ownerTabId)
+                    act?.sendTabCommand(actName, frac.toFloat(), ownerTabId, ownerFrameId)
                 }
             }
         }
@@ -520,7 +520,7 @@ class MainFragment : Fragment() {
                 SLog.d(TAG, "GESTURE dur=" + dtMs + "ms delta=" + String.format("%.1f", deltaSec) +
                         "s speed=" + String.format("%.1f", speed) + "s/s durVideo=" + String.format("%.0f", dur))
             }
-            (requireActivity() as? MainActivity)?.sendTabCommand("scrub_end", null, ownerTabId)
+            (requireActivity() as? MainActivity)?.sendTabCommand("scrub_end", null, ownerTabId, ownerFrameId)
             // один запрос на отпускание (и после инерции)
             val frac = pendingSeekFrac
             if (frac != null && (scrubberView?.duration ?: 0.0) > 0.0) {
@@ -658,6 +658,12 @@ class MainFragment : Fragment() {
         val v = if (fs) View.VISIBLE else View.GONE
         if (scrubberOverlay?.visibility != v) scrubberOverlay?.visibility = v
         if (progressOverlay?.visibility != v) progressOverlay?.visibility = v
+        // applyBars при fs=true вызывает applyOverlayLayout, а не renderOverlays:
+        // без явного VISIBLE оверлей остаётся GONE с прошлого выхода.
+        if (fs) {
+            if (scrubberOverlay?.visibility != View.VISIBLE) scrubberOverlay?.visibility = View.VISIBLE
+            if (progressOverlay?.visibility != View.VISIBLE) progressOverlay?.visibility = View.VISIBLE
+        }
     }
 
     /** Полный возврат видимости и отсчёт таймеров заново. */
@@ -1006,7 +1012,7 @@ class MainFragment : Fragment() {
         if (isPageFullscreen == fs) {
             // Даже если состояние то же — при выходе гарантированно возвращаем
             // родной интерфейс плеера (иначе после рассинхрона он остаётся скрыт).
-            if (!fs) sendVideo("show_player_ui")
+            if (!fs) sendVideoOwner("show_player_ui")
             return
         }
         // Выход из фулскрина в clear view должен возвращать ОБЫЧНЫЙ режим.
@@ -1020,8 +1026,7 @@ class MainFragment : Fragment() {
         mismatchPaused = null
         mismatchMuted = null
         logUi("fullscreen=$fs")
-        sendVideo(if (fs) "hide_player_ui" else "show_player_ui")
-        if (!fs) sendVideo("fullscreen")
+        sendVideoOwner(if (fs) "hide_player_ui" else "show_player_ui")
         fsEnteredAt = if (fs) System.currentTimeMillis() else 0L
         onFullscreenChanged(fs)
         applyBars()
@@ -1034,7 +1039,7 @@ class MainFragment : Fragment() {
         isBarsHidden = false
         setBarsStage(0)
         val cover = prefs.getBoolean("cover", false)
-        sendVideo(if (cover) "cover_on" else "cover_off")
+        sendVideoOwner(if (cover) "cover_on" else "cover_off")
         view?.post {
             applyBars()
             pulseGeckoResize()
@@ -1157,12 +1162,12 @@ class MainFragment : Fragment() {
         if (target == 0) {
             prefs.edit().putBoolean("cover", coverBeforeHide).apply()
             coverApplied = coverBeforeHide
-            sendVideo(if (coverBeforeHide) "cover_on" else "cover_off")
+            sendVideoOwner(if (coverBeforeHide) "cover_on" else "cover_off")
         } else {
             coverBeforeHide = prefs.getBoolean("cover", false)
             prefs.edit().putBoolean("cover", true).apply()
             coverApplied = true
-            sendVideo("cover_on")
+            sendVideoOwner("cover_on")
         }
 
         isBarsHidden = target == 1
@@ -1209,7 +1214,7 @@ class MainFragment : Fragment() {
                 coverBeforeFullscreen = prefs.getBoolean("cover", false)
                 prefs.edit().putBoolean("cover", true).apply()
                 coverApplied = true
-                sendVideo("cover_on")
+                sendVideoOwner("cover_on")
             }
         } else {
             val prev = coverBeforeFullscreen
@@ -1217,7 +1222,7 @@ class MainFragment : Fragment() {
             if (prev != null) {
                 prefs.edit().putBoolean("cover", prev).apply()
                 coverApplied = prev
-                sendVideo(if (prev) "cover_on" else "cover_off")
+                sendVideoOwner(if (prev) "cover_on" else "cover_off")
             }
         }
         renderIcons()
@@ -1410,8 +1415,27 @@ class MainFragment : Fragment() {
     /** Команда той вкладке, чьё видео мы сейчас показываем (по id Gecko). */
     private fun sendTabCommandToOwner(action: String) {
         val activity = requireActivity() as? MainActivity ?: return
-        if (ownerTabId >= 0) activity.sendTabCommand(action, null, ownerTabId)
+        if (ownerTabId >= 0) activity.sendTabCommand(action, null, ownerTabId, ownerFrameId)
         else activity.sendVideoCommand(action)
+    }
+
+    /** Все команды нашему UI идут владельцу видео (не «активной вкладке»). */
+    private fun sendVideoOwner(action: String) {
+        val activity = activity as? MainActivity
+        if (ownerTabId >= 0 && activity != null) {
+            activity.sendTabCommand(action, null, ownerTabId, ownerFrameId)
+        } else {
+            sendVideo(action)
+        }
+    }
+
+    /** Выход из фулскрина на уровне Gecko (без JS). */
+    private fun exitFullscreenNative() {
+        val session = geckoView?.session ?: viewModel.getActiveTab()?.session
+        if (session != null) {
+            SLog.d(TAG, "exitFullScreen native")
+            session.exitFullScreen()
+        }
     }
 
 
@@ -1435,8 +1459,8 @@ class MainFragment : Fragment() {
             // Выводим страницу из фулскрина ДО переключения, иначе при
             // возврате плеер будет в фулскрине, а интерфейс — с адресной строкой.
             if (isPageFullscreen) {
-                // Просим страницу выйти из фулскрина; флаг обновит она сама
-                sendTabCommandToOwner("fullscreen")
+                // Выходим на уровне Gecko; onFullScreen обновит флаг и UI.
+                exitFullscreenNative()
             }
             if (isBarsHidden) setBarsStage(0)
             showCurtain()
@@ -1473,7 +1497,7 @@ class MainFragment : Fragment() {
         // разметка могла быть пересоздана (поворот/фулскрин) — вернуть иконки
         refreshPinned()
         refreshFavorites()
-        if (!isPageFullscreen) sendVideo("show_player_ui")
+        if (!isPageFullscreen) sendVideoOwner("show_player_ui")
         updateBack()
     }
 
@@ -1482,7 +1506,7 @@ class MainFragment : Fragment() {
         val cb = object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 // В фулскрине первый «назад» возвращает интерфейс с адресной строкой
-                if (isPageFullscreen) { sendVideo("fullscreen"); return }
+                if (isPageFullscreen) { exitFullscreenNative(); return }
                 val s = viewModel.getActiveTab()?.session
                 if (s != null && GeckoSessionHelper.canGoBack(s)) s.goBack()
                 else { isEnabled = false; activity?.onBackPressedDispatcher?.onBackPressed() }
