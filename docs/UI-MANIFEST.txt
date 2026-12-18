@@ -14,7 +14,7 @@ PLLLAY — МАНИФЕСТ ИНТЕРФЕЙСА
   * Приложение работает поверх GeckoView, страница — чужой сайт (VK, sosalkino и т.п.).
   * Всё наше — **нативные** элементы поверх видео: бары, скраббер, прогрессы, жестовая зона.
   * **Вне фулскрина ничего нашего не показывается.** Ни скраббер, ни прогрессы, ни бары поверх видео.
-  * Страница сообщает состояние сама (`VIDEO_INFO`) и сама рисует свой интерфейс; мы его не перестраиваем.
+  * Страница сообщает только факты (`VIDEO_INFO`). В фулскрине родной интерфейс сайта скрываем (`hide_player_ui`), вне фулскрина не трогаем.
   * Порядок элементов на экране считается **статично по режиму**, без пересчёта от прямоугольника видео.
 
 ---
@@ -191,8 +191,9 @@ Clear view (бары справа):
 10. ЗАГРУЗКА СКРИПТОВ
 ---------------------
 
-  * Источник: `https://storage.yandexcloud.net/sollor/injection-v2/`.
-  * Файлы: `sollor.js` (движок), `gestures.js` (таймкоды), `ads.js` (реклама), `css`.
+  * Основной источник — облако: `https://storage.yandexcloud.net/sollor/injection-v3/`.
+  * В APK лежит локальная копия только для отладки/офлайн-fallback; по умолчанию грузим облако/кэш.
+  * Файлы: `sollor.js` (движок), `gestures.js` (таймкоды), `ads.js`, `cutter.js`, `plus.js`, `cleaner.js` (зарезервированы под планы), `sollor.css`.
   * Порядок загрузки:
     1. кэш в `storage.local` (если не запрошено обновление);
   2. сервер;
@@ -250,11 +251,10 @@ Clear view (бары справа):
 TODO (решения ещё нет)
 ------------------------
 
-1. ПОДДЕЛЬНЫЙ ФУЛСКРИН.
-   Сайты, которые растягивают плеер своим CSS, не вызывают Fullscreen API —
-   событие полноэкранного режима не приходит, и наши бары не появляются.
-   Планируемое решение: если видео занимает > 80% экрана — считать это фулскрином.
-   Отложено: пока работаем только с настоящим Fullscreen API.
+1. ТОЛЬКО НАСТОЯЩИЙ FULLSCREEN API.
+   Fake-фулскрин удалён. Работаем только по GeckoView.onFullScreen; сайты,
+   которые растягивают плеер CSS без Fullscreen API, наши бары не показывают.
+   Если понадобится — отдельное решение (не fake в JS).
 
 2. АВТО-ВЫХОД ПОСЛЕ РЕКЛАМЫ.
    Некоторые плееры после рекламного преролла пересоздают элемент и выходят
@@ -273,9 +273,8 @@ TODO (решения ещё нет)
    не должен становиться рекламный <video>.
 
 4. ОПРОС ФУЛСКРИНА.
-   Если понадобятся исключения из пунктов 1-2, опрос по таймеру (500 мс)
-   заменять событийной проверкой: fullscreenchange, resize, ResizeObserver,
-   loadedmetadata, playing/pause/ended, MutationObserver на контейнере плеера.
+   Убран: состояние фулскрина — только нативный GeckoView.onFullScreen,
+   опрос/JS-события fullscreenchange больше не используются.
 
 TODO: ПОЯВЛЕНИЕ И РАЗМЕР СКРАББЕРА ПРИ ВХОДЕ В ЛАНДСКЕЙП-ФУЛСКРИН
 ------------------------------------------------------------------
@@ -560,3 +559,47 @@ SEEK-РЕЖИМ (назад):
   Логика (target/v/lag/режимы/финальный seek) переносится целиком; меняется
     только транспорт: playbackRate↔PlaybackParameters↔mpv speed, currentTime↔
     seekTo↔mpv seek.
+
+
+15. ФУЛСКРИН, СОСТОЯНИЕ И ВЛАДЕЛЕЦ — АКТУАЛЬНО (11.56)
+======================================================
+
+Состояние фулскрина:
+  * Единственный источник — GeckoView.ContentDelegate.onFullScreen(session, fullScreen).
+  * Выход — GeckoSession.exitFullScreen() (наша кнопка, «назад», смена вкладки).
+  * JS не сообщает фулскрин/ориентацию (FULLSCREEN_STATE, fullscreen_state, fake_fullscreen удалены).
+
+Ориентация:
+  * Сайт просит screen.orientation.lock(...) → GeckoView.OrientationController.
+  * Наш OrientationDelegate применяет requestedOrientation (landscape/portrait).
+  * Датчик активен только в фулскрине и переворачивает 180° (LANDSCAPE ↔ REVERSE_LANDSCAPE), только если сайт уже выбрал ландскейп.
+  * Выход из фулскрина — жёстко PORTRAIT.
+
+Владелец видео:
+  * Владельца больше нет. Команды идут broadcast'ом в активную вкладку (без frameId).
+  * Page-скрипт выполняет команду только если документ в фулскрине и видео внутри document.fullscreenElement.
+  * Исключения (выполняются и вне фулскрина): fullscreen (вход), hide/show_player_ui, cover_on/off, pause.
+  * VIDEO_INFO шлётся только из фулскрин-видео; поля: videoId (src), duration, position, paused, muted, rate, buffering, seeking, bufferedFrac, inFullscreen.
+  * areaRatio/topFrame/rect/vp/width/height/readyState/bufferedAhead/avatar в состоянии не передаются.
+
+Поиск видео (page):
+  * findVideo(): window.__sollorStateVideo → fullscreenElement (сам VIDEO или findVideoIn внутри, с shadow DOM) → fallback.
+  * deepQuery/collectShadowRoots/videoArea оставлены только как минимальные helper'ы для shadow DOM и скрытия UI.
+  * cachedVideo и выбор владельца по площади удалены.
+
+Скрытие родного UI сайта:
+  * hide_player_ui/show_player_ui выполняются вне guard'а фулскрина.
+  * Селекторы VK — без рекламных слоёв; ads.js и cloud-скрипты не удаляются.
+
+Видимость оверлеев:
+  * applyBars(): fs=true → scrubberOverlay/progressOverlay VISIBLE; fs=false → GONE.
+  * Геометрия — applyOverlayLayout(); прозрачность — renderOverlays().
+
+Команды:
+  * VIDEO_LEVELS/VIDEO_KEYS и fallback клавиш удалены; выполняется tryLevel1, затем tryLevel3.
+  * Удалены неиспользуемые: seek_to, tap_center, swipe_move, swipe_end, probe, fullscreen_state.
+  * timecode (свайп-слой), zoom/zoom_pan, scrub_begin/target/end, hide/show_player_ui, cover_on/off, fullscreen.
+
+Скрипты:
+  * loader/content/background: cloud — основа, локальные файлы — debug/fallback.
+  * ads.js/cutter.js/plus.js/cleaner.js оставлены на будущее.

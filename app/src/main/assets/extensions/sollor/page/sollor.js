@@ -5,19 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.55';
-window.__sollorDiag = {
-  version: '9.68',
-  loadedAt: Date.now(),
-  readyState: document.readyState,
-  attempts: 0,
-  playerType: null,
-  playerFound: false,
-  attached: false,
-  lastError: null,
-  calls: [],
-  isTop: (function(){ try { return window === window.top; } catch (e) { return false; } })()
-};
+window.__sollorLoaded = '11.56';
 
 
 // ============================================================
@@ -76,17 +64,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
   // ===== ВИЗУАЛЬНЫЙ ЛОГ =====
   let toastEl = null;
-  // ---- Диагностика ----
-  function diag(update) {
-    try {
-      if (window.__sollorDiag && update) {
-        Object.keys(update).forEach(k => { window.__sollorDiag[k] = update[k]; });
-      }
-      window.__sollorDiag && (window.__sollorDiag.calls = window.__sollorDiag.calls.slice(-20));
-      console.log('[Sollor]', update);
-    } catch (e) {}
-  }
-
   // ===== CSS =====
 
   // Кнопка play самого плеера VK дублирует нашу — скрываем всегда.
@@ -496,11 +473,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         case 'mute': {
           video.muted = !video.muted;
           return { ok: true, via: 'video', muted: video.muted };
-        }
-        case 'cover': {
-          const on = video.style.objectFit !== 'cover';
-          video.style.setProperty('object-fit', on ? 'cover' : 'contain', 'important');
-          return { ok: true, via: 'video', cover: on };
         }
         case 'timecode': {
           try {
@@ -1081,56 +1053,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
 
   // ---- Диагностика раскладки: почему скраббер не виден ----
-  function rectOf(el) {
-    try {
-      const r = el.getBoundingClientRect();
-      return Math.round(r.width) + 'x' + Math.round(r.height) + '@' + Math.round(r.left) + ',' + Math.round(r.top);
-    } catch (e) { return '?'; }
-  }
-
-  function describe(el) {
-    if (!el) return 'null';
-    const id = el.id ? '#' + el.id : '';
-    const cls = el.className && typeof el.className === 'string'
-      ? '.' + el.className.trim().split(/\s+/).slice(0, 3).join('.') : '';
-    return el.tagName.toLowerCase() + id + cls + ' ' + rectOf(el);
-  }
-
-  function logLayout(container) {
-    try {
-      const videos = document.querySelectorAll('video');
-      window.Sollor.log('layout', 'видео на странице: ' + videos.length);
-      for (let i = 0; i < Math.min(videos.length, 5); i++) {
-        const v = videos[i];
-        window.Sollor.log('layout', '  #' + i + ' ' + rectOf(v) +
-          ' dur=' + (isFinite(v.duration) ? Math.round(v.duration) : '?') +
-          ' paused=' + v.paused);
-      }
-      window.Sollor.log('layout', 'iframe: ' + document.querySelectorAll('iframe').length);
-      const ifr = document.querySelector('iframe');
-      if (ifr && ifr.src) window.Sollor.log('layout', '  iframe src=' + ifr.src.slice(0, 90));
-      window.Sollor.log('layout', 'контейнер: ' + describe(container));
-      const scr = container && container.querySelector('.sollor-scrub');
-      window.Sollor.log('layout', 'скраббер: ' + describe(scr));
-      if (scr) {
-        const cs = getComputedStyle(scr);
-        window.Sollor.log('layout', '  display=' + cs.display + ' vis=' + cs.visibility +
-          ' z=' + cs.zIndex + ' opacity=' + cs.opacity);
-        const parent = scr.parentElement;
-        if (parent) {
-          const pcs = getComputedStyle(parent);
-          window.Sollor.log('layout', '  родитель overflow=' + pcs.overflow +
-            ' pos=' + pcs.position + ' ' + rectOf(parent));
-        }
-      }
-    } catch (e) {
-      window.Sollor.log('layout', 'ошибка диагностики: ' + e);
-    }
-  }
-
-  // ============================================================
-  // ЯДРО СКРАББЕРА
-  // ============================================================
   function createJWAdapter(player) {
     const m = { ready:'ready', duration:'duration', time:'time', seeked:'seeked', play:'play', pause:'pause', buffer:'buffer', bufferchange:'bufferChange', ratechange:'ratechange', playlistitem:'playlistItem' };
     return {
@@ -1365,7 +1287,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     if (!picked) return false;
 
     // Нативный скраббер: DOM не строим, только запоминаем адаптер.
-    diag({ playerType: picked.type, playerFound: true, attached: true });
     try { window.Sollor.log('player', 'плеер определён: ' + picked.type); } catch (e) {}
     window.__sollorAttachedOnce = true;
     currentDestroy = function () {};
@@ -1412,7 +1333,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     // Продолжаем редкие попытки бесконечно.
     const slowRetry = autoInitAttempts >= MAX_AUTO_INIT_ATTEMPTS;
     autoInitAttempts++;
-    diag({ attempts: autoInitAttempts });
     if (tryAttach()) return;
     // backoff: 500мс → 1с → 2с → 4с, дальше 5с
     const delay = slowRetry
@@ -1423,24 +1343,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
   // ===== Состояние для нативного скраббера =====
   let lastEmitLog = 0;
-  let lastAttachLog = 0;
-  function logAttach() {
-    try {
-      const now = Date.now();
-      if (now - lastAttachLog < 2000) return;
-      lastAttachLog = now;
-      const vids = deepQuery('video');
-      const v = vids.length ? vids[0] : null;
-      sLog('attach tick: found=' + vids.length +
-           ' stateFlag=' + (window.__sollorStateVideo ? 'set' : 'none') +
-           (v ? ' dur=' + Number(v.duration || 0).toFixed(1) +
-                ' paused=' + v.paused +
-                ' rs=' + v.readyState : ''));
-    } catch (e) {}
-  }
 
   function emitState() {
-    logAttach();
     try {
       const nowL = Date.now();
       if (nowL - lastEmitLog > 3000) {
@@ -1553,11 +1457,9 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     try {
       autoInit();
     } catch (e) {
-      diag({ lastError: String(e) });
     }
 
     setTimeout(function () {
-      try { autoInit(); } catch (e) { diag({ lastError: String(e) }); }
     }, 500);
 
     try { startStatePump(); sLog('bootstrap: state pump started'); } catch (e) { try { sLog('bootstrap: pump fail ' + e); } catch (e2) {} }

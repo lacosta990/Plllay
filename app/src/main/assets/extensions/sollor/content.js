@@ -10,7 +10,6 @@ const VIDEO_ACTIONS = {
     'forward': 'seek_fwd',
     'mute': 'mute',
     'fullscreen': 'fullscreen',
-    'cover': 'cover',
     'cover_on': 'cover_on',
     'hide_player_ui': 'hide_player_ui',
     'show_player_ui': 'show_player_ui',
@@ -27,7 +26,7 @@ const VIDEO_ACTIONS = {
     'scrub_end': 'scrub_end'
 };
 
-const SOLLOR_VER = '11.55';
+const SOLLOR_VER = '11.56';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
