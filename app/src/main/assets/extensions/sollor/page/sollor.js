@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.75';
+window.__sollorLoaded = '11.76';
 
 
 // ============================================================
@@ -739,7 +739,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     lastSeekSource: '', lastSetCurrentTimeAt: 0, lastReadyValue: 0, lastReadyChangeAt: 0,
     lastPauseSource: '', lastRateAppliedLogged: 0, lastRatechangesLogged: 0,
     lastOursRateChange: '', motionSeen: false, lastRateSetAt: 0, rateSetTimes: [],
-    lastNonZeroVelAt: 0, holdReason: '', rateFixed: false, fixedRate: 0,
+    lastNonZeroVelAt: 0, holdReason: '', rateFixed: false, fixedRate: 0, firstMotionAt: 0,
     fixedAtVelocity: 0, fixedAtTarget: 0, ourSetFlag: false, curAfterSet: 0,
     seekingCount: 0, lastSeekingAt: 0, rateSetsAtLastSeeking: 0
   };
@@ -1020,7 +1020,12 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       // Медленный драг → rate < 1 (slow-mo); инерция — по затуханию v.
       // Как в рабочем тесте: минимум 1× — VK сбрасывает/ломается на rate<1.
       // (0.1 на старте жеста ломал ускорение — в рабочем варианте его не было.)
-      let want = Math.max(1, Math.min(40, Math.abs(scrubCtl.v)));
+      // Медленный драг: разрешаем rate<1 только после реального начала
+      // движения (200мс), чтобы не ломать старт/разгон. Инерция — минимум 1.
+      const canSlow = scrubCtl.phase === 'drag' && scrubCtl.motionSeen &&
+        scrubCtl.firstMotionAt && (now - scrubCtl.firstMotionAt >= 200);
+      const rateFloor = canSlow ? 0.25 : 1;
+      let want = Math.max(rateFloor, Math.min(40, Math.abs(scrubCtl.v)));
       if (lag < -0.5) want = 1; // перескочили — не разгоняем
       if (scrubCtl.holdState) want = 1;
       const curRate = video.playbackRate;
@@ -1147,6 +1152,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.lastSetCurrentTimeAt = 0;
     scrubCtl.lastPauseSource = '';
     scrubCtl.motionSeen = false;
+    scrubCtl.firstMotionAt = 0;
     scrubCtl.lastNonZeroVelAt = performance.now();
     scrubCtl.holdReason = '';
     scrubCtl.rateFixed = false;
@@ -1240,6 +1246,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     if (!scrubCtl.mode) scrubCtl.mode = (dir < 0) ? 'seek' : 'rate';
 
     if (Math.abs(scrubCtl.v) >= 0.05) {
+      if (!scrubCtl.motionSeen) scrubCtl.firstMotionAt = now;
       scrubCtl.motionSeen = true;
       scrubCtl.lastNonZeroVelAt = now;
     }
