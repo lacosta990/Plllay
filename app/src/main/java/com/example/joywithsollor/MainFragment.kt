@@ -485,7 +485,7 @@ class MainFragment : Fragment() {
             scrubWasInertia = false
             SLog.d(TAG, "SCRUB start id=" + scrubGestureSeq + " pos=" + gestureStartPos)
             startScrubHeartbeat()
-            sendVideo("scrub_begin")
+            sendVideoValue("scrub_begin", scrubGestureSeq.toFloat())
             targetSeekFrac = null
             view?.postOnAnimation(syncBarsRunnable)
             scrubberOverlay?.visibility = View.VISIBLE

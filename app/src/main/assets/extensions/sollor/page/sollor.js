@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.59';
+window.__sollorLoaded = '11.60';
 
 
 // ============================================================
@@ -611,7 +611,11 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           var applyFinalSeek = function () {
             try { video.currentTime = target; } catch (e) {}
             sLog('final seek ' + target.toFixed(2) + ' seeking=' + video.seeking +
-                 ' ready=' + video.readyState + ' paused=' + video.paused);
+                 ' ready=' + video.readyState + ' paused=' + video.paused +
+                 ' net=' + video.networkState + ' bufAhead=' + scrubBufferedAhead(video).toFixed(1) +
+                 ' wait=' + scrubCtl.waitingCount + ' stall=' + scrubCtl.stallCount +
+                 ' ratechanges=' + scrubCtl.ratechanges + '/' + scrubCtl.ratechangesOurs +
+                 ' rVFCs=' + scrubCtl.rateFrames + ' id=' + scrubCtl.gestureId);
             if (!video.__sollorFinalBound) {
               video.__sollorFinalBound = true;
               video.addEventListener('seeked', function () {
@@ -715,7 +719,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     rateReq: 0, rateActual: 0, rateFrames: 0, minRate: 1, minMeasured: false,
     inertia: false, seenMotion: false, lastTargetAt: 0,
     phase: '', lastReceivedAt: 0, lastAppliedAt: 0, lastAliveAt: 0,
-    finishReason: '', speedSource: '', awaitingSecond: false
+    finishReason: '', speedSource: '', awaitingSecond: false,
+    gestureId: 0, targetsRecv: 0, targetsApplied: 0, rateApplied: 0,
+    ratechanges: 0, ratechangesOurs: 0, lastEvent: '', waitingCount: 0, stallCount: 0,
+    lastVfcAt: 0, lastTickAt: 0, lastSpeedAt: 0, lastSpeedMedia: 0, lastObservedRate: 1
   };
 
   function scrubBufInfo(video, target) {
@@ -730,6 +737,18 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       }
       return { inside: inside, text: start.toFixed(0) + '..' + end.toFixed(0) };
     } catch (e) { return { inside: false, text: '?' }; }
+  }
+
+  function scrubBufferedAhead(video) {
+    try {
+      const cur = video.currentTime || 0;
+      for (let i = 0; i < video.buffered.length; i++) {
+        if (video.buffered.start(i) <= cur && cur <= video.buffered.end(i)) {
+          return video.buffered.end(i) - cur;
+        }
+      }
+    } catch (e) {}
+    return -1;
   }
 
   function scrubVideo() {
@@ -772,17 +791,37 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     if (video.__sollorCntlrBound) return;
     video.__sollorCntlrBound = true;
     video.addEventListener('ratechange', function () {
-      if (!scrubCtl.active || scrubCtl.mode !== 'rate') return;
-      if (video.__sollorRateSet) { video.__sollorRateSet = false; return; }
+      if (!scrubCtl.active) return;
+      const ours = !!video.__sollorRateSet;
+      if (ours) { video.__sollorRateSet = false; scrubCtl.ratechangesOurs++; }
+      else { scrubCtl.ratechanges++; sLog('ratechange external id=' + scrubCtl.gestureId +
+        ' from=' + scrubCtl.lastObservedRate.toFixed(2) + ' to=' + video.playbackRate.toFixed(2)); }
+      scrubCtl.lastObservedRate = video.playbackRate;
+      if (scrubCtl.mode !== 'rate') return;
+      if (ours) return;
       const want = scrubCtl.rateReq || 1;
       if (Math.abs(video.playbackRate - want) > 0.05) {
-        try { video.__sollorRateSet = true; video.playbackRate = want; } catch (e) {}
+        try { video.__sollorRateSet = true; video.playbackRate = want; scrubCtl.rateApplied++; } catch (e) {}
       }
+    });
+    ['waiting','stalled','pause','play','emptied','ended','error'].forEach(function (ev) {
+      video.addEventListener(ev, function () {
+        if (!scrubCtl.active) return;
+        scrubCtl.lastEvent = ev + '@' + Math.round(performance.now() - scrubCtl.startedAt);
+        if (ev === 'waiting') scrubCtl.waitingCount++;
+        if (ev === 'stalled') scrubCtl.stallCount++;
+        sLog('video event ' + scrubCtl.lastEvent + ' id=' + scrubCtl.gestureId +
+             ' paused=' + video.paused + ' rate=' + video.playbackRate.toFixed(2) +
+             ' ready=' + video.readyState + ' net=' + video.networkState);
+      });
     });
     video.addEventListener('seeking', function () {
       if (scrubCtl.inFlight && !scrubCtl.seekingAt) {
         scrubCtl.seekingAt = performance.now();
         scrubCtl.seekStarted = true;
+      } else if (scrubCtl.active && !scrubCtl.inFlight) {
+        scrubCtl.lastEvent = 'seeking@' + Math.round(performance.now() - scrubCtl.startedAt);
+        sLog('video event ' + scrubCtl.lastEvent + ' id=' + scrubCtl.gestureId);
       }
     });
     video.addEventListener('seeked', function () {
@@ -793,6 +832,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       const onVfc = function () {
         if (scrubCtl.active && scrubCtl.mode === 'rate') {
           scrubCtl.rateFrames++;
+          scrubCtl.lastVfcAt = performance.now();
           if (scrubCtl.rateFrames <= 5) sLog('scrub rate frame #' + scrubCtl.rateFrames +
               ' at=' + video.currentTime.toFixed(1) + ' rate=' + video.playbackRate.toFixed(1));
         } else {
@@ -830,6 +870,28 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     const now = performance.now();
     const curNow = isFinite(video.currentTime) ? video.currentTime : 0;
     const lagNow = scrubCtl.target - curNow;
+    if (now - (scrubCtl.lastTickAt || 0) >= 500) {
+      const dtWall = Math.max(1, now - (scrubCtl.lastSpeedAt || now)) / 1000;
+      const curM = isFinite(video.currentTime) ? video.currentTime : 0;
+      const dMedia = curM - (scrubCtl.lastSpeedMedia || curM);
+      scrubCtl.lastTickAt = now;
+      scrubCtl.lastSpeedAt = now;
+      scrubCtl.lastSpeedMedia = curM;
+      sLog('rateTick id=' + scrubCtl.gestureId + ' mode=' + (scrubCtl.mode || '?') +
+           ' cur=' + curM.toFixed(1) + ' target=' + scrubCtl.target.toFixed(1) +
+           ' lag=' + lagNow.toFixed(1) + ' rate=' + video.playbackRate.toFixed(2) +
+           ' paused=' + video.paused + ' ready=' + video.readyState +
+           ' net=' + video.networkState + ' bufAhead=' + scrubBufferedAhead(video).toFixed(1) +
+           ' targets=' + scrubCtl.targetsRecv + '/' + scrubCtl.targetsApplied +
+           ' rateApplied=' + scrubCtl.rateApplied + ' rVFCs=' + scrubCtl.rateFrames +
+           ' rVFCgapMs=' + (scrubCtl.lastVfcAt ? Math.round(now - scrubCtl.lastVfcAt) : -1) +
+           ' ratechanges=' + scrubCtl.ratechanges + '/' + scrubCtl.ratechangesOurs +
+           ' wait=' + scrubCtl.waitingCount + ' stall=' + scrubCtl.stallCount +
+           ' last=' + (scrubCtl.lastEvent || '-'));
+      sLog('rateFrame id=' + scrubCtl.gestureId + ' n=' + scrubCtl.rateFrames +
+           ' mediaTime=' + curM.toFixed(2) + ' dMedia=' + dMedia.toFixed(3) +
+           ' dtWall=' + dtWall.toFixed(2) + ' realSpeed=' + (dMedia / dtWall).toFixed(2));
+    }
     const movingNow = Math.abs(scrubCtl.v) >= 0.05;
     const slowDrag = scrubCtl.mode === 'rate' && !scrubCtl.inertia &&
                      scrubCtl.v > 0.05 && scrubCtl.v < 1.0;
@@ -931,7 +993,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     } catch (e) { scrubCtl.minRate = 0.25; }
   }
 
-  function scrubBegin() {
+  function scrubBegin(gestureId) {
     const video = scrubVideo();
     measureMinRate(video);
     scrubCtl.active = true;
@@ -943,6 +1005,14 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.lastAppliedAt = 0;
     scrubCtl.finishReason = '';
     scrubCtl.speedSource = '';
+    if (typeof gestureId === 'number' && isFinite(gestureId)) scrubCtl.gestureId = Math.round(gestureId);
+    scrubCtl.targetsRecv = 0; scrubCtl.targetsApplied = 0; scrubCtl.rateApplied = 0;
+    scrubCtl.ratechanges = 0; scrubCtl.ratechangesOurs = 0; scrubCtl.lastEvent = '';
+    scrubCtl.waitingCount = 0; scrubCtl.stallCount = 0; scrubCtl.lastVfcAt = 0;
+    scrubCtl.lastTickAt = performance.now();
+    scrubCtl.lastSpeedAt = performance.now();
+    scrubCtl.lastSpeedMedia = video ? (video.currentTime || 0) : 0;
+    scrubCtl.lastObservedRate = video ? (video.playbackRate || 1) : 1;
     scrubCtl.awaitingSecond = false;
     scrubCtl.rateSetup = false;
     scrubCtl.rateReq = 0;
@@ -979,6 +1049,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   function scrubTarget(frac, inertia, velocity) {
     const recvNow = performance.now();
     scrubCtl.lastReceivedAt = recvNow;
+    scrubCtl.targetsRecv++;
     const wasFirst = !scrubCtl.prevAt;
     if (wasFirst) scrubCtl.awaitingSecond = true;
     const video = scrubVideo();
@@ -1026,6 +1097,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     if (inertia) scrubCtl.phase = 'inertia';
     else if (scrubCtl.phase !== 'inertia') scrubCtl.phase = 'drag';
     scrubCtl.lastAppliedAt = recvNow;
+    scrubCtl.targetsApplied++;
     if (!wasFirst) scrubCtl.awaitingSecond = false;
     if (wasFirst) sLog('scrub target first phase=' + scrubCtl.phase + ' vel=' + String(scrubCtl.v).slice(0, 5));
     if (!scrubCtl.active) scrubBegin();
@@ -1069,12 +1141,14 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubRestore();
     if (scrubCtl.tick) { clearTimeout(scrubCtl.tick); scrubCtl.tick = 0; }
     const deltaSec = scrubCtl.target - scrubCtl.startTarget;
-    sLog('scrub end: frames=' + scrubCtl.frames + ' sends=' + scrubCtl.sends +
+    sLog('scrub end id=' + scrubCtl.gestureId + ': frames=' + scrubCtl.frames + ' sends=' + scrubCtl.sends +
          ' latency=' + Math.round(scrubCtl.latency) + ' v=' + Math.round(scrubCtl.v) +
          ' delta=' + deltaSec.toFixed(1) + 's mode=' + (scrubCtl.mode || 'seek') +
          ' rate=' + scrubCtl.rateActual.toFixed(1) + ' rateFrames=' + scrubCtl.rateFrames +
          ' phase=' + (scrubCtl.phase || '?') + ' src=' + (scrubCtl.speedSource || '?') +
          ' reason=' + scrubCtl.finishReason +
+         ' targets=' + scrubCtl.targetsRecv + '/' + scrubCtl.targetsApplied +
+         ' rateApplied=' + scrubCtl.rateApplied + ' rVFCs=' + scrubCtl.rateFrames +
          ' settle=' + Math.round(performance.now() - scrubCtl.endingAt) + 'ms');
     scrubCtl.active = false;
     scrubCtl.ending = false;
@@ -1099,7 +1173,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       return { ok: true };
     }
     if (action === 'fullscreen' && !fsEl && window !== window.top) return { ok: false, reason: 'не top-frame' };
-    if (action === 'scrub_begin') return scrubBegin();
+    if (action === 'scrub_begin') return scrubBegin(value);
     if (action === 'scrub_end') return scrubEnd();
     if (action === 'scrub_target' || action === 'scrub_target_i') {
       return scrubTarget(value, action === 'scrub_target_i', value2);
