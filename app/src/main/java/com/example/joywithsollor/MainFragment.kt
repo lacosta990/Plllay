@@ -28,9 +28,11 @@ class MainFragment : Fragment() {
     private var favButton: ImageButton? = null
     private var pinButton: ImageButton? = null
     private var lastScrubSendAt: Long = 0L
-    private var scrubPrevPos: Double = 0.0
-    private var scrubPrevPosAt: Long = 0L
     private var scrubWasInertia: Boolean = false
+    private var scrubGestureSeq: Long = 0L
+    private var scrubHeartbeatRunnable: Runnable? = null
+    private var lastVelLogAt: Long = 0L
+    private val scrubSamples = ArrayDeque<Pair<Double, Long>>()
     private var gestureStartedAt: Long = 0L
     private var gestureStartPos: Double = 0.0
     /** Последняя найденная аватарка сообщества (ВК) на странице. */
@@ -475,11 +477,14 @@ class MainFragment : Fragment() {
             barInteracting = true
             // первый scrub_target жеста отправляем сразу, без ожидания 100мс
             lastScrubSendAt = 0L
+            scrubGestureSeq++
+            scrubSamples.clear()
+            scrubSamples.add(gestureStartPos.let { (scrubberView?.position ?: 0.0) to System.currentTimeMillis() })
             gestureStartedAt = System.currentTimeMillis()
             gestureStartPos = scrubberView?.position ?: 0.0
-            scrubPrevPos = gestureStartPos
-            scrubPrevPosAt = System.currentTimeMillis()
             scrubWasInertia = false
+            SLog.d(TAG, "SCRUB start id=" + scrubGestureSeq + " pos=" + gestureStartPos)
+            startScrubHeartbeat()
             sendVideo("scrub_begin")
             targetSeekFrac = null
             view?.postOnAnimation(syncBarsRunnable)
@@ -501,15 +506,31 @@ class MainFragment : Fragment() {
                 if (inInertia != scrubWasInertia) {
                     scrubWasInertia = inInertia
                     lastScrubSendAt = 0L
+                    if (inInertia) stopScrubHeartbeat()
                 }
-                val dtSec = (nowMs - scrubPrevPosAt) / 1000.0
-                val vel: Double = if (inInertia) {
-                    scrubberView?.inertiaVelocitySecPerSec ?: 0.0
-                } else if (dtSec > 0.0) {
-                    ((time - scrubPrevPos) / dtSec).coerceIn(-40.0, 40.0)
-                } else 0.0
-                scrubPrevPos = time
-                scrubPrevPosAt = nowMs
+                // Скорость — по скользящему окну 200мс; время удержания не учитываем.
+                var vel = 0.0
+                if (inInertia) {
+                    vel = (scrubberView?.inertiaVelocitySecPerSec ?: 0.0).coerceIn(-40.0, 40.0)
+                } else {
+                    if (scrubSamples.isNotEmpty() && nowMs - scrubSamples.last().second > 250L) {
+                        scrubSamples.clear()   // был idle/удержание — baseline заново
+                    }
+                    scrubSamples.add(time to nowMs)
+                    while (scrubSamples.size > 2 && nowMs - scrubSamples.first().second > 200L) {
+                        scrubSamples.removeFirst()
+                    }
+                    if (scrubSamples.size >= 2) {
+                        val first = scrubSamples.first(); val last = scrubSamples.last()
+                        val dt = (last.second - first.second) / 1000.0
+                        if (dt > 0.0) vel = ((last.first - first.first) / dt).coerceIn(-40.0, 40.0)
+                    }
+                }
+                if (nowMs - lastVelLogAt > 300L) {
+                    lastVelLogAt = nowMs
+                    SLog.d(TAG, "SCRUB vel id=" + scrubGestureSeq + " samples=" + scrubSamples.size +
+                            " vel=" + String.format("%.2f", vel) + " inertia=" + inInertia)
+                }
                 if (nowMs - lastScrubSendAt >= 40) {
                     lastScrubSendAt = nowMs
                     val act = requireActivity() as? MainActivity
@@ -520,6 +541,9 @@ class MainFragment : Fragment() {
         }
         scrubberView?.onSeekEnd = {
             barInteracting = false
+            stopScrubHeartbeat()
+            scrubSamples.clear()
+            SLog.d(TAG, "SCRUB end id=" + scrubGestureSeq)
             run {
                 val now = System.currentTimeMillis()
                 val dur = scrubberView?.duration ?: 0.0
@@ -1394,6 +1418,23 @@ class MainFragment : Fragment() {
 
     private fun pausePreviousTab() {
         if (lastActiveTabId >= 0) sendVideo("pause")
+    }
+
+    private fun startScrubHeartbeat() {
+        stopScrubHeartbeat()
+        val r = object : Runnable {
+            override fun run() {
+                sendVideoValue("scrub_heartbeat", scrubGestureSeq.toFloat())
+                view?.postDelayed(this, 400L)
+            }
+        }
+        scrubHeartbeatRunnable = r
+        view?.postDelayed(r, 400L)
+    }
+
+    private fun stopScrubHeartbeat() {
+        scrubHeartbeatRunnable?.let { view?.removeCallbacks(it) }
+        scrubHeartbeatRunnable = null
     }
 
     private fun sendVideoValue(action: String, value: Float) {
