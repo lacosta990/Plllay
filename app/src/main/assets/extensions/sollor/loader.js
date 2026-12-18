@@ -1,4 +1,4 @@
-// loader.js — загрузка внешних скриптов + ориентация в fullscreen
+// loader.js — загрузка и инъекция page-скриптов (sollor.js, gestures.js) и CSS
 (function () {
     'use strict';
 
