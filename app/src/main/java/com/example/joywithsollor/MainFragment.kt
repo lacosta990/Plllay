@@ -867,7 +867,7 @@ class MainFragment : Fragment() {
         val dur = json.optDouble("duration", 0.0)
 
         // выбор владельца: приоритет верхнему фрейму с большой площадью видео
-        val ownerStale = now - ownerSeenAt > 2500
+        val ownerStale = now - ownerSeenAt > 4000
         if (ownerStale || (topFrame && !(ownerArea > 0.25)) || area > ownerArea + 0.05) {
             if (tabId >= 0 && (topFrame || area > 0.25 || ownerTabId < 0)) {
                 ownerTabId = tabId
@@ -897,9 +897,12 @@ class MainFragment : Fragment() {
                 val incomingDur = json.optDouble("duration", 0.0)
                 // Переключаемся, если наш элемент пустой (без длительности),
                 // а этот — настоящее видео, либо если этот играет, а наш стоит
-                if ((incomingDur > 1.0 && ownerDuration <= 1.0) || (!incomingPaused && ownerPaused)) {
+                // НЕ переключаемся только потому, что «этот играет, а наш на паузе»:
+                // на странице бывает несколько <video> (превью/реклама/основное).
+                // Меняем владельца только если у нас ещё нет нормального видео.
+                if (incomingDur > 1.0 && ownerDuration <= 1.0) {
                     allowPausedSync = true
-                allowMutedSync = true
+                    allowMutedSync = true
                     ownerVideoId = videoId
                     ownerPaused = incomingPaused
                     pendingPaused = null
