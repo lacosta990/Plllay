@@ -25,13 +25,14 @@ class MainActivity : AppCompatActivity() {
     var onVideoError: ((String) -> Unit)? = null
 
     /** Отправить команду конкретной вкладке (или активной, если tabId < 0). */
-    fun sendTabCommand(action: String, value: Float?, tabId: Long, frameId: Int = -1): Boolean {
+    fun sendTabCommand(action: String, value: Float?, tabId: Long, frameId: Int = -1, value2: Float? = null): Boolean {
         val port = sollorPort ?: return false
         return try {
             port.postMessage(JSONObject().apply {
                 put("type", "TOGGLE_VIDEO")
                 put("action", action)
                 if (value != null) put("value", value.toDouble())
+                if (value2 != null) put("value2", value2.toDouble())
                 if (tabId >= 0) put("tabId", tabId)
                 if (frameId >= 0) put("frameId", frameId)
             })

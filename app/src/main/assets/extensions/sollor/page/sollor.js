@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.56';
+window.__sollorLoaded = '11.57';
 
 
 // ============================================================
@@ -819,8 +819,14 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     const curNow = isFinite(video.currentTime) ? video.currentTime : 0;
     const lagNow = scrubCtl.target - curNow;
     const movingNow = Math.abs(scrubCtl.v) >= 0.05;
+    const slowDrag = scrubCtl.mode === 'rate' && !scrubCtl.inertia &&
+                     scrubCtl.v > 0.05 && scrubCtl.v < 1.0;
     if (scrubCtl.holdState == null) scrubCtl.holdState = false;
-    if (scrubCtl.seenMotion && !movingNow && Math.abs(lagNow) < 1.0) {
+    if (slowDrag) {
+      // Цель медленнее 1× — играем 1× короткими отрезками, чтобы не уехать.
+      if (lagNow <= 0.25) scrubCtl.holdState = true;
+      else if (lagNow > 0.6) scrubCtl.holdState = false;
+    } else if (scrubCtl.seenMotion && !movingNow && Math.abs(lagNow) < 1.0) {
       scrubCtl.holdState = true;
     } else if (movingNow || Math.abs(lagNow) > 1.2) {
       scrubCtl.holdState = false;
@@ -933,8 +939,11 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.prevAt = 0;
     scrubCtl.v = 0;
     scrubCtl.startedAt = performance.now();
+    scrubCtl.lastTargetAt = performance.now();
+    scrubCtl.endingAt = performance.now();
     scrubCtl.pPrev = video ? video.currentTime : 0;
     scrubCtl.target = scrubCtl.pPrev;
+    scrubCtl.prevTarget = scrubCtl.pPrev;
     scrubCtl.startTarget = scrubCtl.pPrev;
     scrubCtl.lastSendAt = 0;
     scrubCtl.fastSeek = video ? (typeof video.fastSeek === 'function') : false;
@@ -945,37 +954,48 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     return { ok: true, fastSeek: scrubCtl.fastSeek };
   }
 
-  function scrubTarget(frac, inertia) {
+  function scrubTarget(frac, inertia, velocity) {
     const video = scrubVideo();
     if (!video) return { ok: false };
     const dur = isFinite(video.duration) ? video.duration : 0;
     if (!dur) return { ok: false };
     const now = performance.now();
     const t = Math.max(0, Math.min(dur, Number(frac) * dur));
-    if (scrubCtl.prevAt) {
+    const prevT = (scrubCtl.prevTarget != null && isFinite(scrubCtl.prevTarget))
+      ? scrubCtl.prevTarget : scrubCtl.pPrev;
+
+    let dir = 0;
+    if (velocity != null && isFinite(velocity)) {
+      // Скорость и направление — от натива (жест/инерция), не угадываем.
+      scrubCtl.v = Math.min(40, Math.abs(Number(velocity)));
+      if (Math.abs(Number(velocity)) > 0.005) dir = Math.sign(Number(velocity));
+    } else if (scrubCtl.prevAt) {
       const dt = (now - scrubCtl.prevAt) / 1000;
       if (dt > 0 && dt < 1) {
-        const inst = Math.abs(t - scrubCtl.prevTarget) / dt;
+        const inst = Math.abs(t - prevT) / dt;
         scrubCtl.v = scrubCtl.v * 0.7 + inst * 0.3;
+        if (t > prevT + 0.005) dir = 1;
+        else if (t < prevT - 0.005) dir = -1;
       }
+    } else if (t > prevT + 0.005) dir = 1;
+    else if (t < prevT - 0.005) dir = -1;
+    if (!dir && Math.abs(t - prevT) > 0.005) dir = Math.sign(t - prevT);
+
+    // Режим — по направлению цели/жеста, а не по target vs currentTime.
+    if (dir > 0) {
+      if (scrubCtl.mode !== 'rate') { scrubCtl.mode = 'rate'; scrubCtl.inFlight = false; }
+    } else if (dir < 0) {
+      if (scrubCtl.mode !== 'seek') scrubCtl.mode = 'seek';
     }
-    const cur = isFinite(video.currentTime) ? video.currentTime : 0;
-    if (!scrubCtl.mode) {
-      if (t > cur + 0.01) { scrubCtl.mode = 'rate'; scrubCtl.inFlight = false; }
-      else if (t < cur - 0.01) scrubCtl.mode = 'seek';
-    } else if (scrubCtl.mode === 'seek' && t > cur + 0.5) {
-      // вперёд-драг, ошибочно попавший в seek: переключаемся на rate
-      scrubCtl.mode = 'rate';
-      scrubCtl.inFlight = false;
-    }
-    if (scrubCtl.prevTarget && Math.abs(t - scrubCtl.prevTarget) > 0.2) scrubCtl.seenMotion = true;
+    if (!scrubCtl.mode) scrubCtl.mode = (dir < 0) ? 'seek' : 'rate';
+
+    if (Math.abs(t - prevT) > 0.2 || Math.abs(scrubCtl.v) > 0.2) scrubCtl.seenMotion = true;
     scrubCtl.target = t;
     scrubCtl.lastTargetAt = now;
     scrubCtl.prevTarget = t;
     scrubCtl.prevAt = now;
     scrubCtl.inertia = !!inertia;
     if (!scrubCtl.active) scrubBegin();
-    // rate применяем сразу по приходу цели, а не ждём 40мс-тик
     if (scrubCtl.mode === 'rate') {
       try {
         if (scrubCtl.tick) { clearTimeout(scrubCtl.tick); scrubCtl.tick = 0; }
@@ -1026,7 +1046,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   }
 
   // Публичный вход: вызывается из content.js (расширения)
-  window.__sollorExecuteVideoCommand = function (action, value) {
+  window.__sollorExecuteVideoCommand = function (action, value, value2) {
     // Управляем только видео в фулскрине. Команды приходят broadcast'ом во
     // все фреймы, поэтому остальные просто игнорируют их.
     const ALWAYS = { fullscreen: 1, hide_player_ui: 1, show_player_ui: 1, cover_on: 1, cover_off: 1, pause: 1 };
@@ -1037,7 +1057,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     if (action === 'scrub_begin') return scrubBegin();
     if (action === 'scrub_end') return scrubEnd();
     if (action === 'scrub_target' || action === 'scrub_target_i') {
-      return scrubTarget(value, action === 'scrub_target_i');
+      return scrubTarget(value, action === 'scrub_target_i', value2);
     }
     sLog('нажато: ' + action + (value != null ? ' (' + value + ')' : ''));
     const video = findVideo();

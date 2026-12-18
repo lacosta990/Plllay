@@ -85,6 +85,8 @@ class ScrubberView @JvmOverloads constructor(
 
     /** true, пока лента докатывается по инерции. */
     val inInertia: Boolean get() = inertiaRunning
+    /** Текущая скорость инерции в секундах видео на секунду. */
+    val inertiaVelocitySecPerSec: Double get() = if (inertiaRunning) inertiaVelocity / pxPerSecond else 0.0
 
     /** Локальный плеер: перематывать и во время инерции, а не только в конце. */
     var seekDuringInertia: Boolean = false

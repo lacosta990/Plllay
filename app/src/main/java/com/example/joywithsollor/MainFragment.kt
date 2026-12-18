@@ -28,6 +28,9 @@ class MainFragment : Fragment() {
     private var favButton: ImageButton? = null
     private var pinButton: ImageButton? = null
     private var lastScrubSendAt: Long = 0L
+    private var scrubPrevPos: Double = 0.0
+    private var scrubPrevPosAt: Long = 0L
+    private var scrubWasInertia: Boolean = false
     private var gestureStartedAt: Long = 0L
     private var gestureStartPos: Double = 0.0
     /** Последняя найденная аватарка сообщества (ВК) на странице. */
@@ -474,6 +477,9 @@ class MainFragment : Fragment() {
             lastScrubSendAt = 0L
             gestureStartedAt = System.currentTimeMillis()
             gestureStartPos = scrubberView?.position ?: 0.0
+            scrubPrevPos = gestureStartPos
+            scrubPrevPosAt = System.currentTimeMillis()
+            scrubWasInertia = false
             sendVideo("scrub_begin")
             targetSeekFrac = null
             view?.postOnAnimation(syncBarsRunnable)
@@ -488,13 +494,27 @@ class MainFragment : Fragment() {
                 seekBar?.progress = frac
                 videoProgress?.progress = frac
                 pendingSeekFrac = frac
-                // Живое превью: контроллер промежуточных seek'ов в скрипте
+                // Живое превью: вперёд — rate, назад — seek. Скорость цели
+                // считаем здесь (натив), страница только исполняет.
                 val nowMs = System.currentTimeMillis()
-                if (nowMs - lastScrubSendAt >= 100) {
+                val inInertia = scrubberView?.inInertia == true
+                if (inInertia != scrubWasInertia) {
+                    scrubWasInertia = inInertia
+                    lastScrubSendAt = 0L
+                }
+                val dtSec = (nowMs - scrubPrevPosAt) / 1000.0
+                val vel: Double = if (inInertia) {
+                    scrubberView?.inertiaVelocitySecPerSec ?: 0.0
+                } else if (dtSec > 0.0) {
+                    ((time - scrubPrevPos) / dtSec).coerceIn(-40.0, 40.0)
+                } else 0.0
+                scrubPrevPos = time
+                scrubPrevPosAt = nowMs
+                if (nowMs - lastScrubSendAt >= 40) {
                     lastScrubSendAt = nowMs
                     val act = requireActivity() as? MainActivity
-                    val actName = if (scrubberView?.inInertia == true) "scrub_target_i" else "scrub_target"
-                    sendVideoValue(actName, frac.toFloat())
+                    val actName = if (inInertia) "scrub_target_i" else "scrub_target"
+                    act?.sendTabCommand(actName, frac.toFloat(), -1L, -1, vel.toFloat())
                 }
             }
         }

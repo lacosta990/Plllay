@@ -26,7 +26,7 @@ const VIDEO_ACTIONS = {
     'scrub_end': 'scrub_end'
 };
 
-const SOLLOR_VER = '11.56';
+const SOLLOR_VER = '11.57';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
@@ -50,13 +50,13 @@ function log(msg) {
     } catch (e) {}
 }
 
-function executeVideoValue(action, value) {
+function executeVideoValue(action, value, value2) {
     const pw = pageWindow();
     if (!pw || typeof pw.__sollorExecuteVideoCommand !== 'function') {
         return { ok: false, code: 'ENGINE_MISSING', error: 'нет движка' };
     }
     try {
-        const res = pw.__sollorExecuteVideoCommand(action, value);
+        const res = pw.__sollorExecuteVideoCommand(action, value, value2);
         return { ok: !!(res && res.ok), error: res && res.reason };
     } catch (e) {
         return { ok: false, code: 'CALL_THROWN', error: String(e) };
@@ -177,7 +177,7 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
         const quiet = String(message.action).indexOf('scrub_') === 0;
         if (!quiet) log('нажато: ' + message.action + (message.value != null ? ' ' + message.value : ''));
         const res = (message.value != null)
-            ? executeVideoValue(action, message.value)
+            ? executeVideoValue(action, message.value, message.value2)
             : executeVideo(action);
         if (!quiet) log((res.ok ? 'OK' : 'FAIL') + ' | ' + message.action + (res.error ? ' | ' + res.error : ''));
         sendResponse(res);
