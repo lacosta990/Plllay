@@ -1028,12 +1028,7 @@ class MainFragment : Fragment() {
         mismatchMuted = null
         logUi("fullscreen=$fs")
         sendVideo(if (fs) "hide_player_ui" else "show_player_ui")
-        // Выход из фулскрина: команду странице шлём владельцу видео, а не
-        // «активной вкладке» — иначе сайт остаётся в fullscreen, а мы уходим
-        // в портрет без интерфейса.
-        if (!fs) {
-            if (ownerTabId >= 0) sendTabCommandToOwner("fullscreen") else sendVideo("fullscreen")
-        }
+        if (!fs) sendVideo("fullscreen")
         fsEnteredAt = if (fs) System.currentTimeMillis() else 0L
         onFullscreenChanged(fs)
         applyBars()
