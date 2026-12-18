@@ -103,6 +103,19 @@ class MainActivity : AppCompatActivity() {
         trimCaches()
         val shared = sharedRuntime
         runtime = if (shared != null) shared else GeckoRuntime.create(this, settings).also { sharedRuntime = it }
+        // Нативный OrientationDelegate (как в Firefox): сайт просит
+        // screen.orientation.lock -> GeckoRuntime спрашивает приложение.
+        runtime.orientationController.setDelegate(object : org.mozilla.geckoview.OrientationController.OrientationDelegate {
+            override fun onOrientationLock(orientation: Int): org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.AllowOrDeny> {
+                SLog.d(TAG, "ORIENT_LOCK native=$orientation")
+                runOnUiThread { applyGeckoOrientation(orientation) }
+                return org.mozilla.geckoview.GeckoResult.allow()
+            }
+            override fun onOrientationUnlock() {
+                SLog.d(TAG, "ORIENT_UNLOCK native")
+                runOnUiThread { applyFullscreenOrientation("portrait") }
+            }
+        })
         registerSollorExtension()
 
         viewModel = ViewModelProvider(this).get(TabsViewModel::class.java)
