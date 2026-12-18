@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.45';
+window.__sollorLoaded = '11.46';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -3131,6 +3131,36 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       }
     } catch (e) {}
   });
+
+
+  // Диагностика ориентации: кто и когда просит screen.orientation.lock.
+  (function () {
+    try {
+      sLog('ORIENT type=' + (screen.orientation && screen.orientation.type) +
+           ' fs=' + (document.fullscreenElement && document.fullscreenElement.tagName));
+      const so = screen.orientation;
+      if (so && typeof so.lock === 'function' && !so.__sollorWrapped) {
+        so.__sollorWrapped = true;
+        const origLock = so.lock.bind(so);
+        so.lock = function (o) {
+          sLog('ORIENT lock CALLED ' + o + ' type=' + so.type);
+          try {
+            const pr = origLock(o);
+            if (pr && pr.then) pr.then(function () { sLog('ORIENT lock OK ' + o + ' type=' + so.type); },
+                                      function (e) { sLog('ORIENT lock FAIL ' + o + ' ' + e); });
+            return pr;
+          } catch (e) { sLog('ORIENT lock THROW ' + e); }
+        };
+      }
+      document.addEventListener('fullscreenchange', function () {
+        sLog('ORIENT fschange fs=' + (document.fullscreenElement && document.fullscreenElement.tagName) +
+             ' type=' + (screen.orientation && screen.orientation.type));
+        setTimeout(function () {
+          sLog('ORIENT +500ms type=' + (screen.orientation && screen.orientation.type));
+        }, 500);
+      }, true);
+    } catch (e) { sLog('ORIENT diag error ' + e); }
+  })();
 
   // Плеер начал играть — значит он есть, пытаемся привязаться сразу
   document.addEventListener('play', function () {
