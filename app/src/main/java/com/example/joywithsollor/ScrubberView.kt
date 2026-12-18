@@ -41,6 +41,7 @@ class ScrubberView @JvmOverloads constructor(
     private val syncIntervalMs = 1000L
     private val syncStaleMs = 1500L
     private val seekDebounceMs = 100L
+    private val dragSeekThrottleMs = 40L
     private val expectedToleranceSec = 0.5
     private val expectedWindowMs = 1500L
 
@@ -103,6 +104,8 @@ class ScrubberView @JvmOverloads constructor(
     private var expectedSeek: Double? = null
     private var expectedUntil = 0L
     private var seekRunnable: Runnable? = null
+    private var seekDirty = false
+    private var lastSeekEmitAt = 0L
 
     // Инерция после свайпа
     private var velocityTracker: android.view.VelocityTracker? = null
@@ -334,6 +337,9 @@ class ScrubberView @JvmOverloads constructor(
                 dragStartY = event.y
                 dragStartPos = position
                 dragTargetPos = position
+                cancelSeek()
+                lastSeekEmitAt = 0L
+                seekDirty = false
                 onSeekStart?.invoke()
                 return true
             }
@@ -402,14 +408,37 @@ class ScrubberView @JvmOverloads constructor(
     }
 
     private fun scheduleSeek() {
-        cancelSeek()
         if (seekImmediate) {
             expectedSeek = position
             expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs
             onSeek?.invoke(position)
             return
         }
+        // Throttle (leading + trailing) только для live-драга: при движении
+        // пальца нельзя отменять запланированный вызов, иначе onSeek
+        // случится только после остановки/отпускания.
+        if (dragging) {
+            seekDirty = true
+            if (seekRunnable != null) return
+            val now = SystemClock.uptimeMillis()
+            val elapsed = if (lastSeekEmitAt == 0L) dragSeekThrottleMs else now - lastSeekEmitAt
+            val delay = if (elapsed >= dragSeekThrottleMs) 0L else dragSeekThrottleMs - elapsed
+            val r = Runnable {
+                seekRunnable = null
+                seekDirty = false
+                lastSeekEmitAt = SystemClock.uptimeMillis()
+                expectedSeek = position
+                expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs
+                onSeek?.invoke(position)
+                if (seekDirty) scheduleSeek()
+            }
+            seekRunnable = r
+            postDelayed(r, delay)
+            return
+        }
+        cancelSeek()
         val r = Runnable {
+            seekRunnable = null
             expectedSeek = position
             expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs
             onSeek?.invoke(position)
@@ -421,5 +450,6 @@ class ScrubberView @JvmOverloads constructor(
     private fun cancelSeek() {
         seekRunnable?.let { removeCallbacks(it) }
         seekRunnable = null
+        seekDirty = false
     }
 }

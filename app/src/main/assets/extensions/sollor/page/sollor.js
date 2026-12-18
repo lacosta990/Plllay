@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.58';
+window.__sollorLoaded = '11.59';
 
 
 // ============================================================
@@ -715,7 +715,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     rateReq: 0, rateActual: 0, rateFrames: 0, minRate: 1, minMeasured: false,
     inertia: false, seenMotion: false, lastTargetAt: 0,
     phase: '', lastReceivedAt: 0, lastAppliedAt: 0, lastAliveAt: 0,
-    finishReason: '', speedSource: ''
+    finishReason: '', speedSource: '', awaitingSecond: false
   };
 
   function scrubBufInfo(video, target) {
@@ -834,7 +834,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     const slowDrag = scrubCtl.mode === 'rate' && !scrubCtl.inertia &&
                      scrubCtl.v > 0.05 && scrubCtl.v < 1.0;
     if (scrubCtl.holdState == null) scrubCtl.holdState = false;
-    if (slowDrag) {
+    if (scrubCtl.awaitingSecond) {
+      // первый target: скорости ещё нет — не фиксируем hold/seek
+      scrubCtl.holdState = false;
+    } else if (slowDrag) {
       // Цель медленнее 1× — играем 1× короткими отрезками, чтобы не уехать.
       if (lagNow <= 0.25) scrubCtl.holdState = true;
       else if (lagNow > 0.6) scrubCtl.holdState = false;
@@ -940,6 +943,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.lastAppliedAt = 0;
     scrubCtl.finishReason = '';
     scrubCtl.speedSource = '';
+    scrubCtl.awaitingSecond = false;
     scrubCtl.rateSetup = false;
     scrubCtl.rateReq = 0;
     scrubCtl.rateActual = 0;
@@ -975,6 +979,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   function scrubTarget(frac, inertia, velocity) {
     const recvNow = performance.now();
     scrubCtl.lastReceivedAt = recvNow;
+    const wasFirst = !scrubCtl.prevAt;
+    if (wasFirst) scrubCtl.awaitingSecond = true;
     const video = scrubVideo();
     if (!video) { sLog('scrub early: no video phase=' + (scrubCtl.phase || '?')); return { ok: false }; }
     const dur = isFinite(video.duration) ? video.duration : 0;
@@ -1017,8 +1023,11 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.prevTarget = t;
     scrubCtl.prevAt = now;
     scrubCtl.inertia = !!inertia;
-    scrubCtl.phase = inertia ? 'inertia' : 'drag';
+    if (inertia) scrubCtl.phase = 'inertia';
+    else if (scrubCtl.phase !== 'inertia') scrubCtl.phase = 'drag';
     scrubCtl.lastAppliedAt = recvNow;
+    if (!wasFirst) scrubCtl.awaitingSecond = false;
+    if (wasFirst) sLog('scrub target first phase=' + scrubCtl.phase + ' vel=' + String(scrubCtl.v).slice(0, 5));
     if (!scrubCtl.active) scrubBegin();
     if (scrubCtl.mode === 'rate') {
       try {
