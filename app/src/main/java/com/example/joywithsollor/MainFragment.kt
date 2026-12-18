@@ -535,7 +535,7 @@ class MainFragment : Fragment() {
                     lastScrubSendAt = nowMs
                     val act = requireActivity() as? MainActivity
                     val actName = if (inInertia) "scrub_target_i" else "scrub_target"
-                    act?.sendTabCommand(actName, frac.toFloat(), activeTabIdForCommands(), -1, vel.toFloat())
+                    act?.sendTabCommand(actName, frac.toFloat(), -1L, -1, vel.toFloat())
                 }
             }
         }
@@ -1039,6 +1039,7 @@ class MainFragment : Fragment() {
             // Страница могла ещё не успеть выставить document.fullscreenElement —
             // повторяем скрытие после первого кадра фулскрина.
             view?.postDelayed({ if (isPageFullscreen) sendVideo("hide_player_ui") }, 250)
+            view?.postDelayed({ if (isPageFullscreen) sendVideo("hide_player_ui") }, 700)
         }
         fsEnteredAt = if (fs) System.currentTimeMillis() else 0L
         onFullscreenChanged(fs)
@@ -1446,7 +1447,7 @@ class MainFragment : Fragment() {
 
     private fun sendVideoValue(action: String, value: Float) {
         val act = activity as? MainActivity ?: return
-        act.sendTabCommand(action, value, activeTabIdForCommands(), -1)
+        act.sendTabCommand(action, value, -1L, -1)
     }
 
     /** Выход из фулскрина на уровне Gecko (без JS). */
@@ -1758,7 +1759,7 @@ class MainFragment : Fragment() {
             }
         }
         val ok = (requireActivity() as? MainActivity)
-            ?.sendTabCommand(action, null, activeTabIdForCommands()) ?: false
+            ?.sendVideoCommand(action) ?: false
         if (!ok) SLog.w(TAG, "extension not ready: " + action)
         logUi("sendVideo $action")
     }

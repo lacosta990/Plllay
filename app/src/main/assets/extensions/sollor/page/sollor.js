@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.71';
+window.__sollorLoaded = '11.72';
 
 
 // ============================================================
@@ -1757,7 +1757,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
   function startStatePump() {
     setInterval(emitState, 400);
-    ['play', 'pause', 'seeked', 'durationchange', 'volumechange', 'loadedmetadata']
+    ['play', 'pause', 'seeked', 'durationchange', 'volumechange', 'loadedmetadata', 'fullscreenchange']
       .forEach(function (ev) { document.addEventListener(ev, emitState, true); });
     emitState();
   }

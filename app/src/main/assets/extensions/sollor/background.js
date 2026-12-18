@@ -3,6 +3,7 @@
 
 let nativePort = null;
 let activeTabId = null;
+let fullscreenTabId = null;
 
 function closeNativePort() {
     if (!nativePort) return;
@@ -35,7 +36,7 @@ function createNativePort() {
             }
 
             if (message.type === 'TOGGLE_VIDEO') {
-                const targetTab = (message.tabId != null && message.tabId >= 0) ? message.tabId : activeTabId;
+                const targetTab = (message.tabId != null && message.tabId >= 0) ? message.tabId : (fullscreenTabId != null ? fullscreenTabId : activeTabId);
                 if (targetTab == null) {
                     try { nativePort.postMessage({ type: 'VIDEO_STATE', error: 'no active tab' }); } catch (e) {}
                     return;
@@ -106,6 +107,17 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     if (message.type === 'VIDEO_INFO') {
         if (!sender || !sender.tab || sender.tab.id == null) return false;
+        try {
+            var fsState = !!(message.data && message.data.inFullscreen);
+            if (fsState) {
+                fullscreenTabId = sender.tab.id;
+            } else if (fullscreenTabId === sender.tab.id) {
+                // Даём show_player_ui при выходе успеть уйти в ту же вкладку.
+                setTimeout(function () {
+                    if (fullscreenTabId === sender.tab.id) fullscreenTabId = null;
+                }, 1500);
+            }
+        } catch (e) {}
         try {
             if (nativePort) nativePort.postMessage({
                 type: 'VIDEO_INFO',
