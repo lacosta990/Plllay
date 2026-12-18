@@ -337,25 +337,6 @@ class MainActivity : AppCompatActivity() {
                     }
                 }
             }
-            "FULLSCREEN_STATE" -> {
-                val fs = json.optBoolean("fullscreen", false)
-                SLog.d(TAG, "[DIAG] FULLSCREEN_STATE=$fs")
-                val wide = json.optBoolean("wide", false)
-                val orient = json.optString("orientation", "")
-                if (!fs) {
-                    applyFullscreenOrientation("portrait")
-                } else if (orient.isNotEmpty()) {
-                    // Единственный источник ориентации — сообщение страницы.
-                    applyFullscreenOrientation(orient)
-                } else if (json.has("wide") && wide) {
-                    // обратная совместимость для старых скриптов
-                    applyFullscreenOrientation("landscape")
-                }
-                runOnUiThread {
-                    (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment)
-                        ?.setPageFullscreen(fs)
-                }
-            }
             "VIDEO_TAP" -> {
                 runOnUiThread {
                     (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment)

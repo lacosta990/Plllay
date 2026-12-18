@@ -942,11 +942,6 @@ class MainFragment : Fragment() {
         videoProgress?.buffered =
             if (duration > 1.0) json.optDouble("bufferedFrac", 0.0).coerceIn(0.0, 1.0) else 0.0
 
-        // Resync фулскрина: порт готов только после первого состояния.
-        if (probeTries < 2) {
-            probeTries++
-            (activity as? MainActivity)?.sendTabCommand("fullscreen_state", null, tabId)
-        }
         val nowMs = System.currentTimeMillis()
         renderOverlays()
         val seekingNow = json.optBoolean("seeking", false)
@@ -1486,9 +1481,6 @@ class MainFragment : Fragment() {
         refreshPinned()
         refreshFavorites()
         if (!isPageFullscreen) sendVideo("show_player_ui")
-        // После перезапуска/возврата страница могла остаться в фулскрине,
-        // а натив состояние потерял — спрашиваем страницу.
-        (activity as? MainActivity)?.sendTabCommand("fullscreen_state", null, tab.id)
         updateBack()
     }
 
@@ -1668,10 +1660,11 @@ class MainFragment : Fragment() {
             }
 
             override fun onFullScreen(s: GeckoSession, fullScreen: Boolean) {
-                // Нативный сигнал GeckoView: не зависим от того, какое событие шлёт сайт
+                // Единственный источник истины: сигнал GeckoView.
                 view?.post {
                     setPageFullscreen(fullScreen)
-                    if (!fullScreen && isLandscape) exitFullscreenToPortrait()
+                    (requireActivity() as? MainActivity)
+                        ?.applyFullscreenOrientation(if (fullScreen) "landscape" else "portrait")
                 }
             }
 

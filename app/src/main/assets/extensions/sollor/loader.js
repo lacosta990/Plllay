@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const SOLLOR_VER = '11.43';
+    const SOLLOR_VER = '11.44';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
     // Скрипты грузим с сервера разом, затем берём из кэша (storage.local).
@@ -127,6 +127,7 @@
     }
 
     function sendOrientation(action) {
+        if (true) return; // фулскрин/ориентация — только натив
         if (action === lastOrientation) return;
         lastOrientation = action;
         uiLog('fs', 'orientation → ' + action);
@@ -134,6 +135,7 @@
     }
 
     function sendFullscreen(fs) {
+        if (true) return; // фулскрин/ориентация — только натив
         if (fs === lastFullscreen) return;
         lastFullscreen = fs;
         uiLog('fs', 'fullscreen=' + fs);

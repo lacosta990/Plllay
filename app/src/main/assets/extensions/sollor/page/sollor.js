@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.43';
+window.__sollorLoaded = '11.44';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1945,12 +1945,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   // Публичный вход: вызывается из content.js (расширения)
   window.__sollorExecuteVideoCommand = function (action, value) {
     if (action === 'fullscreen_state') {
-      const fs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
-      if (fs) {
-        document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: true, wide: fsWide(), orientation: fsWide() ? 'landscape' : 'portrait', resync: true } }));
-      }
-      sLog('fullscreen_state probe -> ' + fs);
-      return { ok: true, fullscreen: fs };
+      return { ok: true };
     }
     if (action === 'scrub_begin') return scrubBegin();
     if (action === 'scrub_end') return scrubEnd();
@@ -3153,9 +3148,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       }
     } catch (e) {}
   }
-  document.addEventListener('fullscreenchange', onFsChange, true);
-  document.addEventListener('webkitfullscreenchange', onFsChange, true);
-  document.addEventListener('mozfullscreenchange', onFsChange, true);
+  // Фулскрин и ориентация — только натив (GeckoView.onFullScreen).
 
 
   // Тап по странице в фулскрине — сообщаем приложению

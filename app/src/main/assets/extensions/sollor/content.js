@@ -33,7 +33,7 @@ const VIDEO_ACTIONS = {
     'scrub_end': 'scrub_end'
 };
 
-const SOLLOR_VER = '11.43';
+const SOLLOR_VER = '11.44';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
@@ -139,12 +139,8 @@ document.addEventListener('sollor-state', (e) => {
 });
 
 // Страница сама вышла из фулскрина — сообщаем в натив
-document.addEventListener('sollor-fullscreen', (e) => {
-    try {
-        const fs = !!(e && e.detail && e.detail.fullscreen);
-        browser.runtime.sendMessage({ type: 'FULLSCREEN_STATE', fullscreen: fs,
-            wide: !!(e && e.detail && e.detail.wide),
-            orientation: (e && e.detail && e.detail.orientation) || '' }).catch(() => {});
+// Фулскрин полностью на нативе (GeckoView.onFullScreen).
+
     } catch (err) {}
 });
 
