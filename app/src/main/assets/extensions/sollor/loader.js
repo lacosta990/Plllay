@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const SOLLOR_VER = '11.42';
+    const SOLLOR_VER = '11.43';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
     // Скрипты грузим с сервера разом, затем берём из кэша (storage.local).
@@ -214,7 +214,6 @@
         if (!fs) {
             clearTimeout(exitTimer);
             exitTimer = setTimeout(function () {
-                if (!inFullscreen()) sendOrientation('unspecified');
             }, 300);
             return;
         }
@@ -225,7 +224,7 @@
 
         const wide = video.videoWidth > video.videoHeight;
         uiLog('fs', 'видео ' + video.videoWidth + 'x' + video.videoHeight + ' → ' + (wide ? 'landscape' : 'portrait'));
-        sendOrientation(wide ? 'landscape' : 'portrait');
+        // ориентацию сообщает страница (sollor.js), не loader
     }
 
     function onFullscreenEvent() {

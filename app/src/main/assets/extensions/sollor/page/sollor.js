@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.42';
+window.__sollorLoaded = '11.43';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1947,7 +1947,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     if (action === 'fullscreen_state') {
       const fs = !!(document.fullscreenElement || document.webkitFullscreenElement || document.mozFullScreenElement);
       if (fs) {
-        document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: true, wide: fsWide(), resync: true } }));
+        document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: true, wide: fsWide(), orientation: fsWide() ? 'landscape' : 'portrait', resync: true } }));
       }
       sLog('fullscreen_state probe -> ' + fs);
       return { ok: true, fullscreen: fs };
@@ -3149,7 +3149,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       } else {
         sLog('FS_EVENT true ' + (fsEl && fsEl.tagName));
         // Вход в фулскрин: раньше событие не отправлялось вовсе
-        document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: true, wide: fsWide() } }));
+        document.dispatchEvent(new CustomEvent('sollor-fullscreen', { detail: { fullscreen: true, wide: fsWide(), orientation: fsWide() ? 'landscape' : 'portrait' } }));
       }
     } catch (e) {}
   }

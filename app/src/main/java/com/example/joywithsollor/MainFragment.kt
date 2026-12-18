@@ -462,14 +462,12 @@ class MainFragment : Fragment() {
             // ландскейп. Настоящий API для кнопки сайта обрабатывается событием.
             if (!isPageFullscreen) {
                 sendVideoWithValue("fake_fullscreen", 1f)
-                (requireActivity() as? MainActivity)?.requestedOrientation =
-                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                (requireActivity() as? MainActivity)?.applyFullscreenOrientation("landscape")
                 setPageFullscreen(true)
             } else {
                 sendVideoWithValue("fake_fullscreen", 0f)
                 setPageFullscreen(false)
-                (requireActivity() as? MainActivity)?.requestedOrientation =
-                    android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                (requireActivity() as? MainActivity)?.applyFullscreenOrientation("portrait")
             }
         }
         controlFit?.setOnClickListener {
@@ -1203,8 +1201,7 @@ class MainFragment : Fragment() {
     /** Выход из фулскрина с возвратом в портрет (если остались в ландскейпе). */
     private fun exitFullscreenToPortrait() {
         runCatching {
-            requireActivity().requestedOrientation =
-                android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            (requireActivity() as? MainActivity)?.applyFullscreenOrientation("portrait")
         }
     }
 

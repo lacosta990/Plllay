@@ -332,9 +332,8 @@ class MainActivity : AppCompatActivity() {
                 SLog.d(TAG, "[DIAG] page orientation: $action")
                 runOnUiThread {
                     when (action) {
-                        "landscape" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-                        "portrait" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                        "unspecified" -> requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                        "landscape" -> applyFullscreenOrientation("landscape")
+                        "portrait", "unspecified" -> applyFullscreenOrientation("portrait")
                     }
                 }
             }
@@ -342,14 +341,15 @@ class MainActivity : AppCompatActivity() {
                 val fs = json.optBoolean("fullscreen", false)
                 SLog.d(TAG, "[DIAG] FULLSCREEN_STATE=$fs")
                 val wide = json.optBoolean("wide", false)
+                val orient = json.optString("orientation", "")
                 if (!fs) {
-                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                    applyFullscreenOrientation("portrait")
+                } else if (orient.isNotEmpty()) {
+                    // Единственный источник ориентации — сообщение страницы.
+                    applyFullscreenOrientation(orient)
                 } else if (json.has("wide") && wide) {
-                    // Только ландскейп: портретную ориентацию в фулскрине задаёт
-                    // loader отдельным SCREEN_ORIENTATION_CONTROL (по размерам
-                    // видео). Раньше широкий FULLSCREEN_STATE с wide=false мог
-                    // перетереть ландскейп на портрет.
-                    requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                    // обратная совместимость для старых скриптов
+                    applyFullscreenOrientation("landscape")
                 }
                 runOnUiThread {
                     (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment)
@@ -447,6 +447,50 @@ class MainActivity : AppCompatActivity() {
             port.postMessage(JSONObject().apply { put("type", "RELOAD_SCRIPTS") })
             true
         } catch (e: Throwable) { sollorPort = null; false }
+    }
+
+    /** Единая точка смены ориентации в фулскрине + переворот по датчику. */
+    private var fullscreenLandscape = false
+    private var orientListener: android.view.OrientationEventListener? = null
+
+    fun applyFullscreenOrientation(orientation: String?) {
+        when (orientation) {
+            "landscape" -> {
+                fullscreenLandscape = true
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                startOrientationSensor()
+            }
+            "portrait" -> {
+                fullscreenLandscape = false
+                stopOrientationSensor()
+                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            }
+        }
+    }
+
+    private fun startOrientationSensor() {
+        if (orientListener == null) {
+            orientListener = object : android.view.OrientationEventListener(this) {
+                override fun onOrientationChanged(angle: Int) {
+                    if (!fullscreenLandscape || angle == ORIENTATION_UNKNOWN) return
+                    try {
+                        // явный запрос игнорирует замок автоповорота
+                        if (angle in 45..134) {
+                            if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE)
+                                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE
+                        } else if (angle in 226..315) {
+                            if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
+                                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                        }
+                    } catch (e: Throwable) {}
+                }
+            }
+        }
+        runCatching { orientListener?.enable() }
+    }
+
+    private fun stopOrientationSensor() {
+        runCatching { orientListener?.disable() }
     }
 
     fun createNewTab() { viewModel.createTab(null, runtime) }
