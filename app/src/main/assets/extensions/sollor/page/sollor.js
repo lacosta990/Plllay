@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.38';
+window.__sollorLoaded = '11.39';
 window.__sollorDiag = {
   version: '9.68',
   loadedAt: Date.now(),
@@ -1883,6 +1883,13 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.prevAt = now;
     scrubCtl.inertia = !!inertia;
     if (!scrubCtl.active) scrubBegin();
+    // rate применяем сразу по приходу цели, а не ждём 40мс-тик
+    if (scrubCtl.mode === 'rate') {
+      try {
+        if (scrubCtl.tick) { clearTimeout(scrubCtl.tick); scrubCtl.tick = 0; }
+        scrubTick();
+      } catch (e) {}
+    }
     return { ok: true };
   }
 

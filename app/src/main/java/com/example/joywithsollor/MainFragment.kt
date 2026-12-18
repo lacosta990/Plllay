@@ -489,6 +489,8 @@ class MainFragment : Fragment() {
         scrubberView?.seekDuringInertia = true
         scrubberView?.onSeekStart = {
             barInteracting = true
+            // первый scrub_target жеста отправляем сразу, без ожидания 100мс
+            lastScrubSendAt = 0L
             gestureStartedAt = System.currentTimeMillis()
             gestureStartPos = scrubberView?.position ?: 0.0
             (requireActivity() as? MainActivity)?.sendTabCommand("scrub_begin", null, ownerTabId)
