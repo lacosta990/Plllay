@@ -48,7 +48,6 @@ function createNativePort() {
         reconnectAttempt = 0;
         lastNativeAt = Date.now();
         if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-        startNativeHealthMonitor();
         console.log('[sollor-bg] connectNative OK');
 
         nativePort.onMessage.addListener((message) => {
