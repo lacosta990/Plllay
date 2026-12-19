@@ -111,7 +111,7 @@ class ScrubberView @JvmOverloads constructor(
     private var velocityTracker: android.view.VelocityTracker? = null
     private var inertiaRunning = false
     private var inertiaVelocity = 0f
-    private val inertiaFriction = 0.9726f      // ещё 1.5× длиннее (итого 3× от 0.92)
+    private val inertiaFriction = 0.985445f     // максимум инерции (10 с/с) ≈ 4 с
     private val inertiaStopPxPerSec = 10f
     private val inertiaMinPxPerSec = 50f
     private val inertiaMaxPxPerSec = 10f * pxPerSecond // максимум скорости инерции
