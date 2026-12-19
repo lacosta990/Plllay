@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.87';
+window.__sollorLoaded = '11.88';
 
 
 // ============================================================
@@ -1206,6 +1206,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           sLog('rate set id=' + scrubCtl.gestureId + ' phase=' + (scrubCtl.phase || '?') +
                ' want=' + setWant.toFixed(2) + ' set=' + setWant.toFixed(2) +
                ' read=' + read.toFixed(2) + ' v=' + scrubCtl.v.toFixed(2) +
+               ' src=' + (scrubCtl.speedSource || '?') +
                ' lag=' + Math.round(lag) + ' since=' + Math.round(sinceRate) + 'ms');
         } catch (e) {}
       }
@@ -1384,6 +1385,27 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     } else if (t > prevT + 0.005) dir = 1;
     else if (t < prevT - 0.005) dir = -1;
     if (!dir && Math.abs(t - prevT) > 0.005) dir = Math.sign(t - prevT);
+
+    // Стартовый fallback: первый target часто приходит с нативным v=0,
+    // хотя цель уже сместилась. Считаем скорость по смещению цели,
+    // чтобы rate применился сразу, а не через ~100мс.
+    if (!scrubCtl.motionSeen && scrubCtl.v < 0.05) {
+      try {
+        const refT = scrubCtl.prevAt || scrubCtl.startedAt || now;
+        const dtF = (now - refT) / 1000;
+        if (dtF > 0.001 && dtF < 1) {
+          const moved = Math.abs(t - prevT);
+          if (moved > 0.001) {
+            const inst = Math.min(40, moved / dtF);
+            if (inst > scrubCtl.v) {
+              scrubCtl.v = inst;
+              scrubCtl.speedSource = 'fallback-start';
+            }
+            if (!dir) dir = Math.sign(t - prevT);
+          }
+        }
+      } catch (e) {}
+    }
 
     // Режим — по направлению цели/жеста, а не по target vs currentTime.
     if (dir > 0) {
