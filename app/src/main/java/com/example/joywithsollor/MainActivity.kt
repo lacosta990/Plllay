@@ -32,6 +32,7 @@ class MainActivity : AppCompatActivity() {
                     val hb = JSONObject()
                     hb.put("type", "HEARTBEAT")
                     p.postMessage(hb)
+                    SLog.d(TAG, "PORT heartbeat")
                 }
             } catch (e: Throwable) {}
             portHeartbeatHandler.postDelayed(this, 3000L)
@@ -373,6 +374,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         when (json.optString("type")) {
+            "HEARTBEAT_ACK" -> {
+                SLog.d(TAG, "PORT heartbeat ack")
+            }
             "PING" -> {
                 try {
                     val pong = JSONObject()

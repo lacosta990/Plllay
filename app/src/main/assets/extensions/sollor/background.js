@@ -55,6 +55,11 @@ function createNativePort() {
             lastNativeAt = Date.now();
             if (!message) return;
 
+            if (message.type === 'HEARTBEAT') {
+                try { nativePort.postMessage({ type: 'HEARTBEAT_ACK' }); } catch (e) {}
+                return;
+            }
+
             if (message.type === 'TOGGLE_SCRUBBER_SIDE') {
                 browser.tabs.sendMessage(activeTabId, { type: 'TOGGLE_SIDE' })
                     .then(r => { try { nativePort.postMessage(r || { ok: true }); } catch (e) {} })
