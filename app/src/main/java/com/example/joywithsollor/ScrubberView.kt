@@ -114,13 +114,20 @@ class ScrubberView @JvmOverloads constructor(
     private val inertiaFriction = 0.92f        // затухание за 16 мс
     private val inertiaStopPxPerSec = 10f
     private val inertiaMinPxPerSec = 50f
-    private val inertiaMaxPxPerSec = 40f * pxPerSecond // максимум 40 с видео / с
-    private val maxSeekSpeedSec = 40.0                 // предел скорости скраббера
+    private val inertiaMaxPxPerSec = 40f * pxPerSecond // абсолютный максимум; цепочка ниже
+    private val dragMaxSpeedSec = 8.0                  // предел скорости target при драге
     private var dragTargetPos = 0.0
     private var lastInertiaSeekAt = 0L
     private val inertiaSeekIntervalMs = 120L
+    private var inertiaSequence = 0
+    private var inertiaInterrupted = false
 
     /** Вызывается из состояния плеера: позиция, время */
+    fun cancelExpectedSeek() {
+        expectedSeek = null
+        expectedUntil = 0L
+    }
+
     fun onPlayerPosition(sec: Double) {
         if (dragging || inertiaRunning) return
         val now = SystemClock.uptimeMillis()
@@ -161,7 +168,7 @@ class ScrubberView @JvmOverloads constructor(
 
             if (dragging) {
                 val dtSec = (if (dt <= 0L) 16L else dt.coerceAtMost(50L)) / 1000.0
-                val maxStep = maxSeekSpeedSec * dtSec
+                val maxStep = dragMaxSpeedSec * dtSec
                 if (dragTargetPos != position) {
                     position = (position + (dragTargetPos - position).coerceIn(-maxStep, maxStep))
                         .coerceIn(0.0, if (duration > 0) duration else position)
@@ -186,6 +193,8 @@ class ScrubberView @JvmOverloads constructor(
                 }
                 if (abs(inertiaVelocity) < inertiaStopPxPerSec) {
                     inertiaRunning = false
+                    inertiaSequence = 0
+                    inertiaInterrupted = false
                     expectedSeek = position
                     expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs
                     onSeek?.invoke(position)
@@ -328,6 +337,13 @@ class ScrubberView @JvmOverloads constructor(
 
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
+                val wasInertia = inertiaRunning
+                if (wasInertia) {
+                    inertiaInterrupted = true
+                } else {
+                    inertiaInterrupted = false
+                    inertiaSequence = 0
+                }
                 dragging = true
                 inertiaRunning = false
                 parent?.requestDisallowInterceptTouchEvent(true)
@@ -352,7 +368,7 @@ class ScrubberView @JvmOverloads constructor(
                 // вперёд быстрее, чем rate-режим успевает за ней.
                 val dtSec = (if (lastFrameAt == 0L) 16L else (SystemClock.uptimeMillis() - lastFrameAt))
                     .coerceIn(1L, 100L) / 1000.0
-                val maxStep = maxSeekSpeedSec * dtSec
+                val maxStep = dragMaxSpeedSec * dtSec
                 position = (position + (dragTargetPos - position).coerceIn(-maxStep, maxStep))
                     .coerceIn(0.0, duration)
                 invalidate()
@@ -368,14 +384,28 @@ class ScrubberView @JvmOverloads constructor(
                 val v = velocityTracker?.yVelocity ?: 0f
                 velocityTracker?.recycle()
                 velocityTracker = null
-                val clamped = v.coerceIn(-inertiaMaxPxPerSec, inertiaMaxPxPerSec)
+                val nextSeq = if (inertiaInterrupted && inertiaSequence > 0) inertiaSequence + 1 else 1
+                val capSec = when {
+                    nextSeq <= 1 -> 8
+                    nextSeq == 2 -> 16
+                    nextSeq == 3 -> 32
+                    else -> 40
+                }
+                val capPx = capSec * pxPerSecond
+                val clamped = v.coerceIn(-capPx, capPx)
                 if (abs(clamped) > inertiaMinPxPerSec) {
+                    inertiaSequence = nextSeq
+                    inertiaInterrupted = false
                     inertiaRunning = true
                     lastInertiaSeekAt = SystemClock.uptimeMillis()
                     inertiaVelocity = -clamped   // свайп вверх (v<0) двигает вперёд
+                    android.util.Log.d("Sollor", "SCRUB inertia seq=" + nextSeq + " cap=" + capSec)
                     lastFrameAt = 0L
                     postOnAnimation(frameCallback)
                     return true
+                } else {
+                    inertiaSequence = 0
+                    inertiaInterrupted = false
                 }
                 expectedSeek = position
                 expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs
@@ -389,6 +419,8 @@ class ScrubberView @JvmOverloads constructor(
                 if (!dragging) return false
                 dragging = false
                 inertiaRunning = false
+                inertiaSequence = 0
+                inertiaInterrupted = false
                 parent?.requestDisallowInterceptTouchEvent(false)
                 cancelSeek()
                 velocityTracker?.recycle()

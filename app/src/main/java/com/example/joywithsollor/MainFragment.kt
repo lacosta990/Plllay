@@ -474,6 +474,7 @@ class MainFragment : Fragment() {
 
         scrubberView?.seekDuringInertia = true
         scrubberView?.onSeekStart = {
+            lastScrubMode = ""
             barInteracting = true
             // первый scrub_target жеста отправляем сразу, без ожидания 100мс
             lastScrubSendAt = 0L
@@ -545,25 +546,37 @@ class MainFragment : Fragment() {
             stopScrubHeartbeat()
             scrubSamples.clear()
             SLog.d(TAG, "SCRUB end id=" + scrubGestureSeq)
+            val endPos = scrubberView?.position ?: 0.0
             run {
                 val now = System.currentTimeMillis()
                 val dur = scrubberView?.duration ?: 0.0
-                val endPos = scrubberView?.position ?: 0.0
                 val dtMs = now - gestureStartedAt
                 val deltaSec = endPos - gestureStartPos
                 val speed = if (dtMs > 0) deltaSec / (dtMs / 1000.0) else 0.0
                 SLog.d(TAG, "GESTURE dur=" + dtMs + "ms delta=" + String.format("%.1f", deltaSec) +
                         "s speed=" + String.format("%.1f", speed) + "s/s durVideo=" + String.format("%.0f", dur))
             }
-            sendVideo("scrub_end")
-            // один запрос на отпускание (и после инерции)
+            // Rate-превью: финальный seek решает page по buffered.
+            val ratePreview = lastScrubMode == "rate" ||
+                (lastScrubMode.isEmpty() && endPos > gestureStartPos)
             val frac = pendingSeekFrac
-            if (frac != null && (scrubberView?.duration ?: 0.0) > 0.0) {
-                targetSeekFrac = frac
-                targetSeekAt = System.currentTimeMillis()
-                SLog.d(TAG, "seek_frac commit=$frac")
-                (requireActivity() as? MainActivity)
-                    ?.let { sendVideoValue("seek_frac", frac.toFloat()) }
+            if (ratePreview) {
+                if (frac != null) sendVideoValue("scrub_end", frac.toFloat()) else sendVideo("scrub_end")
+                SLog.d(TAG, "rate preview end mode=" + lastScrubMode +
+                        " endPos=" + String.format("%.2f", endPos) +
+                        " frac=" + (frac?.let { String.format("%.3f", it) } ?: "-"))
+                scrubberView?.cancelExpectedSeek()
+                targetSeekFrac = null
+                targetSeekAt = 0L
+            } else {
+                sendVideo("scrub_end")
+                if (frac != null && (scrubberView?.duration ?: 0.0) > 0.0) {
+                    targetSeekFrac = frac
+                    targetSeekAt = System.currentTimeMillis()
+                    SLog.d(TAG, "seek_frac commit=$frac")
+                    (requireActivity() as? MainActivity)
+                        ?.let { sendVideoValue("seek_frac", frac.toFloat()) }
+                }
             }
             pendingSeekFrac = null
         }
@@ -936,6 +949,8 @@ class MainFragment : Fragment() {
                 " paused=" + json.optBoolean("paused", false) +
                 " muted=" + json.optBoolean("muted", false) +
                 " owner=" + ownerVideoId + "/" + ownerPaused)
+        val infoMode = json.optString("mode", "")
+        if (infoMode.isNotEmpty()) lastScrubMode = infoMode
         val orient = json.optJSONObject("orientation")
         if (orient != null) {
             val key = orient.toString()
@@ -1468,6 +1483,7 @@ class MainFragment : Fragment() {
     private var lastOrientProbeKey: String = ""
     private var orientationFallbackApplied: Boolean = false
     private var orientationSiteRequested: Boolean = false
+    private var lastScrubMode: String = ""
 
     private fun pausePreviousTab() {
         if (lastActiveTabId >= 0) sendVideo("pause")
@@ -1662,6 +1678,7 @@ class MainFragment : Fragment() {
                     lastOrientProbeKey = ""
                     orientationFallbackApplied = false
                     orientationSiteRequested = false
+                    lastScrubMode = ""
                     (activity as? MainActivity)?.setFallbackOrientationActive(false)
                     // новая страница — новый видеоэлемент
                     ownerDuration = 0.0
