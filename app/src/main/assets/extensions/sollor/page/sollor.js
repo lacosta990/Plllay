@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.01';
+window.__sollorLoaded = '12.02';
 
 
 // ============================================================
@@ -898,7 +898,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     lastOursRateChange: '', motionSeen: false, lastRateSetAt: 0, rateSetTimes: [],
     lastNonZeroVelAt: 0, holdReason: '', rateFixed: false, fixedRate: 0, firstMotionAt: 0,
     fixedAtVelocity: 0, fixedAtTarget: 0, ourSetFlag: false, curAfterSet: 0,
-    seekingCount: 0, lastSeekingAt: 0, rateSetsAtLastSeeking: 0
+    seekingCount: 0, lastSeekingAt: 0, rateSetsAtLastSeeking: 0, ctBlocked: 0
   };
 
   function scrubBufInfo(video, target) {
@@ -981,6 +981,23 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
   // Диагностика: кто меняет currentTime — сайт или внутренний механизм Gecko/MSE.
   // Наш собственный scrubSetCurrentTime помечается ourSetFlag и не логируется.
+  // VK/сайт может сам писать currentTime во время rate-инерции. Если цель
+  // уже в буфере, эти записи только провоцируют seeking/waiting — глушим их.
+  function shouldBlockExternalSeek(video) {
+    return !!(scrubCtl.active && scrubCtl.mode === 'rate' &&
+      scrubCtl.phase === 'inertia' && isTargetBuffered(video, scrubCtl.target));
+  }
+
+  function logBlockedExternalSeek(kind, value, video) {
+    scrubCtl.ctBlocked++;
+    if (scrubCtl.ctBlocked <= 5 || scrubCtl.ctBlocked % 10 === 0) {
+      sLog(kind + ' blocked external to=' + Number(value).toFixed(2) +
+           ' target=' + Number(scrubCtl.target).toFixed(2) +
+           ' buffered=' + (isTargetBuffered(video, scrubCtl.target) ? 1 : 0) +
+           ' count=' + scrubCtl.ctBlocked);
+    }
+  }
+
   function installCurrentTimeProbe(video) {
     if (!video || video.__sollorCtProbe) return;
     try {
@@ -994,6 +1011,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         enumerable: false,
         get: function () { return desc.get.call(this); },
         set: function (value) {
+          if (!scrubCtl.ourSetFlag && shouldBlockExternalSeek(this)) {
+            logBlockedExternalSeek('CT', value, this);
+            return;
+          }
           if (!scrubCtl.ourSetFlag && (scrubCtl.active || performance.now() - (scrubCtl.lastAliveAt || 0) < 2000)) {
             const st = String((new Error().stack) || '').split('\n').slice(2, 5).join(' | ');
             sLog('CT external set to=' + Number(value).toFixed(2) +
@@ -1010,6 +1031,10 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       if (typeof video.fastSeek === 'function' && !video.__sollorFastSeekProbe) {
         const origFast = video.fastSeek;
         video.fastSeek = function (value) {
+          if (!scrubCtl.inFlight && shouldBlockExternalSeek(this)) {
+            logBlockedExternalSeek('FASTSEEK', value, this);
+            return;
+          }
           if (!scrubCtl.inFlight && (scrubCtl.active || performance.now() - (scrubCtl.lastAliveAt || 0) < 2000)) {
             const st = String((new Error().stack) || '').split('\n').slice(2, 5).join(' | ');
             sLog('FASTSEEK external to=' + Number(value).toFixed(2) +
@@ -1375,6 +1400,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.lastSeekSource = '';
     scrubCtl.lastSetCurrentTimeAt = 0;
     scrubCtl.lastPauseSource = '';
+    scrubCtl.ctBlocked = 0;
     scrubCtl.motionSeen = false;
     scrubCtl.firstMotionAt = 0;
     scrubCtl.lastNonZeroVelAt = performance.now();
