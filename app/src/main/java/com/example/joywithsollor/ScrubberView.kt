@@ -121,6 +121,11 @@ class ScrubberView @JvmOverloads constructor(
     var mseInertia: Boolean = false
     private var inertiaUniform = false
     private var inertiaUniformStopAt = 0L
+    private var inertiaLate = false
+    private var inertiaLateStartAt = 0L
+    private var inertiaLateStopAt = 0L
+    private var inertiaLateDurationMs = 0L
+    private var inertiaLateV0Px = 0f
     private val dragMaxSpeedSec = 8.0                  // предел скорости target при драге
     private var dragTargetPos = 0.0
     private var lastInertiaSeekAt = 0L
@@ -167,19 +172,38 @@ class ScrubberView @JvmOverloads constructor(
     private fun startUniformMseInertia(clamped: Float, now: Long): Boolean {
         if (pxPerSecond <= 0f) return false
         val v0 = abs(clamped) / pxPerSecond
-        val stop = inertiaStopPxPerSec / pxPerSecond
-        if (v0 <= stop) return false
-        val lambda = -60.0 * Math.log(inertiaFrictionMse.toDouble())
-        val durationSec = Math.log((v0 / stop).toDouble()) / lambda
+        if (v0 <= 0f) return false
+        // VK: фиксированная скорость 9 с/с; максимальная дистанция как у 365
+        // (18 с при 9×2с), длительность масштабируется по силе броска.
+        val durationSec = 2.0 * v0 / 40.0
         if (durationSec < 0.05) return false
-        val distance = (v0 - stop) / lambda
-        val avg = distance / durationSec
         val sign = if (clamped < 0f) 1f else -1f
         inertiaUniform = true
         inertiaUniformStopAt = now + (durationSec * 1000.0).toLong()
-        inertiaVelocity = (sign * avg * pxPerSecond).toFloat()
-        android.util.Log.d("Sollor", "SCRUB inertia uniform speed=" + String.format("%.2f", avg) +
-                "s/s duration=" + String.format("%.2f", durationSec) + "s")
+        inertiaVelocity = (sign * 9.0f * pxPerSecond).toFloat()
+        android.util.Log.d("Sollor", "SCRUB inertia VK uniform speed=9.00 duration=" +
+                String.format("%.2f", durationSec) + "s")
+        return true
+    }
+
+    private fun startLateNormalInertia(clamped: Float, now: Long): Boolean {
+        if (pxPerSecond <= 0f) return false
+        val v0 = abs(clamped) / pxPerSecond
+        val stop = inertiaStopPxPerSec / pxPerSecond
+        if (v0 <= stop) return false
+        val lambda = -60.0 * Math.log(inertiaFriction.toDouble())
+        val oldT = Math.log((v0 / stop).toDouble()) / lambda
+        val durationSec = oldT * 0.5
+        if (durationSec < 0.05) return false
+        inertiaLate = true
+        inertiaLateStartAt = now
+        inertiaLateDurationMs = (durationSec * 1000.0).toLong()
+        inertiaLateStopAt = now + inertiaLateDurationMs
+        inertiaLateV0Px = -clamped
+        inertiaVelocity = -clamped
+        android.util.Log.d("Sollor", "SCRUB inertia late shelf: T=" +
+                String.format("%.2f", durationSec) + "s hold=50% p=4 v0=" +
+                String.format("%.2f", v0))
         return true
     }
 
@@ -203,11 +227,21 @@ class ScrubberView @JvmOverloads constructor(
             if (inertiaRunning && !dragging && duration > 0.0) {
                 if (dt in 1..200) {
                     val dtSec = (dt.coerceAtMost(50L)) / 1000.0
+                    if (inertiaLate) {
+                        val elapsed = (now - inertiaLateStartAt) / 1000.0
+                        val durSec = inertiaLateDurationMs / 1000.0
+                        val u = (elapsed / durSec).coerceIn(0.0, 1.0)
+                        val frac = if (u <= 0.5) 1.0 else {
+                            val s = (u - 0.5) / 0.5
+                            (1.0 - s * s * s * s).coerceAtLeast(0.0)
+                        }
+                        inertiaVelocity = (inertiaLateV0Px * frac).toFloat()
+                    }
                     position = (position + inertiaVelocity * dtSec / pxPerSecond)
                         .coerceIn(0.0, duration)
                     if (inertiaUniform) {
                         if (now >= inertiaUniformStopAt) inertiaVelocity = 0f
-                    } else {
+                    } else if (!inertiaLate) {
                         inertiaVelocity *= Math.pow((if (mseInertia) inertiaFrictionMse else inertiaFriction).toDouble(), dtSec * 60.0).toFloat()
                     }
                     invalidate()
@@ -218,10 +252,15 @@ class ScrubberView @JvmOverloads constructor(
                     }
                     // В вебе во время инерции плеер не трогаем —
                 }
-                val stopNow = if (inertiaUniform) now >= inertiaUniformStopAt else abs(inertiaVelocity) < inertiaStopPxPerSec
+                val stopNow = when {
+                    inertiaUniform -> now >= inertiaUniformStopAt
+                    inertiaLate -> now >= inertiaLateStopAt
+                    else -> abs(inertiaVelocity) < inertiaStopPxPerSec
+                }
                 if (stopNow) {
                     inertiaRunning = false
                     inertiaUniform = false
+                    inertiaLate = false
                     inertiaVelocity = 0f
                     expectedSeek = position
                     expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs
@@ -368,6 +407,7 @@ class ScrubberView @JvmOverloads constructor(
                 dragging = true
                 inertiaRunning = false
                 inertiaUniform = false
+                inertiaLate = false
                 parent?.requestDisallowInterceptTouchEvent(true)
                 velocityTracker?.recycle()
                 velocityTracker = android.view.VelocityTracker.obtain()
@@ -411,12 +451,13 @@ class ScrubberView @JvmOverloads constructor(
                 if (abs(clamped) > inertiaMinPxPerSec) {
                     val upNow = SystemClock.uptimeMillis()
                     val uniform = mseInertia && startUniformMseInertia(clamped, upNow)
-                    if (!uniform) {
+                    val late = !mseInertia && startLateNormalInertia(clamped, upNow)
+                    if (!uniform && !late) {
                         inertiaUniform = false
+                        inertiaLate = false
                         inertiaVelocity = -clamped   // свайп вверх (v<0) двигает вперёд
-                        android.util.Log.d("Sollor", "SCRUB inertia max=" + (if (mseInertia) 40 else 10) + " friction=" + (if (mseInertia) "0.92" else "0.985445"))
-                    } else {
-                        android.util.Log.d("Sollor", "SCRUB inertia VK uniform")
+                        android.util.Log.d("Sollor", "SCRUB inertia fallback decay max=" +
+                                (if (mseInertia) 40 else 10))
                     }
                     inertiaRunning = true
                     lastInertiaSeekAt = SystemClock.uptimeMillis()
@@ -437,6 +478,7 @@ class ScrubberView @JvmOverloads constructor(
                 dragging = false
                 inertiaRunning = false
                 inertiaUniform = false
+                inertiaLate = false
                 parent?.requestDisallowInterceptTouchEvent(false)
                 cancelSeek()
                 velocityTracker?.recycle()
