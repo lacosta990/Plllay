@@ -109,11 +109,16 @@ class MainActivity : AppCompatActivity() {
         runtime.orientationController.setDelegate(object : org.mozilla.geckoview.OrientationController.OrientationDelegate {
             override fun onOrientationLock(orientation: Int): org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.AllowOrDeny> {
                 SLog.d(TAG, "ORIENT_LOCK native=$orientation")
+                fallbackOrientationActive = false
                 runOnUiThread { applyGeckoOrientation(orientation) }
                 return org.mozilla.geckoview.GeckoResult.allow()
             }
             override fun onOrientationUnlock() {
-                SLog.d(TAG, "ORIENT_UNLOCK native")
+                SLog.d(TAG, "ORIENT_UNLOCK native fallback=" + fallbackOrientationActive)
+                if (fallbackOrientationActive) {
+                    SLog.d(TAG, "ORIENT_UNLOCK ignored (fallback orientation)")
+                    return
+                }
                 runOnUiThread { applyFullscreenOrientation("portrait") }
             }
         })
@@ -438,6 +443,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Единая точка смены ориентации в фулскрине + переворот по датчику. */
     private var fullscreenLandscape = false
+    private var fallbackOrientationActive = false
     private var orientListener: android.view.OrientationEventListener? = null
 
     fun applyFullscreenOrientation(orientation: String?) {
@@ -453,6 +459,10 @@ class MainActivity : AppCompatActivity() {
                 requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
             }
         }
+    }
+
+    fun setFallbackOrientationActive(active: Boolean) {
+        fallbackOrientationActive = active
     }
 
     /** Запрос ориентации от GeckoView (screen.orientation.lock на сайте). */

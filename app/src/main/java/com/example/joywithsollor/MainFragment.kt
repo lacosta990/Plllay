@@ -1052,7 +1052,9 @@ class MainFragment : Fragment() {
         val landscape = w >= h
         SLog.d(TAG, "ORIENT_FALLBACK result=" + result + " size=" + w + "x" + h +
                 " -> " + if (landscape) "landscape" else "portrait")
-        (activity as? MainActivity)?.applyFullscreenOrientation(if (landscape) "landscape" else "portrait")
+        val act = activity as? MainActivity
+        act?.setFallbackOrientationActive(true)
+        act?.applyFullscreenOrientation(if (landscape) "landscape" else "portrait")
     }
 
     fun onPageScroll(scrolling: Boolean) { /* прокрутка больше не влияет на оверлеи */ }
@@ -1660,6 +1662,7 @@ class MainFragment : Fragment() {
                     lastOrientProbeKey = ""
                     orientationFallbackApplied = false
                     orientationSiteRequested = false
+                    (activity as? MainActivity)?.setFallbackOrientationActive(false)
                     // новая страница — новый видеоэлемент
                     ownerDuration = 0.0
                     ownerVideoId = ""
@@ -1751,10 +1754,12 @@ class MainFragment : Fragment() {
                         orientationFallbackApplied = false
                         orientationSiteRequested = false
                         lastOrientProbeKey = ""
+                        act?.setFallbackOrientationActive(false)
                         act?.startFullscreenOrientationSensor()
                     } else {
                         orientationFallbackApplied = false
                         orientationSiteRequested = false
+                        act?.setFallbackOrientationActive(false)
                         act?.applyFullscreenOrientation("portrait") // жёстко портрет
                     }
                 }
