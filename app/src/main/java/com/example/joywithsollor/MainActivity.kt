@@ -22,6 +22,21 @@ class MainActivity : AppCompatActivity() {
     lateinit var viewModel: TabsViewModel
 
     private var sollorPort: WebExtension.Port? = null
+    private val portHeartbeatHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private var portHeartbeatRunning = false
+    private val portHeartbeatRunnable = object : Runnable {
+        override fun run() {
+            try {
+                val p = sollorPort
+                if (p != null) {
+                    val hb = JSONObject()
+                    hb.put("type", "HEARTBEAT")
+                    p.postMessage(hb)
+                }
+            } catch (e: Throwable) {}
+            portHeartbeatHandler.postDelayed(this, 3000L)
+        }
+    }
     var onVideoError: ((String) -> Unit)? = null
 
     /** Отправить команду конкретной вкладке (или активной, если tabId < 0). */
@@ -48,6 +63,12 @@ class MainActivity : AppCompatActivity() {
         private const val TAG = "Sollor"
         private const val EXTENSION_ID = "sollor@example.com"
         private const val EXTENSION_URI = "resource://android/assets/extensions/sollor/"
+    }
+
+    override fun onDestroy() {
+        portHeartbeatRunning = false
+        portHeartbeatHandler.removeCallbacks(portHeartbeatRunnable)
+        super.onDestroy()
     }
 
     override fun onResume() {
@@ -123,6 +144,10 @@ class MainActivity : AppCompatActivity() {
             }
         })
         registerSollorExtension()
+        if (!portHeartbeatRunning) {
+            portHeartbeatRunning = true
+            portHeartbeatHandler.postDelayed(portHeartbeatRunnable, 3000L)
+        }
 
         viewModel = ViewModelProvider(this).get(TabsViewModel::class.java)
         viewModel.initFirstTab(runtime)

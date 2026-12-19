@@ -30,15 +30,9 @@ function startNativeHealthMonitor() {
     if (healthTimer) return;
     healthTimer = setInterval(function () {
         if (!nativePort) return;
-        try {
-            nativePort.postMessage({ type: 'PING' });
-        } catch (e) {
-            console.log('[sollor-bg] native ping failed, reconnect');
-            closeNativePort();
-            scheduleNativeReconnect();
-            return;
-        }
-        if (Date.now() - lastNativeAt > 6000) {
+        // Native сам шлёт heartbeat каждые 3с; если долго тишина —
+        // порт мёртв, пересоздаём.
+        if (Date.now() - lastNativeAt > 8000) {
             console.log('[sollor-bg] native port silent, reconnect');
             closeNativePort();
             scheduleNativeReconnect();
