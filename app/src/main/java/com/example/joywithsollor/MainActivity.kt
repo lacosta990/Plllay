@@ -348,6 +348,9 @@ class MainActivity : AppCompatActivity() {
         }
 
         when (json.optString("type")) {
+            "PING" -> {
+                try { sollorPort?.postMessage(JSONObject().put("type", "PONG")) } catch (e) {}
+            }
             "VIDEO_TAP" -> {
                 runOnUiThread {
                     (supportFragmentManager.findFragmentById(R.id.fragmentContainer) as? MainFragment)

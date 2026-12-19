@@ -6,6 +6,8 @@ let activeTabId = null;
 let fullscreenTabId = null;
 let reconnectTimer = null;
 let reconnectAttempt = 0;
+let healthTimer = null;
+let lastNativeAt = 0;
 
 function closeNativePort() {
     if (!nativePort) return;
@@ -24,16 +26,39 @@ function scheduleNativeReconnect() {
     }, delay);
 }
 
+function startNativeHealthMonitor() {
+    if (healthTimer) return;
+    healthTimer = setInterval(function () {
+        if (!nativePort) return;
+        try {
+            nativePort.postMessage({ type: 'PING' });
+        } catch (e) {
+            console.log('[sollor-bg] native ping failed, reconnect');
+            closeNativePort();
+            scheduleNativeReconnect();
+            return;
+        }
+        if (Date.now() - lastNativeAt > 6000) {
+            console.log('[sollor-bg] native port silent, reconnect');
+            closeNativePort();
+            scheduleNativeReconnect();
+        }
+    }, 3000);
+}
+
 function createNativePort() {
     if (nativePort) return nativePort;   // не плодим порты на каждый PING
     try {
         const port = browser.runtime.connectNative('browser');
         nativePort = port;
         reconnectAttempt = 0;
+        lastNativeAt = Date.now();
         if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
+        startNativeHealthMonitor();
         console.log('[sollor-bg] connectNative OK');
 
         nativePort.onMessage.addListener((message) => {
+            lastNativeAt = Date.now();
             if (!message) return;
 
             if (message.type === 'TOGGLE_SCRUBBER_SIDE') {
