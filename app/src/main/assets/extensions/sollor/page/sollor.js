@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.05';
+window.__sollorLoaded = '12.06';
 
 
 // ============================================================
@@ -899,7 +899,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     lastNonZeroVelAt: 0, holdReason: '', rateFixed: false, fixedRate: 0, firstMotionAt: 0,
     fixedAtVelocity: 0, fixedAtTarget: 0, ourSetFlag: false, curAfterSet: 0,
     seekingCount: 0, lastSeekingAt: 0, rateSetsAtLastSeeking: 0, ctBlocked: 0,
-    idleRateGuardToken: 0
+    idleRateGuardToken: 0, playedAfterRate: false, resumeFallbackUsed: false,
+    resumeFallbackUntil: 0, lastCurValue: 0, lastCurAt: 0
   };
 
   function scrubBufInfo(video, target) {
@@ -1288,11 +1289,48 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       // (внешние currentTime от VK при этом блокируются).
       const isInertia = scrubCtl.phase === 'inertia';
       const rateDelta = Math.abs(want - curRate);
+      const curProbe = isFinite(video.currentTime) ? video.currentTime : 0;
+      if (Math.abs(curProbe - scrubCtl.lastCurValue) > 0.05) {
+        scrubCtl.lastCurValue = curProbe;
+        scrubCtl.lastCurAt = now;
+      }
+      // Если жест начат с паузы, после установки rate нужен повторный play().
+      if (scrubCtl.origPaused && scrubCtl.lastRateSetAt && !scrubCtl.playedAfterRate) {
+        scrubCtl.playedAfterRate = true;
+        try {
+          const pp = video.play();
+          sLog('scrub play after rate id=' + scrubCtl.gestureId + ' rate=' + video.playbackRate.toFixed(2));
+          if (pp && typeof pp.then === 'function') {
+            pp.catch(function (e) { sLog('scrub play after rate rejected: ' + (e && (e.name || e.message))); });
+          }
+        } catch (e) { sLog('scrub play after rate error: ' + e); }
+      }
+      // Если кадры не пошли — один раз возвращаем rate=1 и запускаем play,
+      // затем снова разрешаем rate.
+      if (scrubCtl.origPaused && !scrubCtl.resumeFallbackUsed && scrubCtl.lastRateSetAt &&
+          now - scrubCtl.lastCurAt > 300 && !video.paused) {
+        scrubCtl.resumeFallbackUsed = true;
+        scrubCtl.resumeFallbackUntil = now + 250;
+        scrubCtl.playedAfterRate = false;
+        try {
+          video.__sollorRateSet = true;
+          video.playbackRate = 1;
+          scrubCtl.rateReq = 1;
+          scrubCtl.lastRateSetAt = now;
+          const pp = video.play();
+          sLog('scrub picture fallback: rate=1 and play id=' + scrubCtl.gestureId +
+               ' cur=' + curProbe.toFixed(2));
+          if (pp && typeof pp.then === 'function') {
+            pp.catch(function (e) { sLog('scrub picture fallback play rejected: ' + (e && (e.name || e.message))); });
+          }
+        } catch (e) { sLog('scrub picture fallback error: ' + e); }
+      }
+      const resumeHold = now < (scrubCtl.resumeFallbackUntil || 0);
       const inertiaInterval = mseInertia ? MSE_INERTIA_RATE_UPDATE_MS : INERTIA_RATE_UPDATE_MS;
       const inertiaDeltaTrigger = !mseInertia && rateDelta >= 0.75;
       const holdForSeek = isInertia && !mseInertia && !!video.seeking;
       doSet = scrubCtl.motionSeen && Math.abs(scrubCtl.v) >= 0.05 &&
-        rateDelta >= 0.05 && !holdForSeek && (
+        rateDelta >= 0.05 && !holdForSeek && !resumeHold && (
           isInertia
             ? (!scrubCtl.lastRateSetAt || sinceRate >= inertiaInterval || inertiaDeltaTrigger)
             : (!scrubCtl.lastRateSetAt || sinceRate >= RATE_UPDATE_MS)
@@ -1410,6 +1448,11 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.lastTickAt = performance.now();
     scrubCtl.lastSpeedAt = performance.now();
     scrubCtl.lastSpeedMedia = video ? (video.currentTime || 0) : 0;
+    scrubCtl.playedAfterRate = false;
+    scrubCtl.resumeFallbackUsed = false;
+    scrubCtl.resumeFallbackUntil = 0;
+    scrubCtl.lastCurValue = video ? (video.currentTime || 0) : 0;
+    scrubCtl.lastCurAt = performance.now();
     scrubCtl.lastObservedRate = video ? (video.playbackRate || 1) : 1;
     scrubCtl.lastSeekSource = '';
     scrubCtl.lastSetCurrentTimeAt = 0;
