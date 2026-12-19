@@ -556,25 +556,28 @@ class MainFragment : Fragment() {
                 SLog.d(TAG, "GESTURE dur=" + dtMs + "ms delta=" + String.format("%.1f", deltaSec) +
                         "s speed=" + String.format("%.1f", speed) + "s/s durVideo=" + String.format("%.0f", dur))
             }
-            sendVideo("scrub_end")
-            // Rate-превью: видео — источник истины, финальный seek не делаем.
-            // Шкалы придут к фактическому currentTime; для seek-режима
-            // финальный seek остаётся (это и есть выбранная перемотка).
+            // Rate-превью: финальный seek решает page по buffered:
+            // внутри буфера — не нужен, вне буфера — нужен для старта загрузки.
             val ratePreview = lastScrubMode == "rate" ||
                 (lastScrubMode.isEmpty() && endPos > gestureStartPos)
             val frac = pendingSeekFrac
             if (ratePreview) {
-                SLog.d(TAG, "final seek skipped (rate preview) mode=" + lastScrubMode +
-                        " endPos=" + String.format("%.2f", endPos))
+                if (frac != null) sendVideoValue("scrub_end", frac.toFloat()) else sendVideo("scrub_end")
+                SLog.d(TAG, "rate preview end mode=" + lastScrubMode +
+                        " endPos=" + String.format("%.2f", endPos) +
+                        " frac=" + (frac?.let { String.format("%.3f", it) } ?: "-"))
                 scrubberView?.cancelExpectedSeek()
                 targetSeekFrac = null
                 targetSeekAt = 0L
-            } else if (frac != null && (scrubberView?.duration ?: 0.0) > 0.0) {
+            } else {
+                sendVideo("scrub_end")
+                if (frac != null && (scrubberView?.duration ?: 0.0) > 0.0) {
                 targetSeekFrac = frac
                 targetSeekAt = System.currentTimeMillis()
                 SLog.d(TAG, "seek_frac commit=$frac")
                 (requireActivity() as? MainActivity)
                     ?.let { sendVideoValue("seek_frac", frac.toFloat()) }
+                }
             }
             pendingSeekFrac = null
         }

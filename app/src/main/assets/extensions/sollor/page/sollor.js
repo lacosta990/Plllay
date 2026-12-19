@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.80';
+window.__sollorLoaded = '11.81';
 
 
 // ============================================================
@@ -1422,14 +1422,41 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     return { ok: true };
   }
 
-  function scrubEnd() {
+  function isTargetBuffered(video, target) {
+    try {
+      for (let i = 0; i < video.buffered.length; i++) {
+        if (target >= video.buffered.start(i) - 0.5 && target <= video.buffered.end(i) + 0.5) return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function scrubEnd(finalFrac) {
     if (scrubCtl.mode === 'rate') {
       // Вперёд: скорость больше не нужна — сразу останавливаемся и
       // восстанавливаем состояние; финальный seek применит натив.
       scrubCtl.ending = true;
       scrubCtl.endingAt = performance.now();
+      const videoNow = scrubVideo();
+      const durNow = videoNow && isFinite(videoNow.duration) ? videoNow.duration : 0;
+      let finalTarget = scrubCtl.target;
+      if (finalFrac != null && isFinite(Number(finalFrac)) && durNow > 0) {
+        finalTarget = Math.min(durNow - 0.2, Math.max(0, Number(finalFrac) * durNow));
+      }
+      const needFinalSeek = !!(videoNow && !isTargetBuffered(videoNow, finalTarget));
+      sLog('rate preview end target=' + finalTarget.toFixed(1) +
+           ' cur=' + (videoNow ? videoNow.currentTime.toFixed(1) : '?') +
+           ' needFinalSeek=' + needFinalSeek);
       scrubRestore();
       scrubFinish();
+      if (needFinalSeek) {
+        // Переход в небуферизированную зону: только здесь нужен seek,
+        // он запускает загрузку и промежуточные кадры (как старый финальный seek).
+        const seekFrac = (finalFrac != null && isFinite(Number(finalFrac)))
+          ? Number(finalFrac)
+          : (durNow > 0 ? finalTarget / durNow : 0);
+        try { window.__sollorExecuteVideoCommand('seek_frac', seekFrac); } catch (e) {}
+      }
       return { ok: true };
     }
     // Назад: ждём последние кадры (settle).
@@ -1489,7 +1516,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     }
     if (action === 'fullscreen' && !fsEl && window !== window.top) return { ok: false, reason: 'не top-frame' };
     if (action === 'scrub_begin') return scrubBegin(value);
-    if (action === 'scrub_end') return scrubEnd();
+    if (action === 'scrub_end') return scrubEnd(value);
     if (action === 'scrub_target' || action === 'scrub_target_i') {
       return scrubTarget(value, action === 'scrub_target_i', value2);
     }
