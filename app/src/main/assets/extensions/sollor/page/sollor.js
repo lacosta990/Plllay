@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.04';
+window.__sollorLoaded = '12.05';
 
 
 // ============================================================
@@ -898,7 +898,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     lastOursRateChange: '', motionSeen: false, lastRateSetAt: 0, rateSetTimes: [],
     lastNonZeroVelAt: 0, holdReason: '', rateFixed: false, fixedRate: 0, firstMotionAt: 0,
     fixedAtVelocity: 0, fixedAtTarget: 0, ourSetFlag: false, curAfterSet: 0,
-    seekingCount: 0, lastSeekingAt: 0, rateSetsAtLastSeeking: 0, ctBlocked: 0
+    seekingCount: 0, lastSeekingAt: 0, rateSetsAtLastSeeking: 0, ctBlocked: 0,
+    idleRateGuardToken: 0
   };
 
   function scrubBufInfo(video, target) {
@@ -1053,7 +1054,19 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     video.__sollorCntlrBound = true;
     installCurrentTimeProbe(video);
     video.addEventListener('ratechange', function () {
-      if (!scrubCtl.active) return;
+      if (!scrubCtl.active) {
+        // Вне жеста скорость должна быть 1. Если сайт/отложенное событие
+        // вернуло старый rate — возвращаем 1.
+        if (Math.abs(video.playbackRate - 1) > 0.01) {
+          if (!video.__sollorRateSet) {
+            sLog('ratechange idle force1 from=' + video.playbackRate.toFixed(2));
+            try { video.__sollorRateSet = true; video.playbackRate = 1; } catch (e) {}
+          }
+        } else {
+          video.__sollorRateSet = false;
+        }
+        return;
+      }
       const ours = !!video.__sollorRateSet;
       if (ours) { video.__sollorRateSet = false; scrubCtl.ratechangesOurs++;
         scrubCtl.lastOursRateChange = scrubCtl.lastObservedRate.toFixed(2) + '->' + video.playbackRate.toFixed(2);
@@ -1380,6 +1393,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     const video = scrubVideo();
     cancelFinalSeek();
     measureMinRate(video);
+    scrubCtl.idleRateGuardToken++;
     scrubCtl.active = true;
     scrubCtl.ending = false;
     scrubCtl.mode = '';
@@ -1599,12 +1613,33 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.rateSetup = false;
     scrubCtl.rateReq = 1;
     if (!video) return;
+    sLog('scrub restore requested: active=' + scrubCtl.active +
+         ' mode=' + (scrubCtl.mode || '?') + ' before=' + video.playbackRate.toFixed(2));
     try {
       video.__sollorRateSet = true;
       video.playbackRate = 1;
     } catch (e) {}
+    sLog('scrub restore applied: actual=' + video.playbackRate.toFixed(2));
     try { video.muted = scrubCtl.origMuted; } catch (e) {}
     if (scrubCtl.origPaused) { scrubCtl.lastPauseSource = 'our-restore'; try { video.pause(); } catch (e) {} }
+  }
+
+  function scheduleIdleRateGuard() {
+    scrubCtl.idleRateGuardToken++;
+    const token = scrubCtl.idleRateGuardToken;
+    const delays = [100, 300, 600, 1000];
+    delays.forEach(function (ms) {
+      setTimeout(function () {
+        if (token !== scrubCtl.idleRateGuardToken || scrubCtl.active) return;
+        const video = scrubVideo();
+        if (!video) return;
+        if (Math.abs(video.playbackRate - 1) > 0.01) {
+          sLog('idle rate guard at=' + ms + 'ms actual=' + video.playbackRate.toFixed(2) +
+               ' -> force 1');
+          try { video.__sollorRateSet = true; video.playbackRate = 1; } catch (e) {}
+        }
+      }, ms);
+    });
   }
 
   function scrubFinish(reason) {
@@ -1627,6 +1662,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.ending = false;
     scrubCtl.inFlight = false;
     scrubCtl.mode = '';
+    scheduleIdleRateGuard();
     try { emitState(); } catch (e) {}
   }
 
