@@ -1046,6 +1046,18 @@ class MainFragment : Fragment() {
         }
     }
 
+    /** Play/pause — из MediaSession как источник истины; page остаётся fallback. */
+    private fun applyMediaSessionPaused(paused: Boolean, source: String) {
+        val changed = videoPaused != paused
+        videoPaused = paused
+        pendingPaused = null
+        pendingPausedUntil = 0L
+        mismatchPaused = null
+        renderIcons()
+        SLog.d(TAG, "MEDIA state applied " + source + " paused=" + paused +
+                " changed=" + changed)
+    }
+
     /** Нативный MediaSession-путь: размеры видео без page-probe/порта. */
     private fun maybeApplyMediaSessionOrientation() {
         if (!isPageFullscreen || !mediaSessionFullscreen) return
@@ -1774,17 +1786,20 @@ class MainFragment : Fragment() {
 
             override fun onPlay(s: GeckoSession, mediaSession: MediaSession) {
                 SLog.d(TAG, "MEDIA_PLAY active=" + mediaSession.isActive +
-                        " iconPaused=" + videoPaused + " iconMuted=" + videoMuted)
+                        " iconPausedBefore=" + videoPaused + " iconMuted=" + videoMuted)
+                view?.post { applyMediaSessionPaused(false, "MEDIA_PLAY") }
             }
 
             override fun onPause(s: GeckoSession, mediaSession: MediaSession) {
                 SLog.d(TAG, "MEDIA_PAUSE active=" + mediaSession.isActive +
-                        " iconPaused=" + videoPaused + " iconMuted=" + videoMuted)
+                        " iconPausedBefore=" + videoPaused + " iconMuted=" + videoMuted)
+                view?.post { applyMediaSessionPaused(true, "MEDIA_PAUSE") }
             }
 
             override fun onStop(s: GeckoSession, mediaSession: MediaSession) {
                 SLog.d(TAG, "MEDIA_STOP active=" + mediaSession.isActive +
-                        " iconPaused=" + videoPaused + " iconMuted=" + videoMuted)
+                        " iconPausedBefore=" + videoPaused + " iconMuted=" + videoMuted)
+                view?.post { applyMediaSessionPaused(true, "MEDIA_STOP") }
             }
 
             override fun onPositionState(

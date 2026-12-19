@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.97';
+window.__sollorLoaded = '11.98';
 
 
 // ============================================================
@@ -1074,6 +1074,20 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     }
   }
 
+  // VK (blob/MSE) плохо переносит частые ratechange: для инерции на MSE
+  // используем крупные ступени 8/6/4/2/1 вместо плавной кривой.
+  function isMseVideo(video) {
+    try { return /^blob:/i.test(video.currentSrc || video.src || ''); } catch (e) { return false; }
+  }
+
+  function mseInertiaRate(want) {
+    if (want >= 8) return 8;
+    if (want >= 6) return 6;
+    if (want >= 4) return 4;
+    if (want >= 2) return 2;
+    return 1;
+  }
+
   function scrubTickSafe() {
     try { scrubTick(); } catch (e) {
       logOnce('scrubTick error id=' + scrubCtl.gestureId + ' name=' + (e && e.name) +
@@ -1185,6 +1199,15 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       let want = Math.max(rateFloor, Math.min(rateCap, Math.abs(scrubCtl.v)));
       if (lag < -0.5) want = 1; // перескочили — не разгоняем
       if (scrubCtl.holdState) want = 1;
+      const mseInertia = scrubCtl.phase === 'inertia' && isMseVideo(video);
+      if (mseInertia) {
+        const rawWant = want;
+        want = mseInertiaRate(rawWant);
+        if (want !== rawWant && !scrubCtl.mseStepLogged) {
+          scrubCtl.mseStepLogged = true;
+          sLog('mse inertia rate steps 8/6/4/2/1 (raw=' + rawWant.toFixed(2) + ')');
+        }
+      }
       const curRate = video.playbackRate;
       const sinceRate = scrubCtl.lastRateSetAt ? (now - scrubCtl.lastRateSetAt) : 999999;
       let doSet = false;
@@ -1216,7 +1239,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
                ' want=' + setWant.toFixed(2) + ' set=' + setWant.toFixed(2) +
                ' read=' + read.toFixed(2) + ' v=' + scrubCtl.v.toFixed(2) +
                ' src=' + (scrubCtl.speedSource || '?') +
-               ' cap=' + rateCap +
+               ' cap=' + rateCap + (mseInertia ? ' mse=1' : '') +
                ' lag=' + Math.round(lag) + ' since=' + Math.round(sinceRate) + 'ms');
         } catch (e) {}
       }
@@ -1315,6 +1338,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.lastNonZeroVelAt = performance.now();
     scrubCtl.holdReason = '';
     scrubCtl.rateFixed = false;
+    scrubCtl.mseStepLogged = false;
     scrubCtl.fixedRate = 0;
     scrubCtl.fixedAtVelocity = 0;
     scrubCtl.fixedAtTarget = 0;
