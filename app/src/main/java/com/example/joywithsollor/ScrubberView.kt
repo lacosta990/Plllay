@@ -121,11 +121,6 @@ class ScrubberView @JvmOverloads constructor(
     private val inertiaSeekIntervalMs = 120L
 
     /** Вызывается из состояния плеера: позиция, время */
-    fun cancelExpectedSeek() {
-        expectedSeek = null
-        expectedUntil = 0L
-    }
-
     fun onPlayerPosition(sec: Double) {
         if (dragging || inertiaRunning) return
         val now = SystemClock.uptimeMillis()
