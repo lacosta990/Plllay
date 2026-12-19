@@ -936,6 +936,19 @@ class MainFragment : Fragment() {
                 " paused=" + json.optBoolean("paused", false) +
                 " muted=" + json.optBoolean("muted", false) +
                 " owner=" + ownerVideoId + "/" + ownerPaused)
+        val orient = json.optJSONObject("orientation")
+        if (orient != null) {
+            val key = orient.toString()
+            if (key != lastOrientProbeKey) {
+                lastOrientProbeKey = key
+                SLog.d(TAG, "ORIENT_PROBE tab=" + tabId + " frame=" + frameId +
+                        " calls=" + orient.optInt("lockCalls", 0) +
+                        " result=" + orient.optString("result", "") +
+                        " target=" + orient.optString("lastTarget", "") +
+                        " rejected=" + orient.optString("lastRejected", "") +
+                        " size=" + orient.optInt("videoWidth", 0) + "x" + orient.optInt("videoHeight", 0))
+            }
+        }
         if (duration > 1.0 && !coverApplied && prefs.getBoolean("cover", false)) {
             coverApplied = true
             sendVideo("cover_on")
@@ -1422,6 +1435,7 @@ class MainFragment : Fragment() {
     private var ownerPaused: Boolean = true
     private var ownerDuration: Double = 0.0
     private var lastInfoAt: Long = 0L
+    private var lastOrientProbeKey: String = ""
 
     private fun pausePreviousTab() {
         if (lastActiveTabId >= 0) sendVideo("pause")
@@ -1613,6 +1627,7 @@ class MainFragment : Fragment() {
                     progressOverlay?.visibility = View.GONE
                     scrubberView?.duration = 0.0
                     lastInfoAt = 0L
+                    lastOrientProbeKey = ""
                     // новая страница — новый видеоэлемент
                     ownerDuration = 0.0
                     ownerVideoId = ""

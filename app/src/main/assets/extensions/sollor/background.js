@@ -4,6 +4,8 @@
 let nativePort = null;
 let activeTabId = null;
 let fullscreenTabId = null;
+let reconnectTimer = null;
+let reconnectAttempt = 0;
 
 function closeNativePort() {
     if (!nativePort) return;
@@ -11,11 +13,24 @@ function closeNativePort() {
     nativePort = null;
 }
 
+function scheduleNativeReconnect() {
+    if (reconnectTimer) return;
+    const delay = Math.min(5000, 500 * Math.pow(2, Math.min(reconnectAttempt, 4)));
+    reconnectAttempt++;
+    console.log('[sollor-bg] native port reconnect in ' + delay + 'ms');
+    reconnectTimer = setTimeout(function () {
+        reconnectTimer = null;
+        createNativePort();
+    }, delay);
+}
+
 function createNativePort() {
     if (nativePort) return nativePort;   // не плодим порты на каждый PING
-    closeNativePort();
     try {
-        nativePort = browser.runtime.connectNative('browser');
+        const port = browser.runtime.connectNative('browser');
+        nativePort = port;
+        reconnectAttempt = 0;
+        if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
         console.log('[sollor-bg] connectNative OK');
 
         nativePort.onMessage.addListener((message) => {
@@ -59,9 +74,15 @@ function createNativePort() {
             }
         });
 
-        nativePort.onDisconnect.addListener(() => { nativePort = null; });
+        nativePort.onDisconnect.addListener(() => {
+            if (nativePort === port) {
+                nativePort = null;
+                scheduleNativeReconnect();
+            }
+        });
     } catch (e) {
         nativePort = null;
+        scheduleNativeReconnect();
     }
     return nativePort;
 }
