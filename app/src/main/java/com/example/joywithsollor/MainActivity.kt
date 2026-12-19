@@ -349,7 +349,11 @@ class MainActivity : AppCompatActivity() {
 
         when (json.optString("type")) {
             "PING" -> {
-                try { sollorPort?.postMessage(JSONObject().put("type", "PONG")) } catch (e) {}
+                try {
+                    val pong = JSONObject()
+                    pong.put("type", "PONG")
+                    sollorPort?.postMessage(pong)
+                } catch (e: Throwable) {}
             }
             "VIDEO_TAP" -> {
                 runOnUiThread {
