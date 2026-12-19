@@ -131,6 +131,7 @@ class MainActivity : AppCompatActivity() {
         runtime.orientationController.setDelegate(object : org.mozilla.geckoview.OrientationController.OrientationDelegate {
             override fun onOrientationLock(orientation: Int): org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.AllowOrDeny> {
                 SLog.d(TAG, "ORIENT_LOCK native=$orientation")
+                lastSiteOrientationAt = System.currentTimeMillis()
                 fallbackOrientationActive = false
                 runOnUiThread { applyGeckoOrientation(orientation) }
                 return org.mozilla.geckoview.GeckoResult.allow()
@@ -480,6 +481,8 @@ class MainActivity : AppCompatActivity() {
     /** Единая точка смены ориентации в фулскрине + переворот по датчику. */
     private var fullscreenLandscape = false
     private var fallbackOrientationActive = false
+    var lastSiteOrientationAt: Long = 0L
+        private set
     private var orientListener: android.view.OrientationEventListener? = null
 
     fun applyFullscreenOrientation(orientation: String?) {
@@ -499,6 +502,10 @@ class MainActivity : AppCompatActivity() {
 
     fun setFallbackOrientationActive(active: Boolean) {
         fallbackOrientationActive = active
+    }
+
+    fun resetSiteOrientationLock() {
+        lastSiteOrientationAt = 0L
     }
 
     /** Запрос ориентации от GeckoView (screen.orientation.lock на сайте). */

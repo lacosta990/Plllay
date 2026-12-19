@@ -20,6 +20,7 @@ import android.widget.ImageButton
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
+import org.mozilla.geckoview.MediaSession
 
 class MainFragment : Fragment() {
 
@@ -1045,6 +1046,30 @@ class MainFragment : Fragment() {
         }
     }
 
+    /** Нативный MediaSession-путь: размеры видео без page-probe/порта. */
+    private fun maybeApplyMediaSessionOrientation() {
+        if (!isPageFullscreen || !mediaSessionFullscreen) return
+        if (orientationSiteRequested || orientationFallbackApplied) return
+        if (mediaSessionW <= 0 || mediaSessionH <= 0) return
+        val token = ++mediaOrientationToken
+        view?.postDelayed({
+            if (token != mediaOrientationToken || !isPageFullscreen ||
+                orientationSiteRequested || orientationFallbackApplied) return@postDelayed
+            val act = activity as? MainActivity
+            val lockAge = System.currentTimeMillis() - (act?.lastSiteOrientationAt ?: 0L)
+            if (lockAge < 800L) {
+                orientationSiteRequested = true
+                return@postDelayed
+            }
+            val landscape = mediaSessionW >= mediaSessionH
+            orientationFallbackApplied = true
+            SLog.d(TAG, "MEDIA_FALLBACK size=" + mediaSessionW + "x" + mediaSessionH +
+                    " -> " + if (landscape) "landscape" else "portrait")
+            act?.setFallbackOrientationActive(true)
+            act?.applyFullscreenOrientation(if (landscape) "landscape" else "portrait")
+        }, 250L)
+    }
+
     /** Fallback, если сайт не запросил ориентацию (как браузерный плеер). */
     private fun maybeApplyOrientationFallback(orient: org.json.JSONObject) {
         if (!isPageFullscreen || orientationSiteRequested || orientationFallbackApplied) return
@@ -1484,6 +1509,12 @@ class MainFragment : Fragment() {
     private var orientationFallbackApplied: Boolean = false
     private var orientationSiteRequested: Boolean = false
     private var lastScrubMode: String = ""
+    private var mediaSessionFullscreen: Boolean = false
+    private var mediaSessionW: Int = 0
+    private var mediaSessionH: Int = 0
+    private var mediaOrientationToken: Int = 0
+    private var lastMediaStateLogAt: Long = 0L
+    private var lastMediaMetadataLogAt: Long = 0L
 
     private fun pausePreviousTab() {
         if (lastActiveTabId >= 0) sendVideo("pause")
@@ -1679,7 +1710,12 @@ class MainFragment : Fragment() {
                     orientationFallbackApplied = false
                     orientationSiteRequested = false
                     lastScrubMode = ""
+                    mediaSessionFullscreen = false
+                    mediaSessionW = 0
+                    mediaSessionH = 0
+                    mediaOrientationToken++
                     (activity as? MainActivity)?.setFallbackOrientationActive(false)
+                    (activity as? MainActivity)?.resetSiteOrientationLock()
                     // новая страница — новый видеоэлемент
                     ownerDuration = 0.0
                     ownerVideoId = ""
@@ -1699,6 +1735,61 @@ class MainFragment : Fragment() {
                 updateBack()
             }
         }
+
+        session.setMediaSessionDelegate(object : MediaSession.Delegate {
+            override fun onFullscreen(
+                s: GeckoSession,
+                mediaSession: MediaSession,
+                fullscreen: Boolean,
+                metadata: MediaSession.ElementMetadata?
+            ) {
+                val mw = metadata?.width ?: 0L
+                val mh = metadata?.height ?: 0L
+                SLog.d(TAG, "MEDIA_FULLSCREEN fs=" + fullscreen +
+                        " w=" + mw + " h=" + mh +
+                        " dur=" + String.format("%.1f", metadata?.duration ?: 0.0) +
+                        " src=" + ((metadata?.source ?: "").take(90)))
+                view?.post {
+                    mediaSessionFullscreen = fullscreen
+                    if (fullscreen) {
+                        mediaSessionW = mw.toInt()
+                        mediaSessionH = mh.toInt()
+                        maybeApplyMediaSessionOrientation()
+                    } else {
+                        mediaSessionW = 0
+                        mediaSessionH = 0
+                        mediaOrientationToken++
+                    }
+                }
+            }
+
+            override fun onPositionState(
+                s: GeckoSession,
+                mediaSession: MediaSession,
+                state: MediaSession.PositionState
+            ) {
+                val now = System.currentTimeMillis()
+                if (now - lastMediaStateLogAt > 1500L) {
+                    lastMediaStateLogAt = now
+                    SLog.d(TAG, "MEDIA_POSITION pos=" + String.format("%.2f", state.position) +
+                            " dur=" + String.format("%.1f", state.duration) +
+                            " rate=" + String.format("%.2f", state.playbackRate) +
+                            " active=" + mediaSession.isActive)
+                }
+            }
+
+            override fun onMetadata(
+                s: GeckoSession,
+                mediaSession: MediaSession,
+                metadata: MediaSession.Metadata
+            ) {
+                val now = System.currentTimeMillis()
+                if (now - lastMediaMetadataLogAt > 3000L) {
+                    lastMediaMetadataLogAt = now
+                    SLog.d(TAG, "MEDIA_METADATA title=" + metadata.title + " artist=" + metadata.artist)
+                }
+            }
+        })
 
         session.contentDelegate = object : GeckoSession.ContentDelegate {
             override fun onCrash(s: GeckoSession) {
