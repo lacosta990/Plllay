@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.99';
+window.__sollorLoaded = '12.00';
 
 
 // ============================================================
@@ -979,9 +979,54 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     }
   }
 
+  // Диагностика: кто меняет currentTime — сайт или внутренний механизм Gecko/MSE.
+  // Наш собственный scrubSetCurrentTime помечается ourSetFlag и не логируется.
+  function installCurrentTimeProbe(video) {
+    if (!video || video.__sollorCtProbe) return;
+    try {
+      let desc = null;
+      for (let p = Object.getPrototypeOf(video); p && !desc; p = Object.getPrototypeOf(p)) {
+        desc = Object.getOwnPropertyDescriptor(p, 'currentTime');
+      }
+      if (!desc || typeof desc.get !== 'function' || typeof desc.set !== 'function') return;
+      Object.defineProperty(video, 'currentTime', {
+        configurable: true,
+        enumerable: false,
+        get: function () { return desc.get.call(this); },
+        set: function (value) {
+          if (!scrubCtl.ourSetFlag && (scrubCtl.active || performance.now() - (scrubCtl.lastAliveAt || 0) < 2000)) {
+            const st = String((new Error().stack) || '').split('\n').slice(2, 5).join(' | ');
+            sLog('CT external set to=' + Number(value).toFixed(2) +
+                 ' active=' + scrubCtl.active + ' mode=' + (scrubCtl.mode || '?') +
+                 ' phase=' + (scrubCtl.phase || '?') + ' inFlight=' + scrubCtl.inFlight +
+                 ' stack=' + st.slice(0, 240));
+          }
+          desc.set.call(this, value);
+        }
+      });
+      video.__sollorCtProbe = true;
+    } catch (e) {}
+    try {
+      if (typeof video.fastSeek === 'function' && !video.__sollorFastSeekProbe) {
+        const origFast = video.fastSeek;
+        video.fastSeek = function (value) {
+          if (!scrubCtl.inFlight && (scrubCtl.active || performance.now() - (scrubCtl.lastAliveAt || 0) < 2000)) {
+            const st = String((new Error().stack) || '').split('\n').slice(2, 5).join(' | ');
+            sLog('FASTSEEK external to=' + Number(value).toFixed(2) +
+                 ' active=' + scrubCtl.active + ' mode=' + (scrubCtl.mode || '?') +
+                 ' phase=' + (scrubCtl.phase || '?') + ' stack=' + st.slice(0, 240));
+          }
+          return origFast.call(this, value);
+        };
+        video.__sollorFastSeekProbe = true;
+      }
+    } catch (e) {}
+  }
+
   function scrubBind(video) {
     if (video.__sollorCntlrBound) return;
     video.__sollorCntlrBound = true;
+    installCurrentTimeProbe(video);
     video.addEventListener('ratechange', function () {
       if (!scrubCtl.active) return;
       const ours = !!video.__sollorRateSet;
@@ -1194,7 +1239,16 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       const mseInertia = scrubCtl.phase === 'inertia' && isMseVideo(video);
       if (mseInertia && !scrubCtl.mseCadenceLogged) {
         scrubCtl.mseCadenceLogged = true;
-        sLog('mse inertia cadence=' + MSE_INERTIA_RATE_UPDATE_MS + 'ms');
+        sLog('mse inertia one-rate lock');
+      }
+      if (mseInertia) {
+        if (!scrubCtl.mseInertiaLocked) {
+          scrubCtl.mseInertiaLocked = true;
+          scrubCtl.mseInertiaRate = want;
+          sLog('mse inertia rate locked=' + want.toFixed(2));
+        } else {
+          want = scrubCtl.mseInertiaRate;
+        }
       }
       const curRate = video.playbackRate;
       const sinceRate = scrubCtl.lastRateSetAt ? (now - scrubCtl.lastRateSetAt) : 999999;
@@ -1336,6 +1390,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.rateFixed = false;
     scrubCtl.mseStepLogged = false;
     scrubCtl.mseCadenceLogged = false;
+    scrubCtl.mseInertiaLocked = false;
+    scrubCtl.mseInertiaRate = 0;
     scrubCtl.rateHoldSeekingLogged = false;
     scrubCtl.fixedRate = 0;
     scrubCtl.fixedAtVelocity = 0;
