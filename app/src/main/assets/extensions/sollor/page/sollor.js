@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.88';
+window.__sollorLoaded = '11.89';
 
 
 // ============================================================
@@ -157,6 +157,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         if (!fe) {
           probe.result = 'exit';
           oLog('fullscreen false');
+          try { setPlayerUiHidden(false); restoreGenericOverlays(); restoreHardHidden(); } catch (e) {}
           return;
         }
         var before = probe.lockCalls;
@@ -295,6 +296,13 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         if (!hideUiTimer) {
           hideUiTimer = setInterval(function () {
             if (!hiddenUiStyle) { clearInterval(hideUiTimer); hideUiTimer = null; return; }
+            if (!document.fullscreenElement && !document.webkitFullscreenElement) {
+              setPlayerUiHidden(false);
+              restoreGenericOverlays();
+              restoreHardHidden();
+              sLog('hide ui auto-restored (not fullscreen)');
+              return;
+            }
             hideGenericOverlays();
             const roots = collectShadowRoots();
             for (let i = 0; i < roots.length; i++) {
