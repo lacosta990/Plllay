@@ -949,6 +949,9 @@ class MainFragment : Fragment() {
                         " size=" + orient.optInt("videoWidth", 0) + "x" + orient.optInt("videoHeight", 0))
             }
         }
+        if (orient != null) {
+            maybeApplyOrientationFallback(orient)
+        }
         if (duration > 1.0 && !coverApplied && prefs.getBoolean("cover", false)) {
             coverApplied = true
             sendVideo("cover_on")
@@ -1025,6 +1028,31 @@ class MainFragment : Fragment() {
             renderOverlays()
             return
         }
+    }
+
+    /** Fallback, если сайт не запросил ориентацию (как браузерный плеер). */
+    private fun maybeApplyOrientationFallback(orient: org.json.JSONObject) {
+        if (!isPageFullscreen || orientationSiteRequested || orientationFallbackApplied) return
+        val result = orient.optString("result", "")
+        val accepted = orient.optInt("accepted", 0)
+        val rejected = orient.optInt("rejected", 0)
+        val lastResult = orient.optString("lastResult", "")
+        val siteRequest = result == "site" &&
+            (accepted > 0 || (rejected == 0 && lastResult != "rejected"))
+        if (siteRequest) {
+            orientationSiteRequested = true
+            return
+        }
+        val rejectedOnly = result == "site" && accepted == 0 && (rejected > 0 || lastResult == "rejected")
+        if (result != "none" && !rejectedOnly) return
+        val w = orient.optInt("videoWidth", 0)
+        val h = orient.optInt("videoHeight", 0)
+        if (w <= 0 || h <= 0) return
+        orientationFallbackApplied = true
+        val landscape = w >= h
+        SLog.d(TAG, "ORIENT_FALLBACK result=" + result + " size=" + w + "x" + h +
+                " -> " + if (landscape) "landscape" else "portrait")
+        (activity as? MainActivity)?.applyFullscreenOrientation(if (landscape) "landscape" else "portrait")
     }
 
     fun onPageScroll(scrolling: Boolean) { /* прокрутка больше не влияет на оверлеи */ }
@@ -1436,6 +1464,8 @@ class MainFragment : Fragment() {
     private var ownerDuration: Double = 0.0
     private var lastInfoAt: Long = 0L
     private var lastOrientProbeKey: String = ""
+    private var orientationFallbackApplied: Boolean = false
+    private var orientationSiteRequested: Boolean = false
 
     private fun pausePreviousTab() {
         if (lastActiveTabId >= 0) sendVideo("pause")
@@ -1628,6 +1658,8 @@ class MainFragment : Fragment() {
                     scrubberView?.duration = 0.0
                     lastInfoAt = 0L
                     lastOrientProbeKey = ""
+                    orientationFallbackApplied = false
+                    orientationSiteRequested = false
                     // новая страница — новый видеоэлемент
                     ownerDuration = 0.0
                     ownerVideoId = ""
@@ -1715,8 +1747,16 @@ class MainFragment : Fragment() {
                 view?.post {
                     setPageFullscreen(fullScreen)
                     val act = requireActivity() as? MainActivity
-                    if (fullScreen) act?.startFullscreenOrientationSensor()
-                    else act?.applyFullscreenOrientation("portrait") // жёстко портрет
+                    if (fullScreen) {
+                        orientationFallbackApplied = false
+                        orientationSiteRequested = false
+                        lastOrientProbeKey = ""
+                        act?.startFullscreenOrientationSensor()
+                    } else {
+                        orientationFallbackApplied = false
+                        orientationSiteRequested = false
+                        act?.applyFullscreenOrientation("portrait") // жёстко портрет
+                    }
                 }
             }
 

@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.77';
+window.__sollorLoaded = '11.78';
 
 
 // ============================================================
@@ -64,7 +64,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       if (window.__sollorOrientProbeInstalled) return;
       window.__sollorOrientProbeInstalled = true;
       var probe = window.__sollorOrientProbe = {
-        lockCalls: 0, calls: [], lastTarget: '', lastResult: '', lastRejected: '',
+        lockCalls: 0, accepted: 0, rejected: 0, calls: [], lastTarget: '', lastResult: '', lastRejected: '',
         fullscreen: false, videoW: 0, videoH: 0, result: '', timer: 0, seq: 0
       };
       function oLog(msg) { try { sLog('ORIENT ' + msg); } catch (e) {} }
@@ -93,9 +93,11 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         try {
           if (p && typeof p.then === 'function') {
             p.then(function () {
+              probe.accepted++;
               probe.lastResult = 'ok';
               oLog('lock result ok target=' + target);
             }, function (e) {
+              probe.rejected++;
               probe.lastResult = 'rejected';
               probe.lastRejected = String((e && (e.name || e.message)) || e);
               oLog('lock result rejected target=' + target + ' err=' + probe.lastRejected);
@@ -172,6 +174,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
                ' newLockCalls=' + (probe.lockCalls - before) +
                ' video=' + probe.videoW + 'x' + probe.videoH +
                ' target=' + (probe.lastTarget || '-'));
+          try { emitState(); } catch (e) {}
         }, 300);
       }
       document.addEventListener('fullscreenchange', onFullscreen, true);
@@ -1874,8 +1877,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           var p = window.__sollorOrientProbe;
           if (!p) return null;
           return {
-            lockCalls: p.lockCalls, lastTarget: p.lastTarget,
-            lastResult: p.lastResult, lastRejected: p.lastRejected,
+            lockCalls: p.lockCalls, accepted: p.accepted, rejected: p.rejected,
+            lastTarget: p.lastTarget, lastResult: p.lastResult, lastRejected: p.lastRejected,
             result: p.result, videoWidth: p.videoW, videoHeight: p.videoH
           };
         })(),
