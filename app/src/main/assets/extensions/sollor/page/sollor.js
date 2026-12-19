@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.03';
+window.__sollorLoaded = '12.04';
 
 
 // ============================================================
@@ -1597,8 +1597,12 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     if (!scrubCtl.rateSetup) return;
     const video = scrubVideo();
     scrubCtl.rateSetup = false;
+    scrubCtl.rateReq = 1;
     if (!video) return;
-    try { video.playbackRate = 1; } catch (e) {}
+    try {
+      video.__sollorRateSet = true;
+      video.playbackRate = 1;
+    } catch (e) {}
     try { video.muted = scrubCtl.origMuted; } catch (e) {}
     if (scrubCtl.origPaused) { scrubCtl.lastPauseSource = 'our-restore'; try { video.pause(); } catch (e) {} }
   }
@@ -1606,6 +1610,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   function scrubFinish(reason) {
     scrubCtl.finishReason = reason || 'end';
     const finishMode = scrubCtl.mode || 'seek';
+    scrubCtl.mode = '';
     scrubRestore();
     if (scrubCtl.tick) { clearTimeout(scrubCtl.tick); scrubCtl.tick = 0; }
     const deltaSec = scrubCtl.target - scrubCtl.startTarget;
