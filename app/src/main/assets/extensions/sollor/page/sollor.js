@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.79';
+window.__sollorLoaded = '11.80';
 
 
 // ============================================================
@@ -1450,12 +1450,13 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
 
   function scrubFinish(reason) {
     scrubCtl.finishReason = reason || 'end';
+    const finishMode = scrubCtl.mode || 'seek';
     scrubRestore();
     if (scrubCtl.tick) { clearTimeout(scrubCtl.tick); scrubCtl.tick = 0; }
     const deltaSec = scrubCtl.target - scrubCtl.startTarget;
     sLog('scrub end id=' + scrubCtl.gestureId + ': frames=' + scrubCtl.frames + ' sends=' + scrubCtl.sends +
          ' latency=' + Math.round(scrubCtl.latency) + ' v=' + Math.round(scrubCtl.v) +
-         ' delta=' + deltaSec.toFixed(1) + 's mode=' + (scrubCtl.mode || 'seek') +
+         ' delta=' + deltaSec.toFixed(1) + 's mode=' + finishMode +
          ' rate=' + scrubCtl.rateActual.toFixed(1) + ' rateFrames=' + scrubCtl.rateFrames +
          ' phase=' + (scrubCtl.phase || '?') + ' src=' + (scrubCtl.speedSource || '?') +
          ' reason=' + scrubCtl.finishReason +
@@ -1465,6 +1466,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.active = false;
     scrubCtl.ending = false;
     scrubCtl.inFlight = false;
+    scrubCtl.mode = '';
+    try { emitState(); } catch (e) {}
   }
 
   // Публичный вход: вызывается из content.js (расширения)
@@ -1871,6 +1874,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         buffering: v.readyState < 3,
         seeking: !!v.seeking,
         inFullscreen: !!fsV,
+        mode: scrubCtl.mode || '',
         videoWidth: Number(v.videoWidth) || 0,
         videoHeight: Number(v.videoHeight) || 0,
         orientation: (function () {
