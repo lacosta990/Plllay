@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.93';
+window.__sollorLoaded = '11.94';
 
 
 // ============================================================
@@ -1421,7 +1421,13 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     if (dir > 0) {
       if (scrubCtl.mode !== 'rate') { scrubCtl.mode = 'rate'; scrubCtl.inFlight = false; }
     } else if (dir < 0) {
-      if (scrubCtl.mode !== 'seek') scrubCtl.mode = 'seek';
+      if (scrubCtl.mode !== 'seek') {
+        if (scrubCtl.mode === 'rate' || scrubCtl.rateSetup) {
+          scrubRestore();
+          sLog('rate -> seek: playbackRate restored to 1');
+        }
+        scrubCtl.mode = 'seek';
+      }
     }
     if (!scrubCtl.mode) scrubCtl.mode = (dir < 0) ? 'seek' : 'rate';
 
