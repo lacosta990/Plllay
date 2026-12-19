@@ -952,6 +952,7 @@ class MainFragment : Fragment() {
                 " owner=" + ownerVideoId + "/" + ownerPaused)
         val infoMode = json.optString("mode", "")
         if (infoMode.isNotEmpty()) lastScrubMode = infoMode
+        scrubberView?.mseInertia = json.optBoolean("mse", false) || videoId.startsWith("blob:")
         val orient = json.optJSONObject("orientation")
         if (orient != null) {
             val key = orient.toString()
@@ -1722,6 +1723,7 @@ class MainFragment : Fragment() {
                     orientationFallbackApplied = false
                     orientationSiteRequested = false
                     lastScrubMode = ""
+                    scrubberView?.mseInertia = false
                     mediaSessionFullscreen = false
                     mediaSessionW = 0
                     mediaSessionH = 0

@@ -111,10 +111,14 @@ class ScrubberView @JvmOverloads constructor(
     private var velocityTracker: android.view.VelocityTracker? = null
     private var inertiaRunning = false
     private var inertiaVelocity = 0f
-    private val inertiaFriction = 0.985445f     // максимум инерции (10 с/с) ≈ 4 с
+    private val inertiaFriction = 0.985445f     // обычный профиль: 10 с/с ≈ 4 с
+    private val inertiaFrictionMse = 0.92f      // VK/MSE: исходное затухание
     private val inertiaStopPxPerSec = 10f
     private val inertiaMinPxPerSec = 50f
-    private val inertiaMaxPxPerSec = 10f * pxPerSecond // максимум скорости инерции
+    private val inertiaMaxPxPerSec = 10f * pxPerSecond
+    private val inertiaMaxMsePxPerSec = 40f * pxPerSecond
+    /** VK/MSE: исходная скорость 40 и затухание 0.92. */
+    var mseInertia: Boolean = false
     private val dragMaxSpeedSec = 8.0                  // предел скорости target при драге
     private var dragTargetPos = 0.0
     private var lastInertiaSeekAt = 0L
@@ -180,7 +184,7 @@ class ScrubberView @JvmOverloads constructor(
                     val dtSec = (dt.coerceAtMost(50L)) / 1000.0
                     position = (position + inertiaVelocity * dtSec / pxPerSecond)
                         .coerceIn(0.0, duration)
-                    inertiaVelocity *= Math.pow(inertiaFriction.toDouble(), dtSec * 60.0).toFloat()
+                    inertiaVelocity *= Math.pow((if (mseInertia) inertiaFrictionMse else inertiaFriction).toDouble(), dtSec * 60.0).toFloat()
                     invalidate()
                     if (seekDuringInertia) {
                         expectedSeek = position
@@ -373,12 +377,13 @@ class ScrubberView @JvmOverloads constructor(
                 val v = velocityTracker?.yVelocity ?: 0f
                 velocityTracker?.recycle()
                 velocityTracker = null
-                val clamped = v.coerceIn(-inertiaMaxPxPerSec, inertiaMaxPxPerSec)
+                val maxInertia = if (mseInertia) inertiaMaxMsePxPerSec else inertiaMaxPxPerSec
+                val clamped = v.coerceIn(-maxInertia, maxInertia)
                 if (abs(clamped) > inertiaMinPxPerSec) {
                     inertiaRunning = true
                     lastInertiaSeekAt = SystemClock.uptimeMillis()
                     inertiaVelocity = -clamped   // свайп вверх (v<0) двигает вперёд
-                    android.util.Log.d("Sollor", "SCRUB inertia max=10")
+                    android.util.Log.d("Sollor", "SCRUB inertia max=" + (if (mseInertia) 40 else 10) + " friction=" + (if (mseInertia) "0.92" else "0.985445"))
                     lastFrameAt = 0L
                     postOnAnimation(frameCallback)
                     return true

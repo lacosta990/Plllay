@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.00';
+window.__sollorLoaded = '12.01';
 
 
 // ============================================================
@@ -32,7 +32,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   // ===== КОНСТАНТЫ =====
   var RATE_UPDATE_MS = 100;      // drag: не чаще 100мс (было 200)
   var INERTIA_RATE_UPDATE_MS = 50; // inertia: 50мс или дельта 0.75 (было 100)
-  var MSE_INERTIA_RATE_UPDATE_MS = 250; // VK/MSE: реже ratechange
+  var MSE_INERTIA_RATE_UPDATE_MS = 100; // VK/MSE: исходное затухание 100мс
   const END_GAP = 0.15;
   const PX_PER_SECOND = 12;
   const TOOLTIP_HIDE_DELAY = 300;
@@ -1232,23 +1232,15 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       const canSlow = scrubCtl.phase === 'drag' && scrubCtl.motionSeen &&
         scrubCtl.firstMotionAt && (now - scrubCtl.firstMotionAt >= 200);
       const rateFloor = canSlow ? 0.25 : 1;
-      const rateCap = scrubCtl.phase === 'drag' ? 8 : 10;
+      const mseNow = isMseVideo(video);
+      const rateCap = scrubCtl.phase === 'drag' ? 8 : (mseNow ? 40 : 10);
       let want = Math.max(rateFloor, Math.min(rateCap, Math.abs(scrubCtl.v)));
       if (lag < -0.5) want = 1; // перескочили — не разгоняем
       if (scrubCtl.holdState) want = 1;
-      const mseInertia = scrubCtl.phase === 'inertia' && isMseVideo(video);
+      const mseInertia = scrubCtl.phase === 'inertia' && mseNow;
       if (mseInertia && !scrubCtl.mseCadenceLogged) {
         scrubCtl.mseCadenceLogged = true;
-        sLog('mse inertia one-rate lock');
-      }
-      if (mseInertia) {
-        if (!scrubCtl.mseInertiaLocked) {
-          scrubCtl.mseInertiaLocked = true;
-          scrubCtl.mseInertiaRate = want;
-          sLog('mse inertia rate locked=' + want.toFixed(2));
-        } else {
-          want = scrubCtl.mseInertiaRate;
-        }
+        sLog('mse inertia legacy: max=40 friction=0.92 rateStep=' + MSE_INERTIA_RATE_UPDATE_MS + 'ms');
       }
       const curRate = video.playbackRate;
       const sinceRate = scrubCtl.lastRateSetAt ? (now - scrubCtl.lastRateSetAt) : 999999;
@@ -1260,7 +1252,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       const rateDelta = Math.abs(want - curRate);
       const inertiaInterval = mseInertia ? MSE_INERTIA_RATE_UPDATE_MS : INERTIA_RATE_UPDATE_MS;
       const inertiaDeltaTrigger = !mseInertia && rateDelta >= 0.75;
-      const holdForSeek = isInertia && !!video.seeking;
+      const holdForSeek = isInertia && !mseInertia && !!video.seeking;
       doSet = scrubCtl.motionSeen && Math.abs(scrubCtl.v) >= 0.05 &&
         rateDelta >= 0.05 && !holdForSeek && (
           isInertia
@@ -1390,8 +1382,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.rateFixed = false;
     scrubCtl.mseStepLogged = false;
     scrubCtl.mseCadenceLogged = false;
-    scrubCtl.mseInertiaLocked = false;
-    scrubCtl.mseInertiaRate = 0;
     scrubCtl.rateHoldSeekingLogged = false;
     scrubCtl.fixedRate = 0;
     scrubCtl.fixedAtVelocity = 0;
@@ -2014,6 +2004,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         seeking: !!v.seeking,
         inFullscreen: !!fsV,
         mode: scrubCtl.mode || '',
+        mse: isMseVideo(v),
         videoWidth: Number(v.videoWidth) || 0,
         videoHeight: Number(v.videoHeight) || 0,
         orientation: (function () {
