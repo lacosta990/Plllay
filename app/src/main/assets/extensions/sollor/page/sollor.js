@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.98';
+window.__sollorLoaded = '11.99';
 
 
 // ============================================================
@@ -32,6 +32,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
   // ===== КОНСТАНТЫ =====
   var RATE_UPDATE_MS = 100;      // drag: не чаще 100мс (было 200)
   var INERTIA_RATE_UPDATE_MS = 50; // inertia: 50мс или дельта 0.75 (было 100)
+  var MSE_INERTIA_RATE_UPDATE_MS = 250; // VK/MSE: реже ratechange
   const END_GAP = 0.15;
   const PX_PER_SECOND = 12;
   const TOOLTIP_HIDE_DELAY = 300;
@@ -1074,18 +1075,9 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     }
   }
 
-  // VK (blob/MSE) плохо переносит частые ratechange: для инерции на MSE
-  // используем крупные ступени 8/6/4/2/1 вместо плавной кривой.
+  // VK (blob/MSE) плохо переносит частые ratechange.
   function isMseVideo(video) {
     try { return /^blob:/i.test(video.currentSrc || video.src || ''); } catch (e) { return false; }
-  }
-
-  function mseInertiaRate(want) {
-    if (want >= 8) return 8;
-    if (want >= 6) return 6;
-    if (want >= 4) return 4;
-    if (want >= 2) return 2;
-    return 1;
   }
 
   function scrubTickSafe() {
@@ -1200,13 +1192,9 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       if (lag < -0.5) want = 1; // перескочили — не разгоняем
       if (scrubCtl.holdState) want = 1;
       const mseInertia = scrubCtl.phase === 'inertia' && isMseVideo(video);
-      if (mseInertia) {
-        const rawWant = want;
-        want = mseInertiaRate(rawWant);
-        if (want !== rawWant && !scrubCtl.mseStepLogged) {
-          scrubCtl.mseStepLogged = true;
-          sLog('mse inertia rate steps 8/6/4/2/1 (raw=' + rawWant.toFixed(2) + ')');
-        }
+      if (mseInertia && !scrubCtl.mseCadenceLogged) {
+        scrubCtl.mseCadenceLogged = true;
+        sLog('mse inertia cadence=' + MSE_INERTIA_RATE_UPDATE_MS + 'ms');
       }
       const curRate = video.playbackRate;
       const sinceRate = scrubCtl.lastRateSetAt ? (now - scrubCtl.lastRateSetAt) : 999999;
@@ -1216,12 +1204,20 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       // (внешние currentTime от VK при этом блокируются).
       const isInertia = scrubCtl.phase === 'inertia';
       const rateDelta = Math.abs(want - curRate);
+      const inertiaInterval = mseInertia ? MSE_INERTIA_RATE_UPDATE_MS : INERTIA_RATE_UPDATE_MS;
+      const inertiaDeltaTrigger = !mseInertia && rateDelta >= 0.75;
+      const holdForSeek = isInertia && !!video.seeking;
       doSet = scrubCtl.motionSeen && Math.abs(scrubCtl.v) >= 0.05 &&
-        rateDelta >= 0.05 && (
+        rateDelta >= 0.05 && !holdForSeek && (
           isInertia
-            ? (!scrubCtl.lastRateSetAt || sinceRate >= INERTIA_RATE_UPDATE_MS || rateDelta >= 0.75)
+            ? (!scrubCtl.lastRateSetAt || sinceRate >= inertiaInterval || inertiaDeltaTrigger)
             : (!scrubCtl.lastRateSetAt || sinceRate >= RATE_UPDATE_MS)
         );
+      if (holdForSeek && !scrubCtl.rateHoldSeekingLogged) {
+        scrubCtl.rateHoldSeekingLogged = true;
+        sLog('rate hold while video.seeking mse=' + (mseInertia ? 1 : 0) +
+             ' interval=' + inertiaInterval + 'ms');
+      }
       setWant = want;
       if (doSet) {
         try {
@@ -1339,6 +1335,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.holdReason = '';
     scrubCtl.rateFixed = false;
     scrubCtl.mseStepLogged = false;
+    scrubCtl.mseCadenceLogged = false;
+    scrubCtl.rateHoldSeekingLogged = false;
     scrubCtl.fixedRate = 0;
     scrubCtl.fixedAtVelocity = 0;
     scrubCtl.fixedAtTarget = 0;
