@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const SOLLOR_VER = '11.95';
+    const SOLLOR_VER = '11.96';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
     // Скрипты грузим с сервера разом, затем берём из кэша (storage.local).
@@ -22,6 +22,13 @@
     const REFRESH = new URLSearchParams(location.search).get('sollor') === 'refresh';
 
     try { browser.runtime.sendMessage({ type: 'PING' }); } catch (e) {}
+    // Верхний фрейм раз в 3 с проверяет native-порт: после сна телефона
+    // фоновый порт мог остаться мёртвым, а на паузе нет событий видео.
+    if (window === window.top) {
+        setInterval(function () {
+            try { browser.runtime.sendMessage({ type: 'PING' }); } catch (e) {}
+        }, 3000);
+    }
 
     function key(url) { return STORAGE_PREFIX + url; }
 

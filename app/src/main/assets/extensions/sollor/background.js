@@ -114,6 +114,11 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!message) return false;
 
     if (message.type === 'PING') {
+        // После сна/фона native-порт мог остаться в объекте, но быть мёртвым.
+        if (nativePort && Date.now() - lastNativeAt > 9000) {
+            console.log('[sollor-bg] PING: stale native port, reconnect');
+            closeNativePort();
+        }
         createNativePort();
         sendResponse({ ok: true });
         return true;

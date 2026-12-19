@@ -22,6 +22,9 @@ class MainActivity : AppCompatActivity() {
     lateinit var viewModel: TabsViewModel
 
     private var sollorPort: WebExtension.Port? = null
+    private val pendingPortCommands = ArrayDeque<JSONObject>()
+    private var lastPortAckAt: Long = 0L
+    private var resumeProbeToken: Int = 0
     private val portHeartbeatHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private var portHeartbeatRunning = false
     private val portHeartbeatRunnable = object : Runnable {
@@ -40,20 +43,64 @@ class MainActivity : AppCompatActivity() {
     }
     var onVideoError: ((String) -> Unit)? = null
 
+    private fun queuePortCommand(msg: JSONObject, reason: String): Boolean {
+        if (pendingPortCommands.size >= 64) {
+            SLog.w(TAG, "PORT queue full, drop " + reason)
+            return false
+        }
+        pendingPortCommands.addLast(msg)
+        SLog.d(TAG, "PORT queued " + reason)
+        return true
+    }
+
+    private fun flushPendingPortCommands() {
+        val port = sollorPort ?: return
+        while (pendingPortCommands.isNotEmpty()) {
+            val msg = pendingPortCommands.first()
+            try {
+                port.postMessage(msg)
+                pendingPortCommands.removeFirst()
+                SLog.d(TAG, "PORT replay " + msg.optString("action", msg.optString("type")))
+            } catch (e: Throwable) {
+                SLog.w(TAG, "PORT replay failed: " + e.message)
+                return
+            }
+        }
+    }
+
+    private fun dropPortAndReconnect(reason: String) {
+        SLog.w(TAG, "PORT drop and reconnect: " + reason)
+        val top = sollorPort
+        sollorPort = null
+        resumeProbeToken++
+        try { top?.disconnect() } catch (e: Throwable) {}
+        registerSollorExtension()
+    }
+
     /** Отправить команду конкретной вкладке (или активной, если tabId < 0). */
     fun sendTabCommand(action: String, value: Float?, tabId: Long, frameId: Int = -1, value2: Float? = null): Boolean {
-        val port = sollorPort ?: return false
+        val msg = JSONObject().apply {
+            put("type", "TOGGLE_VIDEO")
+            put("action", action)
+            if (value != null) put("value", value.toDouble())
+            if (value2 != null) put("value2", value2.toDouble())
+            if (tabId >= 0) put("tabId", tabId)
+            if (frameId >= 0) put("frameId", frameId)
+        }
+        val port = sollorPort
+        if (port == null) {
+            // Скраб-команды в очереди не имеют смысла: их таргеты уже устарели.
+            if (action.startsWith("scrub_")) return false
+            return queuePortCommand(msg, action)
+        }
         return try {
-            port.postMessage(JSONObject().apply {
-                put("type", "TOGGLE_VIDEO")
-                put("action", action)
-                if (value != null) put("value", value.toDouble())
-                if (value2 != null) put("value2", value2.toDouble())
-                if (tabId >= 0) put("tabId", tabId)
-                if (frameId >= 0) put("frameId", frameId)
-            })
+            port.postMessage(msg)
             true
-        } catch (e: Throwable) { sollorPort = null; false }
+        } catch (e: Throwable) {
+            sollorPort = null
+            if (!action.startsWith("scrub_")) queuePortCommand(msg, action)
+            false
+        }
     }
 
     companion object {
@@ -74,12 +121,32 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
-        // После возврата из фона порт расширения мог отвалиться:
-        // без него не работают ни кнопки, ни состояние видео.
-        if (sollorPort == null) {
+        validatePortOnResume()
+    }
+
+    private fun validatePortOnResume() {
+        val port = sollorPort
+        if (port == null) {
             SLog.d(TAG, "extension port lost - reconnecting")
             registerSollorExtension()
+            return
         }
+        val sentAt = System.currentTimeMillis()
+        val token = ++resumeProbeToken
+        try {
+            val hb = JSONObject()
+            hb.put("type", "HEARTBEAT")
+            port.postMessage(hb)
+            SLog.d(TAG, "PORT resume probe")
+        } catch (e: Throwable) {
+            dropPortAndReconnect("resume probe send error: " + e.message)
+            return
+        }
+        portHeartbeatHandler.postDelayed({
+            if (token == resumeProbeToken && sollorPort != null && lastPortAckAt < sentAt) {
+                dropPortAndReconnect("resume probe timeout")
+            }
+        }, 1500L)
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -227,8 +294,10 @@ class MainActivity : AppCompatActivity() {
                 val msgDelegate = object : WebExtension.MessageDelegate {
                     override fun onConnect(port: WebExtension.Port) {
                         sollorPort = port
+                        lastPortAckAt = System.currentTimeMillis()
                         port.setDelegate(portDelegate)
                         SLog.d(TAG, "Extension port connected")
+                        flushPendingPortCommands()
                     }
                     override fun onMessage(
                         nativeApp: String,
@@ -376,6 +445,7 @@ class MainActivity : AppCompatActivity() {
 
         when (json.optString("type")) {
             "HEARTBEAT_ACK" -> {
+                lastPortAckAt = System.currentTimeMillis()
                 SLog.d(TAG, "PORT heartbeat ack")
             }
             "PING" -> {
@@ -433,32 +503,44 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun sendVideoValue(action: String, value: Float): Boolean {
-        val port = sollorPort ?: return false
+        val msg = JSONObject().apply {
+            put("type", "TOGGLE_VIDEO")
+            put("action", action)
+            put("value", value.toDouble())
+        }
+        val port = sollorPort
+        if (port == null) {
+            if (action.startsWith("scrub_")) return false
+            return queuePortCommand(msg, action)
+        }
         return try {
-            port.postMessage(JSONObject().apply {
-                put("type", "TOGGLE_VIDEO")
-                put("action", action)
-                put("value", value.toDouble())
-            })
+            port.postMessage(msg)
             true
-        } catch (e: Throwable) { sollorPort = null; false }
+        } catch (e: Throwable) {
+            sollorPort = null
+            if (!action.startsWith("scrub_")) queuePortCommand(msg, action)
+            false
+        }
     }
 
     fun sendVideoCommand(action: String): Boolean {
-        val port = sollorPort ?: run {
-            onVideoError?.invoke("extension port not ready")
-            return false
+        val msg = JSONObject().apply {
+            put("type", "TOGGLE_VIDEO")
+            put("action", action)
+        }
+        val port = sollorPort
+        if (port == null) {
+            // Во время сна/фона командные кнопки не должны теряться:
+            // откладываем до переподключения порта.
+            return queuePortCommand(msg, action)
         }
         return try {
-            port.postMessage(JSONObject().apply {
-                put("type", "TOGGLE_VIDEO")
-                put("action", action)
-            })
+            port.postMessage(msg)
             true
         } catch (e: Throwable) {
             sollorPort = null
             onVideoError?.invoke("send error: ${e.message}")
-            false
+            queuePortCommand(msg, action)
         }
     }
 
