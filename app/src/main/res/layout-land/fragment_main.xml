@@ -123,7 +123,8 @@
 <ImageButton android:id="@+id/localFilesButton" android:layout_width="48dp"
                     android:layout_height="48dp" android:background="@drawable/bg_circle"
                     android:src="@drawable/ic_folder_video_24px" app:tint="@color/icon_tint"
-                    android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+                    android:scaleType="centerInside" android:layout_marginBottom="4dp"
+                    android:visibility="gone"/>
 
                                 <ImageButton android:id="@+id/tabsButton" android:layout_width="48dp"
                     android:layout_height="48dp" android:background="@drawable/bg_circle"

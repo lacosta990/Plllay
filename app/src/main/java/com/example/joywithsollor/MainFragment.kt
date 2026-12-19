@@ -1763,6 +1763,30 @@ class MainFragment : Fragment() {
                 }
             }
 
+            override fun onActivated(s: GeckoSession, mediaSession: MediaSession) {
+                SLog.d(TAG, "MEDIA_ACTIVATED active=" + mediaSession.isActive +
+                        " iconPaused=" + videoPaused + " iconMuted=" + videoMuted)
+            }
+
+            override fun onDeactivated(s: GeckoSession, mediaSession: MediaSession) {
+                SLog.d(TAG, "MEDIA_DEACTIVATED iconPaused=" + videoPaused + " iconMuted=" + videoMuted)
+            }
+
+            override fun onPlay(s: GeckoSession, mediaSession: MediaSession) {
+                SLog.d(TAG, "MEDIA_PLAY active=" + mediaSession.isActive +
+                        " iconPaused=" + videoPaused + " iconMuted=" + videoMuted)
+            }
+
+            override fun onPause(s: GeckoSession, mediaSession: MediaSession) {
+                SLog.d(TAG, "MEDIA_PAUSE active=" + mediaSession.isActive +
+                        " iconPaused=" + videoPaused + " iconMuted=" + videoMuted)
+            }
+
+            override fun onStop(s: GeckoSession, mediaSession: MediaSession) {
+                SLog.d(TAG, "MEDIA_STOP active=" + mediaSession.isActive +
+                        " iconPaused=" + videoPaused + " iconMuted=" + videoMuted)
+            }
+
             override fun onPositionState(
                 s: GeckoSession,
                 mediaSession: MediaSession,
