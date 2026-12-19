@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.92';
+window.__sollorLoaded = '11.93';
 
 
 // ============================================================
@@ -1181,7 +1181,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       const canSlow = scrubCtl.phase === 'drag' && scrubCtl.motionSeen &&
         scrubCtl.firstMotionAt && (now - scrubCtl.firstMotionAt >= 200);
       const rateFloor = canSlow ? 0.25 : 1;
-      const rateCap = scrubCtl.phase === 'drag' ? 8 : 40;
+      const rateCap = scrubCtl.phase === 'drag' ? 8 : 10;
       let want = Math.max(rateFloor, Math.min(rateCap, Math.abs(scrubCtl.v)));
       if (lag < -0.5) want = 1; // перескочили — не разгоняем
       if (scrubCtl.holdState) want = 1;
