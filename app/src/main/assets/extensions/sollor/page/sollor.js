@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '11.82';
+window.__sollorLoaded = '11.81';
 
 
 // ============================================================
@@ -889,7 +889,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     lastOursRateChange: '', motionSeen: false, lastRateSetAt: 0, rateSetTimes: [],
     lastNonZeroVelAt: 0, holdReason: '', rateFixed: false, fixedRate: 0, firstMotionAt: 0,
     fixedAtVelocity: 0, fixedAtTarget: 0, ourSetFlag: false, curAfterSet: 0,
-    progSeekInFlight: false, progSeekAt: 0, lastProgSeekAt: 0, progSeekTarget: 0,
     seekingCount: 0, lastSeekingAt: 0, rateSetsAtLastSeeking: 0
   };
 
@@ -917,30 +916,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       }
     } catch (e) {}
     return -1;
-  }
-
-  function maybeProgressiveSeek(video) {
-    if (!scrubCtl.active || scrubCtl.mode !== 'rate' || scrubCtl.ending) return;
-    const target = scrubCtl.target;
-    if (!(target > 0)) return;
-    const now = performance.now();
-    if (scrubCtl.progSeekInFlight && now - scrubCtl.lastProgSeekAt > 1200) {
-      scrubCtl.progSeekInFlight = false;
-    }
-    if (now - (scrubCtl.lastProgSeekAt || 0) < 250) return;
-    if (scrubCtl.progSeekInFlight || video.seeking) return;
-    const ahead = scrubBufferedAhead(video);
-    const bufEnd = (video.currentTime || 0) + (ahead > 0 ? ahead : 0);
-    if (target <= bufEnd - 0.5) return;
-    if (target - (video.currentTime || 0) < 0.5) return;
-    scrubCtl.progSeekInFlight = true;
-    scrubCtl.progSeekAt = now;
-    scrubCtl.lastProgSeekAt = now;
-    scrubCtl.progSeekTarget = target;
-    scrubSetCurrentTime(video, target, 'progressive');
-    sLog('UNBUF seek target=' + target.toFixed(1) + ' cur=' + (video.currentTime || 0).toFixed(1) +
-         ' bufEnd=' + bufEnd.toFixed(1) + ' ahead=' + (ahead >= 0 ? ahead.toFixed(1) : '?') +
-         ' id=' + scrubCtl.gestureId);
   }
 
   function scrubRanges(video, name) {
@@ -1062,11 +1037,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     });
     video.addEventListener('seeked', function () {
       if (scrubCtl.inFlight) scrubCtl.seekedAt = performance.now();
-      if (scrubCtl.progSeekInFlight) {
-        scrubCtl.progSeekInFlight = false;
-        sLog('UNBUF seeked target=' + scrubCtl.progSeekTarget.toFixed(1) +
-             ' cur=' + (video.currentTime || 0).toFixed(1) + ' id=' + scrubCtl.gestureId);
-      }
       scrubConfirm('seeked');
     });
     ['loadedmetadata','canplay','waiting','stalled','seeking','seeked','playing','durationchange'].forEach(function (ev) {
@@ -1341,10 +1311,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.rateSetTimes = [];
     scrubCtl.ourSetFlag = false;
     scrubCtl.curAfterSet = 0;
-    scrubCtl.progSeekInFlight = false;
-    scrubCtl.progSeekAt = 0;
-    scrubCtl.lastProgSeekAt = 0;
-    scrubCtl.progSeekTarget = 0;
     scrubCtl.seekingCount = 0;
     scrubCtl.lastSeekingAt = 0;
     scrubCtl.rateSetsAtLastSeeking = 0;
@@ -1444,7 +1410,6 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     } else if (scrubCtl.phase !== 'inertia') scrubCtl.phase = 'drag';
     scrubCtl.lastAppliedAt = recvNow;
     scrubCtl.targetsApplied++;
-    maybeProgressiveSeek(video);
     if (wasFirst) sLog('scrub target first phase=' + scrubCtl.phase + ' vel=' + String(scrubCtl.v).slice(0, 5) +
       ' motion=' + scrubCtl.motionSeen);
     if (!scrubCtl.active) scrubBegin();
@@ -1478,17 +1443,20 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       if (finalFrac != null && isFinite(Number(finalFrac)) && durNow > 0) {
         finalTarget = Math.min(durNow - 0.2, Math.max(0, Number(finalFrac) * durNow));
       }
-      const endAhead = videoNow ? scrubBufferedAhead(videoNow) : -1;
-      const endBuf = videoNow ? (videoNow.currentTime || 0) + (endAhead > 0 ? endAhead : 0) : 0;
       const needFinalSeek = !!(videoNow && !isTargetBuffered(videoNow, finalTarget));
       sLog('rate preview end target=' + finalTarget.toFixed(1) +
            ' cur=' + (videoNow ? videoNow.currentTime.toFixed(1) : '?') +
-           ' bufEnd=' + endBuf.toFixed(1) +
-           ' needFinalSeek=' + needFinalSeek + ' (progressive only)');
+           ' needFinalSeek=' + needFinalSeek);
       scrubRestore();
       scrubFinish();
-      // Финальный seek намеренно не делаем: загрузку в небуфер толкают
-      // прогрессивные seek'и во время жеста (см. maybeProgressiveSeek).
+      if (needFinalSeek) {
+        // Переход в небуферизированную зону: только здесь нужен seek,
+        // он запускает загрузку и промежуточные кадры (как старый финальный seek).
+        const seekFrac = (finalFrac != null && isFinite(Number(finalFrac)))
+          ? Number(finalFrac)
+          : (durNow > 0 ? finalTarget / durNow : 0);
+        try { window.__sollorExecuteVideoCommand('seek_frac', seekFrac); } catch (e) {}
+      }
       return { ok: true };
     }
     // Назад: ждём последние кадры (settle).
