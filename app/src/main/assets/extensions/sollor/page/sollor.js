@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.08';
+window.__sollorLoaded = '12.09';
 
 
 // ============================================================
@@ -631,7 +631,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         }
         case 'rate_hold_start': {
           if (scrubCtl.active) return { ok: false, reason: 'scrub active' };
-          const r = (typeof value === 'number' && value > 0) ? value : 10;
+          const r = (typeof value === 'number' && value > 0) ? value : 8;
           scrubCtl.rateHoldActive = true;
           try {
             video.__sollorRateSet = true;

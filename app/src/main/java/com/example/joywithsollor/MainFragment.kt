@@ -1955,8 +1955,8 @@ class MainFragment : Fragment() {
         if (button == null) return
         button.setOnLongClickListener {
             rateHoldActive = true
-            SLog.d(TAG, "RATE_HOLD start 10")
-            sendVideoValue("rate_hold_start", 10f)
+            SLog.d(TAG, "RATE_HOLD start 8")
+            sendVideoValue("rate_hold_start", 8f)
             true
         }
         button.setOnTouchListener { _, event ->
