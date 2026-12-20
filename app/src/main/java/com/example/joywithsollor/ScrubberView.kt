@@ -115,9 +115,9 @@ class ScrubberView @JvmOverloads constructor(
     private val inertiaFrictionMse = 0.985445f   // для MSE — тот же профиль
     private val inertiaStopPxPerSec = pxPerSecond   // затухание до 1 с/с
     private val inertiaMinPxPerSec = 50f
-    private val inertiaMaxPxPerSec = 40f * pxPerSecond        // вперёд
-    private val inertiaMaxMsePxPerSec = 40f * pxPerSecond
-    private val inertiaBackwardMaxPxPerSec = 10f * pxPerSecond // назад
+    private val inertiaMaxPxPerSec = 15f * pxPerSecond        // вперёд
+    private val inertiaMaxMsePxPerSec = 15f * pxPerSecond
+    private val inertiaBackwardMaxPxPerSec = 5f * pxPerSecond  // назад
     /** VK/MSE: тот же профиль. */
     var mseInertia: Boolean = false
     private var inertiaUniform = false
@@ -127,8 +127,8 @@ class ScrubberView @JvmOverloads constructor(
     private var inertiaLateStopAt = 0L
     private var inertiaLateDurationMs = 0L
     private var inertiaLateV0Px = 0f
-    private val dragMaxForwardSec = 40.0               // target при драге вперёд
-    private val dragMaxBackwardSec = 10.0              // target при драге назад
+    private val dragMaxForwardSec = 15.0               // target при драге вперёд
+    private val dragMaxBackwardSec = 5.0               // target при драге назад
     private var dragTargetPos = 0.0
     private var lastInertiaSeekAt = 0L
     private val inertiaSeekIntervalMs = 120L
@@ -456,7 +456,7 @@ class ScrubberView @JvmOverloads constructor(
                     inertiaUniform = false
                     inertiaLate = false
                     inertiaVelocity = -clamped   // свайп вверх (v<0) двигает вперёд
-                    android.util.Log.d("Sollor", "SCRUB inertia maxF=40 maxB=10 stop=1 friction=0.985445")
+                    android.util.Log.d("Sollor", "SCRUB inertia maxF=15 maxB=5 stop=1 friction=0.985445")
                     inertiaRunning = true
                     lastInertiaSeekAt = SystemClock.uptimeMillis()
                     lastFrameAt = 0L

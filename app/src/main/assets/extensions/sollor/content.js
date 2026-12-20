@@ -29,7 +29,7 @@ const VIDEO_ACTIONS = {
     'scrub_end': 'scrub_end'
 };
 
-const SOLLOR_VER = '12.14';
+const SOLLOR_VER = '12.15';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
