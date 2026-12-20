@@ -335,6 +335,7 @@ class MainFragment : Fragment() {
         fsControlBar = content.findViewById(R.id.fsControlBar)
         content.findViewById<ImageButton>(R.id.fsPlay)?.setOnClickListener { sendVideo("play-pause") }
         content.findViewById<ImageButton>(R.id.fsForward)?.setOnClickListener { sendVideo("forward") }
+        bindRateHold(content.findViewById(R.id.fsForward))
         content.findViewById<ImageButton>(R.id.fsRewind)?.setOnClickListener { sendVideo("rewind") }
         content.findViewById<ImageButton>(R.id.fsCover)?.setOnClickListener { toggleCover() }
         content.findViewById<ImageButton>(R.id.fsFullscreen)?.setOnClickListener {
@@ -460,6 +461,7 @@ class MainFragment : Fragment() {
         controlPlay?.setOnClickListener { traceTap("controlPlay"); sendVideo("play-pause") }
         controlRewind?.setOnClickListener { SLog.d(TAG, "tap rewind"); sendVideo("rewind") }
         controlForward?.setOnClickListener { SLog.d(TAG, "tap forward"); sendVideo("forward") }
+        bindRateHold(controlForward)
         controlMute?.setOnClickListener { SLog.d(TAG, "tap mute"); sendVideo("mute") }
         controlFullscreen?.setOnClickListener {
             SLog.d(TAG, "tap fullscreen")
@@ -1522,6 +1524,7 @@ class MainFragment : Fragment() {
     private var orientationFallbackApplied: Boolean = false
     private var orientationSiteRequested: Boolean = false
     private var lastScrubMode: String = ""
+    private var rateHoldActive: Boolean = false
     private var mediaSessionFullscreen: Boolean = false
     private var mediaSessionW: Int = 0
     private var mediaSessionH: Int = 0
@@ -1944,6 +1947,27 @@ class MainFragment : Fragment() {
         if (isLandscape && isPageFullscreen) {
             requireActivity().requestedOrientation =
                 android.content.pm.ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+    }
+
+    /** Чистый эксперимент: удержание forward-кнопки = rate 10, отпускание = rate 1. */
+    private fun bindRateHold(button: ImageButton?) {
+        if (button == null) return
+        button.setOnLongClickListener {
+            rateHoldActive = true
+            SLog.d(TAG, "RATE_HOLD start 10")
+            sendVideoValue("rate_hold_start", 10f)
+            true
+        }
+        button.setOnTouchListener { _, event ->
+            if (rateHoldActive &&
+                (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                 event.actionMasked == android.view.MotionEvent.ACTION_CANCEL)) {
+                rateHoldActive = false
+                SLog.d(TAG, "RATE_HOLD end")
+                sendVideo("rate_hold_end")
+            }
+            false
         }
     }
 

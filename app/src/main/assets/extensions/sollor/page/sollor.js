@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.07';
+window.__sollorLoaded = '12.08';
 
 
 // ============================================================
@@ -629,6 +629,29 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
           scrubSetCurrentTime(video, Math.max(0, Math.min(video.duration || 1e9, video.currentTime + d)), 'video-seek');
           return { ok: true, via: 'video', time: video.currentTime };
         }
+        case 'rate_hold_start': {
+          if (scrubCtl.active) return { ok: false, reason: 'scrub active' };
+          const r = (typeof value === 'number' && value > 0) ? value : 10;
+          scrubCtl.rateHoldActive = true;
+          try {
+            video.__sollorRateSet = true;
+            video.playbackRate = r;
+            if (video.paused) video.play();
+            sLog('RATE_HOLD start rate=' + video.playbackRate.toFixed(2) +
+                 ' paused=' + video.paused + ' ready=' + video.readyState);
+          } catch (e) { return { ok: false, reason: String(e) }; }
+          return { ok: true, via: 'video', rate: video.playbackRate };
+        }
+        case 'rate_hold_end': {
+          scrubCtl.rateHoldActive = false;
+          try {
+            video.__sollorRateSet = true;
+            video.playbackRate = 1;
+            sLog('RATE_HOLD end rate=' + video.playbackRate.toFixed(2) +
+                 ' paused=' + video.paused + ' ready=' + video.readyState);
+          } catch (e) { return { ok: false, reason: String(e) }; }
+          return { ok: true, via: 'video', rate: video.playbackRate };
+        }
         case 'mute': {
           video.muted = !video.muted;
           return { ok: true, via: 'video', muted: video.muted };
@@ -900,6 +923,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     fixedAtVelocity: 0, fixedAtTarget: 0, ourSetFlag: false, curAfterSet: 0,
     seekingCount: 0, lastSeekingAt: 0, rateSetsAtLastSeeking: 0, ctBlocked: 0,
     idleRateGuardToken: 0, playedAfterRate: false, resumeFallbackUsed: false,
+    rateHoldActive: false,
     resumeFallbackUntil: 0, lastCurValue: 0, lastCurAt: 0
   };
 
@@ -1056,6 +1080,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     installCurrentTimeProbe(video);
     video.addEventListener('ratechange', function () {
       if (!scrubCtl.active) {
+        // Exсперимент удержания forward-кнопки: rate 10 управляется вручную.
+        if (scrubCtl.rateHoldActive) return;
         // Вне жеста скорость должна быть 1. Если сайт/отложенное событие
         // вернуло старый rate — возвращаем 1.
         if (Math.abs(video.playbackRate - 1) > 0.01) {
@@ -1432,6 +1458,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     cancelFinalSeek();
     measureMinRate(video);
     scrubCtl.idleRateGuardToken++;
+    scrubCtl.rateHoldActive = false;
     scrubCtl.active = true;
     scrubCtl.ending = false;
     scrubCtl.mode = '';
@@ -1673,7 +1700,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     const delays = [100, 300, 600, 1000];
     delays.forEach(function (ms) {
       setTimeout(function () {
-        if (token !== scrubCtl.idleRateGuardToken || scrubCtl.active) return;
+        if (token !== scrubCtl.idleRateGuardToken || scrubCtl.active || scrubCtl.rateHoldActive) return;
         const video = scrubVideo();
         if (!video) return;
         if (Math.abs(video.playbackRate - 1) > 0.01) {
