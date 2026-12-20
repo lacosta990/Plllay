@@ -14,6 +14,7 @@ import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
 import dev.jdtech.mpv.MPVLib
+import kotlin.math.abs
 
 /** Экран локального плеера на libmpv. */
 class LocalPlayerFragment : Fragment() {
@@ -46,6 +47,11 @@ class LocalPlayerFragment : Fragment() {
     private var pendingSeek: Double? = null
     private var seekScheduled = false
     private var mpvPfd: android.os.ParcelFileDescriptor? = null
+    private var rateScrub = false
+    private var rateScrubWasPlaying = false
+    private var localPlayDirection = "forward"
+    private var localRate = 1.0
+    private var lastRateLogAt = 0L
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -149,28 +155,53 @@ class LocalPlayerFragment : Fragment() {
         sc.seekImmediate = true
         sc.fullTouch = true
         sc.seekDuringInertia = true
+        // Локальный mpv: те же лимиты, что просили для локального скраббера.
+        sc.maxForwardSec = 15f
+        sc.maxBackwardSec = 5f
+        sc.stopSpeedSec = 1f
+        sc.dragForwardMaxSec = 15f
+        sc.dragBackwardMaxSec = 5f
         sc.onSeekStart = {
-            wasPlaying = mpvLib?.getPropertyBoolean("pause")?.not() ?: false
-            mpvLib?.setPropertyBoolean("pause", true)
+            rateScrub = true
+            rateScrubWasPlaying = !(mpvLib?.getPropertyBoolean("pause") ?: true)
+            localPlayDirection = "forward"
+            localRate = 1.0
+            mpvLib?.setPropertyDouble("speed", 1.0)
+            mpvLib?.setPropertyString("play-direction", "forward")
+            mpvLib?.setPropertyBoolean("pause", false)
+            SLog.d("MPV", "LOCAL_RATE start wasPlaying=" + rateScrubWasPlaying)
         }
-        sc.onSeek = { seconds ->
-            pendingSeek = seconds
-            if (!seekScheduled) {
-                seekScheduled = true
-                val delay = if (sc.inInertia) 100L else 60L
-                view.postDelayed({
-                    seekScheduled = false
-                    pendingSeek?.let { t ->
-                        pendingSeek = null
-                        mpvLib?.command(arrayOf("seek", t.toString(), "absolute", "exact"))
-                    }
-                }, delay)
+        sc.onSeek = { _ ->
+            if (rateScrub) {
+                val v = sc.targetVelocitySecPerSec
+                val dir = if (v < -0.05) "backward" else "forward"
+                val maxRate = if (dir == "backward") 5.0 else 15.0
+                val rate = if (abs(v) < 1.0) 1.0 else abs(v).coerceAtMost(maxRate)
+                if (dir != localPlayDirection) {
+                    mpvLib?.setPropertyString("play-direction", dir)
+                    localPlayDirection = dir
+                }
+                if (abs(rate - localRate) > 0.03) {
+                    mpvLib?.setPropertyDouble("speed", rate)
+                    localRate = rate
+                }
+                val now = android.os.SystemClock.uptimeMillis()
+                if (now - lastRateLogAt >= 250L) {
+                    lastRateLogAt = now
+                    SLog.d("MPV", "LOCAL_RATE target=" + String.format("%.2f", sc.position) +
+                            " track=" + sc.targetVelocitySecPerSec.toString() +
+                            " rate=" + rate + " dir=" + dir)
+                }
             }
         }
         sc.onSeekEnd = {
-            pendingSeek?.let { t -> mpvLib?.command(arrayOf("seek", t.toString(), "absolute", "exact")) }
-            pendingSeek = null
-            mpvLib?.setPropertyBoolean("pause", !wasPlaying)
+            rateScrub = false
+            mpvLib?.setPropertyDouble("speed", 1.0)
+            mpvLib?.setPropertyString("play-direction", "forward")
+            localRate = 1.0
+            localPlayDirection = "forward"
+            mpvLib?.setPropertyBoolean("pause", !rateScrubWasPlaying)
+            SLog.d("MPV", "LOCAL_RATE end wasPlaying=" + rateScrubWasPlaying)
         }
         sb.onSeek = { frac, _ ->
             if (durationMs > 0) mpvLib?.command(arrayOf("seek", (frac * durationMs / 1000.0).toString(), "absolute", "exact"))

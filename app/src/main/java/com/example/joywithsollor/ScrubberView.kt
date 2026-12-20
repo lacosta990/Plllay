@@ -88,6 +88,13 @@ class ScrubberView @JvmOverloads constructor(
     val inInertia: Boolean get() = inertiaRunning
     /** Текущая скорость инерции в секундах видео на секунду. */
     val inertiaVelocitySecPerSec: Double get() = if (inertiaRunning) inertiaVelocity.toDouble() / pxPerSecond.toDouble() else 0.0
+    /** Знаковая скорость target: >0 вперёд, <0 назад. */
+    val targetVelocitySecPerSec: Double
+        get() = when {
+            inertiaRunning -> inertiaVelocity.toDouble() / pxPerSecond.toDouble()
+            dragging -> dragVelocitySecPerSec
+            else -> 0.0
+        }
 
     /** Локальный плеер: перематывать и во время инерции, а не только в конце. */
     var seekDuringInertia: Boolean = false
@@ -113,11 +120,15 @@ class ScrubberView @JvmOverloads constructor(
     private var inertiaVelocity = 0f
     private val inertiaFriction = 0.985445f     // обычный профиль: 10 с/с ≈ 4 с
     private val inertiaFrictionMse = 0.985445f   // для MSE — тот же профиль
-    private val inertiaStopPxPerSec = pxPerSecond   // затухание до 1 с/с
+    private val inertiaStopPxPerSec = pxPerSecond   // legacy-хелперы
     private val inertiaMinPxPerSec = 50f
-    private val inertiaMaxPxPerSec = 15f * pxPerSecond        // вперёд
+    private val inertiaMaxPxPerSec = 15f * pxPerSecond        // legacy-хелперы
     private val inertiaMaxMsePxPerSec = 15f * pxPerSecond
-    private val inertiaBackwardMaxPxPerSec = 5f * pxPerSecond  // назад
+    private val inertiaBackwardMaxPxPerSec = 5f * pxPerSecond
+    /** Лимиты конкретного ScrubberView: web по умолчанию 8/8, local переопределяет. */
+    var maxForwardSec: Float = 8f
+    var maxBackwardSec: Float = 8f
+    var stopSpeedSec: Float = 10f / pxPerSecond
     /** VK/MSE: тот же профиль. */
     var mseInertia: Boolean = false
     private var inertiaUniform = false
@@ -127,8 +138,9 @@ class ScrubberView @JvmOverloads constructor(
     private var inertiaLateStopAt = 0L
     private var inertiaLateDurationMs = 0L
     private var inertiaLateV0Px = 0f
-    private val dragMaxForwardSec = 15.0               // target при драге вперёд
-    private val dragMaxBackwardSec = 5.0               // target при драге назад
+    var dragForwardMaxSec: Float = 8f                  // target при драге вперёд
+    var dragBackwardMaxSec: Float = 8f                 // target при драге назад
+    private var dragVelocitySecPerSec: Double = 0.0
     private var dragTargetPos = 0.0
     private var lastInertiaSeekAt = 0L
     private val inertiaSeekIntervalMs = 120L
@@ -217,10 +229,12 @@ class ScrubberView @JvmOverloads constructor(
 
             if (dragging) {
                 val dtSec = (if (dt <= 0L) 16L else dt.coerceAtMost(50L)) / 1000.0
-                val maxStep = (if (dragTargetPos >= position) dragMaxForwardSec else dragMaxBackwardSec) * dtSec
+                val maxStep = (if (dragTargetPos >= position) dragForwardMaxSec else dragBackwardMaxSec) * dtSec
                 if (dragTargetPos != position) {
+                    val oldDragPos = position
                     position = (position + (dragTargetPos - position).coerceIn(-maxStep, maxStep))
                         .coerceIn(0.0, if (duration > 0) duration else position)
+                    dragVelocitySecPerSec = if (dtSec > 0.0) (position - oldDragPos) / dtSec else 0.0
                     invalidate()
                     scheduleSeek()
                 }
@@ -257,13 +271,14 @@ class ScrubberView @JvmOverloads constructor(
                 val stopNow = when {
                     inertiaUniform -> now >= inertiaUniformStopAt
                     inertiaLate -> now >= inertiaLateStopAt
-                    else -> abs(inertiaVelocity) < inertiaStopPxPerSec
+                    else -> abs(inertiaVelocity) < stopSpeedSec * pxPerSecond
                 }
                 if (stopNow) {
                     inertiaRunning = false
                     inertiaUniform = false
                     inertiaLate = false
                     inertiaVelocity = 0f
+                    dragVelocitySecPerSec = 0.0
                     expectedSeek = position
                     expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs
                     onSeek?.invoke(position)
@@ -432,9 +447,11 @@ class ScrubberView @JvmOverloads constructor(
                 // вперёд быстрее, чем rate-режим успевает за ней.
                 val dtSec = (if (lastFrameAt == 0L) 16L else (SystemClock.uptimeMillis() - lastFrameAt))
                     .coerceIn(1L, 100L) / 1000.0
-                val maxStep = (if (dragTargetPos >= position) dragMaxForwardSec else dragMaxBackwardSec) * dtSec
+                val maxStep = (if (dragTargetPos >= position) dragForwardMaxSec else dragBackwardMaxSec) * dtSec
+                val oldMovePos = position
                 position = (position + (dragTargetPos - position).coerceIn(-maxStep, maxStep))
                     .coerceIn(0.0, duration)
+                dragVelocitySecPerSec = if (dtSec > 0.0) (position - oldMovePos) / dtSec else 0.0
                 invalidate()
                 scheduleSeek()
                 return true
@@ -449,14 +466,13 @@ class ScrubberView @JvmOverloads constructor(
                 velocityTracker?.recycle()
                 velocityTracker = null
                 val forward = v < 0f
-                val maxInertia = if (forward) (if (mseInertia) inertiaMaxMsePxPerSec else inertiaMaxPxPerSec)
-                                 else inertiaBackwardMaxPxPerSec
+                val maxInertia = (if (forward) maxForwardSec else maxBackwardSec) * pxPerSecond
                 val clamped = v.coerceIn(-maxInertia, maxInertia)
                 if (abs(clamped) > inertiaMinPxPerSec) {
                     inertiaUniform = false
                     inertiaLate = false
                     inertiaVelocity = -clamped   // свайп вверх (v<0) двигает вперёд
-                    android.util.Log.d("Sollor", "SCRUB inertia maxF=15 maxB=5 stop=1 friction=0.985445")
+                    android.util.Log.d("Sollor", "SCRUB inertia maxF=" + maxForwardSec + " maxB=" + maxBackwardSec + " stop=" + stopSpeedSec + " friction=0.985445")
                     inertiaRunning = true
                     lastInertiaSeekAt = SystemClock.uptimeMillis()
                     lastFrameAt = 0L
