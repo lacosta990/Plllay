@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.09';
+window.__sollorLoaded = '12.10';
 
 
 // ============================================================
@@ -639,6 +639,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
             if (video.paused) video.play();
             sLog('RATE_HOLD start rate=' + video.playbackRate.toFixed(2) +
                  ' paused=' + video.paused + ' ready=' + video.readyState);
+            startRateHoldMonitor(video);
           } catch (e) { return { ok: false, reason: String(e) }; }
           return { ok: true, via: 'video', rate: video.playbackRate };
         }
@@ -649,6 +650,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
             video.playbackRate = 1;
             sLog('RATE_HOLD end rate=' + video.playbackRate.toFixed(2) +
                  ' paused=' + video.paused + ' ready=' + video.readyState);
+            stopRateHoldMonitor(video);
           } catch (e) { return { ok: false, reason: String(e) }; }
           return { ok: true, via: 'video', rate: video.playbackRate };
         }
@@ -923,7 +925,8 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     fixedAtVelocity: 0, fixedAtTarget: 0, ourSetFlag: false, curAfterSet: 0,
     seekingCount: 0, lastSeekingAt: 0, rateSetsAtLastSeeking: 0, ctBlocked: 0,
     idleRateGuardToken: 0, playedAfterRate: false, resumeFallbackUsed: false,
-    rateHoldActive: false,
+    rateHoldActive: false, rateHoldVfc: 0, rateHoldLastVfcAt: 0,
+    rateHoldStartedAt: 0, rateHoldLogTimer: 0,
     resumeFallbackUntil: 0, lastCurValue: 0, lastCurAt: 0
   };
 
@@ -1459,6 +1462,7 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     measureMinRate(video);
     scrubCtl.idleRateGuardToken++;
     scrubCtl.rateHoldActive = false;
+    if (scrubCtl.rateHoldLogTimer) { clearTimeout(scrubCtl.rateHoldLogTimer); scrubCtl.rateHoldLogTimer = 0; }
     scrubCtl.active = true;
     scrubCtl.ending = false;
     scrubCtl.mode = '';
@@ -1734,6 +1738,61 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
     scrubCtl.mode = '';
     scheduleIdleRateGuard();
     try { emitState(); } catch (e) {}
+  }
+
+  function rateHoldStats(video, phase) {
+    try {
+      const nowR = performance.now();
+      let quality = '';
+      try {
+        if (typeof video.getVideoPlaybackQuality === 'function') {
+          const q = video.getVideoPlaybackQuality();
+          quality = ' totalFrames=' + (q.totalVideoFrames != null ? q.totalVideoFrames : '?') +
+                    ' dropped=' + (q.droppedVideoFrames != null ? q.droppedVideoFrames : '?');
+        }
+      } catch (e) {}
+      sLog('RATE_HOLD ' + phase +
+           ' rate=' + (video.playbackRate || 0).toFixed(2) +
+           ' cur=' + (video.currentTime || 0).toFixed(2) +
+           ' ready=' + video.readyState + ' net=' + video.networkState +
+           ' paused=' + video.paused +
+           ' buf=[' + scrubRanges(video, 'buffered') + ']' +
+           ' ahead=' + scrubBufferedAhead(video).toFixed(1) +
+           ' seekable=[' + scrubRanges(video, 'seekable') + ']' +
+           ' vfc=' + scrubCtl.rateHoldVfc +
+           ' vfcAge=' + (scrubCtl.rateHoldLastVfcAt ? Math.round(nowR - scrubCtl.rateHoldLastVfcAt) : -1) + 'ms' +
+           quality);
+    } catch (e) {
+      try { sLog('RATE_HOLD stats error: ' + e); } catch (e2) {}
+    }
+  }
+
+  function startRateHoldMonitor(video) {
+    scrubCtl.rateHoldVfc = 0;
+    scrubCtl.rateHoldLastVfcAt = 0;
+    scrubCtl.rateHoldStartedAt = performance.now();
+    if (typeof video.requestVideoFrameCallback === 'function') {
+      const tick = function () {
+        if (!scrubCtl.rateHoldActive) return;
+        scrubCtl.rateHoldVfc++;
+        scrubCtl.rateHoldLastVfcAt = performance.now();
+        try { video.requestVideoFrameCallback(tick); } catch (e) {}
+      };
+      try { video.requestVideoFrameCallback(tick); } catch (e) {}
+    }
+    rateHoldStats(video, 'start');
+    if (scrubCtl.rateHoldLogTimer) clearTimeout(scrubCtl.rateHoldLogTimer);
+    const logTick = function () {
+      if (!scrubCtl.rateHoldActive) return;
+      rateHoldStats(video, 'tick');
+      scrubCtl.rateHoldLogTimer = setTimeout(logTick, 500);
+    };
+    scrubCtl.rateHoldLogTimer = setTimeout(logTick, 500);
+  }
+
+  function stopRateHoldMonitor(video) {
+    if (scrubCtl.rateHoldLogTimer) { clearTimeout(scrubCtl.rateHoldLogTimer); scrubCtl.rateHoldLogTimer = 0; }
+    if (video) rateHoldStats(video, 'end');
   }
 
   // Публичный вход: вызывается из content.js (расширения)
