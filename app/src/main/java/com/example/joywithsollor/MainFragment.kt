@@ -1525,6 +1525,8 @@ class MainFragment : Fragment() {
     private var orientationSiteRequested: Boolean = false
     private var lastScrubMode: String = ""
     private var rateHoldActive: Boolean = false
+    private val rateHoldRates = floatArrayOf(4f, 6f, 8f)
+    private var rateHoldRateIndex: Int = 0
     private var mediaSessionFullscreen: Boolean = false
     private var mediaSessionW: Int = 0
     private var mediaSessionH: Int = 0
@@ -1954,9 +1956,11 @@ class MainFragment : Fragment() {
     private fun bindRateHold(button: ImageButton?) {
         if (button == null) return
         button.setOnLongClickListener {
+            val holdRate = rateHoldRates.getOrElse(rateHoldRateIndex) { 8f }
+            rateHoldRateIndex = (rateHoldRateIndex + 1) % rateHoldRates.size
             rateHoldActive = true
-            SLog.d(TAG, "RATE_HOLD start 8")
-            sendVideoValue("rate_hold_start", 8f)
+            SLog.d(TAG, "RATE_HOLD start " + holdRate.toInt() + " (test cycle 4/6/8)")
+            sendVideoValue("rate_hold_start", holdRate)
             true
         }
         button.setOnTouchListener { _, event ->
