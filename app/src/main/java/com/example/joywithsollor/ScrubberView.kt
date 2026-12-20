@@ -112,11 +112,11 @@ class ScrubberView @JvmOverloads constructor(
     private var inertiaRunning = false
     private var inertiaVelocity = 0f
     private val inertiaFriction = 0.985445f     // обычный профиль: 10 с/с ≈ 4 с
-    private val inertiaFrictionMse = 0.92f      // VK/MSE: исходное затухание
+    private val inertiaFrictionMse = 0.985445f   // для MSE — тот же профиль
     private val inertiaStopPxPerSec = 10f
     private val inertiaMinPxPerSec = 50f
-    private val inertiaMaxPxPerSec = 10f * pxPerSecond
-    private val inertiaMaxMsePxPerSec = 40f * pxPerSecond
+    private val inertiaMaxPxPerSec = 6f * pxPerSecond
+    private val inertiaMaxMsePxPerSec = 6f * pxPerSecond
     /** VK/MSE: исходная скорость 40 и затухание 0.92. */
     var mseInertia: Boolean = false
     private var inertiaUniform = false
@@ -449,16 +449,10 @@ class ScrubberView @JvmOverloads constructor(
                 val maxInertia = if (mseInertia) inertiaMaxMsePxPerSec else inertiaMaxPxPerSec
                 val clamped = v.coerceIn(-maxInertia, maxInertia)
                 if (abs(clamped) > inertiaMinPxPerSec) {
-                    val upNow = SystemClock.uptimeMillis()
-                    val uniform = mseInertia && startUniformMseInertia(clamped, upNow)
-                    val late = !mseInertia && startLateNormalInertia(clamped, upNow)
-                    if (!uniform && !late) {
-                        inertiaUniform = false
-                        inertiaLate = false
-                        inertiaVelocity = -clamped   // свайп вверх (v<0) двигает вперёд
-                        android.util.Log.d("Sollor", "SCRUB inertia fallback decay max=" +
-                                (if (mseInertia) 40 else 10))
-                    }
+                    inertiaUniform = false
+                    inertiaLate = false
+                    inertiaVelocity = -clamped   // свайп вверх (v<0) двигает вперёд
+                    android.util.Log.d("Sollor", "SCRUB inertia max=6 friction=0.985445")
                     inertiaRunning = true
                     lastInertiaSeekAt = SystemClock.uptimeMillis()
                     lastFrameAt = 0L

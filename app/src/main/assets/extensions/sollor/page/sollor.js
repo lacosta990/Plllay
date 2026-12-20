@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.11';
+window.__sollorLoaded = '12.12';
 
 
 // ============================================================
@@ -1301,14 +1301,14 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
         scrubCtl.firstMotionAt && (now - scrubCtl.firstMotionAt >= 200);
       const rateFloor = canSlow ? 0.25 : 1;
       const mseNow = isMseVideo(video);
-      const rateCap = scrubCtl.phase === 'drag' ? 8 : (mseNow ? 40 : 10);
+      const rateCap = scrubCtl.phase === 'drag' ? 8 : 6;
       let want = Math.max(rateFloor, Math.min(rateCap, Math.abs(scrubCtl.v)));
       if (lag < -0.5) want = 1; // перескочили — не разгоняем
       if (scrubCtl.holdState) want = 1;
       const mseInertia = scrubCtl.phase === 'inertia' && mseNow;
       if (mseInertia && !scrubCtl.mseCadenceLogged) {
         scrubCtl.mseCadenceLogged = true;
-        sLog('mse inertia legacy: max=40 friction=0.92 rateStep=' + MSE_INERTIA_RATE_UPDATE_MS + 'ms');
+        sLog('mse inertia: max=6 friction=0.985445 rateStep=' + MSE_INERTIA_RATE_UPDATE_MS + 'ms');
       }
       const curRate = video.playbackRate;
       const sinceRate = scrubCtl.lastRateSetAt ? (now - scrubCtl.lastRateSetAt) : 999999;
