@@ -115,8 +115,8 @@ class ScrubberView @JvmOverloads constructor(
     private val inertiaFrictionMse = 0.985445f   // для MSE — тот же профиль
     private val inertiaStopPxPerSec = 10f
     private val inertiaMinPxPerSec = 50f
-    private val inertiaMaxPxPerSec = 6f * pxPerSecond
-    private val inertiaMaxMsePxPerSec = 6f * pxPerSecond
+    private val inertiaMaxPxPerSec = 8f * pxPerSecond
+    private val inertiaMaxMsePxPerSec = 8f * pxPerSecond
     /** VK/MSE: исходная скорость 40 и затухание 0.92. */
     var mseInertia: Boolean = false
     private var inertiaUniform = false
@@ -452,7 +452,7 @@ class ScrubberView @JvmOverloads constructor(
                     inertiaUniform = false
                     inertiaLate = false
                     inertiaVelocity = -clamped   // свайп вверх (v<0) двигает вперёд
-                    android.util.Log.d("Sollor", "SCRUB inertia max=6 friction=0.985445")
+                    android.util.Log.d("Sollor", "SCRUB inertia max=8 friction=0.985445")
                     inertiaRunning = true
                     lastInertiaSeekAt = SystemClock.uptimeMillis()
                     lastFrameAt = 0L
