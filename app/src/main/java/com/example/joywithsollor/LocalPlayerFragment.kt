@@ -305,6 +305,12 @@ class LocalPlayerFragment : Fragment() {
         applyCover(true)
         applyLocalFullscreen(uri.toString())
         open(uri.toString(), v, autoplay)
+        v.postDelayed({
+            if (isAdded) {
+                applyBarsOrientation()
+                applyLocalBars(localBarsHidden)
+            }
+        }, 220L)
     }
 
     private fun open(uri: String, view: View, autoplay: Boolean = false) {
@@ -452,6 +458,25 @@ class LocalPlayerFragment : Fragment() {
                 runCatching { bindSurface(android.view.Surface(st)) }
             }
         }
+    }
+
+    override fun onHiddenChanged(hidden: Boolean) {
+        super.onHiddenChanged(hidden)
+        if (hidden) return
+        view?.post {
+            if (isAdded && !isHidden) {
+                applyBarsOrientation()
+                applyLocalBars(localBarsHidden)
+                applyLocalFullscreen(grabbedUri ?: arguments?.getString(ARG_URI))
+            }
+        }
+        // после смены ориентации/показа вкладки раскладка должна догнать конфиг
+        view?.postDelayed({
+            if (isAdded && !isHidden) {
+                applyBarsOrientation()
+                applyLocalBars(localBarsHidden)
+            }
+        }, 180L)
     }
 
     override fun onResume() {

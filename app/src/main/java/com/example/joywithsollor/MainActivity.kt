@@ -571,8 +571,11 @@ class MainActivity : AppCompatActivity() {
         private set
     private var orientListener: android.view.OrientationEventListener? = null
 
-    private fun localPlayerActive(): Boolean =
-        ::viewModel.isInitialized && viewModel.getActiveTab()?.isLocal == true
+    private fun localPlayerActive(): Boolean {
+        if (::viewModel.isInitialized && viewModel.getActiveTab()?.isLocal == true) return true
+        val lp = supportFragmentManager.findFragmentByTag("lp") as? LocalPlayerFragment
+        return lp != null && !lp.isHidden
+    }
 
     fun applyFullscreenOrientation(orientation: String?) {
         if (localPlayerActive()) return
