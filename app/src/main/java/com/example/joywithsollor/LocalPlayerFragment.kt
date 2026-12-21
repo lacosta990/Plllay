@@ -289,7 +289,8 @@ class LocalPlayerFragment : Fragment() {
         applyLocalBars(false)
         applyLocalFullscreen(grabbedUri ?: uri)
         view.viewTreeObserver.addOnWindowFocusChangeListener { hasFocus ->
-            if (hasFocus) applyLocalFullscreen(grabbedUri ?: arguments?.getString(ARG_URI))
+            if (hasFocus && !isHidden && view?.isShown == true)
+                applyLocalFullscreen(grabbedUri ?: arguments?.getString(ARG_URI))
         }
     }
 
@@ -437,6 +438,7 @@ class LocalPlayerFragment : Fragment() {
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
+        if (isHidden) return
         // SurfaceView нужно пересоздать под новый размер, иначе видео остаётся маленьким
         view?.post {
             if (!isAdded) return@post
@@ -445,7 +447,6 @@ class LocalPlayerFragment : Fragment() {
             applyBarsOrientation()
             applyLocalBars(localBarsHidden)
             applyLocalFullscreen(grabbedUri ?: arguments?.getString(ARG_URI))
-            view?.postDelayed({ if (isAdded) reattachForSize() }, 150L)
             val st = tv2?.surfaceTexture
             if (st != null) {
                 runCatching { bindSurface(android.view.Surface(st)) }
@@ -455,7 +456,11 @@ class LocalPlayerFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
-        view?.post { applyLocalFullscreen(grabbedUri ?: arguments?.getString(ARG_URI)) }
+        if (isHidden) return
+        view?.post {
+            if (!isHidden && view?.isShown == true)
+                applyLocalFullscreen(grabbedUri ?: arguments?.getString(ARG_URI))
+        }
     }
 
     override fun onStart() {

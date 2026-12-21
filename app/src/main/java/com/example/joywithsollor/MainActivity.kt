@@ -197,14 +197,16 @@ class MainActivity : AppCompatActivity() {
         // screen.orientation.lock -> GeckoRuntime спрашивает приложение.
         runtime.orientationController.setDelegate(object : org.mozilla.geckoview.OrientationController.OrientationDelegate {
             override fun onOrientationLock(orientation: Int): org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.AllowOrDeny> {
-                SLog.d(TAG, "ORIENT_LOCK native=$orientation")
+                SLog.d(TAG, "ORIENT_LOCK native=$orientation local=" + localPlayerActive())
+                if (localPlayerActive()) return org.mozilla.geckoview.GeckoResult.allow()
                 lastSiteOrientationAt = System.currentTimeMillis()
                 fallbackOrientationActive = false
                 runOnUiThread { applyGeckoOrientation(orientation) }
                 return org.mozilla.geckoview.GeckoResult.allow()
             }
             override fun onOrientationUnlock() {
-                SLog.d(TAG, "ORIENT_UNLOCK native fallback=" + fallbackOrientationActive)
+                SLog.d(TAG, "ORIENT_UNLOCK native fallback=" + fallbackOrientationActive + " local=" + localPlayerActive())
+                if (localPlayerActive()) return
                 if (fallbackOrientationActive) {
                     SLog.d(TAG, "ORIENT_UNLOCK ignored (fallback orientation)")
                     return
@@ -569,7 +571,11 @@ class MainActivity : AppCompatActivity() {
         private set
     private var orientListener: android.view.OrientationEventListener? = null
 
+    private fun localPlayerActive(): Boolean =
+        ::viewModel.isInitialized && viewModel.getActiveTab()?.isLocal == true
+
     fun applyFullscreenOrientation(orientation: String?) {
+        if (localPlayerActive()) return
         when (orientation) {
             "landscape" -> {
                 fullscreenLandscape = true
@@ -594,6 +600,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Запрос ориентации от GeckoView (screen.orientation.lock на сайте). */
     fun applyGeckoOrientation(orientation: Int) {
+        if (localPlayerActive()) return
         when (orientation) {
             ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
             ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE,
