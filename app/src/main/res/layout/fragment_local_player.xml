@@ -21,12 +21,21 @@
             android:layout_gravity="bottom"
             android:layout_marginStart="60dp" android:layout_marginEnd="96dp"
             android:layout_marginBottom="60dp"/>
+        <ImageButton android:id="@+id/localBarsRestoreButton"
+            android:layout_width="48dp" android:layout_height="48dp"
+            android:layout_gravity="bottom|center_horizontal"
+            android:layout_marginBottom="16dp"
+            android:background="@drawable/bg_circle_black"
+            android:src="@drawable/ic_dot_white_24px"
+            app:tint="@color/icon_tint"
+            android:scaleType="centerInside"
+            android:visibility="gone"/>
     </FrameLayout>
 
     <LinearLayout android:id="@+id/localControlBar"
         android:layout_width="match_parent" android:layout_height="64dp"
         android:orientation="horizontal" android:background="#17171A"
-        android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp">
+        android:gravity="top" android:paddingStart="16dp" android:paddingEnd="16dp">
         <ImageButton android:id="@+id/localPlay" android:layout_width="48dp" android:layout_height="48dp"
             android:background="@drawable/bg_circle" android:src="@drawable/ic_play_arrow_24px"
             app:tint="@color/icon_tint" android:scaleType="centerInside"/>

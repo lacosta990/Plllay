@@ -47,6 +47,8 @@ class LocalPlayerFragment : Fragment() {
     private var pendingSeek: Double? = null
     private var seekScheduled = false
     private var mpvPfd: android.os.ParcelFileDescriptor? = null
+    private var coverOn = true
+    private var localBarsHidden = false
     private var rateScrub = false
     private var rateScrubWasPlaying = false
     private var localPlayDirection = "forward"
@@ -82,6 +84,7 @@ class LocalPlayerFragment : Fragment() {
         mpvLib?.setOptionString("cache", "yes")
         mpvLib?.setOptionString("demuxer-max-bytes", "256MiB")
         mpvLib?.setOptionString("demuxer-max-back-bytes", "128MiB")
+        applyCover(true)
         mpvLib?.addObserver(object : MPVLib.EventObserver {
             override fun eventProperty(property: String) {}
             override fun eventProperty(property: String, value: Boolean) {}
@@ -229,19 +232,14 @@ class LocalPlayerFragment : Fragment() {
         view.findViewById<ImageButton>(R.id.addTabButton)?.setOnClickListener {
             (activity as? MainActivity)?.createNewTab()
         }
-        var covered = false
         view.findViewById<ImageButton>(R.id.localCover)?.setOnClickListener {
-            covered = !covered
-            mpvLib?.setPropertyDouble("panscan", if (covered) 1.0 else 0.0)
+            applyCover(!coverOn)
         }
         view.findViewById<ImageButton>(R.id.barsToggleButton)?.setOnClickListener {
-            val show = view.findViewById<android.view.View>(R.id.localControlBar)?.visibility != android.view.View.VISIBLE
-            val vis = if (show) android.view.View.VISIBLE else android.view.View.GONE
-            view.findViewById<android.view.View>(R.id.localControlBar)?.visibility = vis
-            view.findViewById<android.view.View>(R.id.localNavBar)?.visibility = vis
-            view.findViewById<android.view.View>(R.id.localScrubber)?.visibility = vis
-            view.findViewById<android.view.View>(R.id.localSeekBar)?.visibility = vis
-            view.findViewById<android.view.View>(R.id.localProgress)?.visibility = vis
+            applyLocalBars(true)
+        }
+        view.findViewById<ImageButton>(R.id.localBarsRestoreButton)?.setOnClickListener {
+            applyLocalBars(false)
         }
         view.findViewById<ImageButton>(R.id.backButton).setOnClickListener {
             runCatching { mpvLib?.command(arrayOf("stop")) }
@@ -288,6 +286,7 @@ class LocalPlayerFragment : Fragment() {
         view.postDelayed(ticker!!, 100L)
         render()
         applyBarsOrientation()
+        applyLocalBars(false)
         applyLocalFullscreen(grabbedUri ?: uri)
         view.viewTreeObserver.addOnWindowFocusChangeListener { hasFocus ->
             if (hasFocus) applyLocalFullscreen(grabbedUri ?: arguments?.getString(ARG_URI))
@@ -302,6 +301,7 @@ class LocalPlayerFragment : Fragment() {
         val v = view ?: return
         grabbedUri = uri.toString()
         arguments?.putString(ARG_URI, uri.toString())
+        applyCover(true)
         applyLocalFullscreen(uri.toString())
         open(uri.toString(), v, autoplay)
     }
@@ -338,6 +338,40 @@ class LocalPlayerFragment : Fragment() {
     }
 
 
+    private fun applyCover(on: Boolean) {
+        coverOn = on
+        mpvLib?.setPropertyDouble("panscan", if (on) 1.0 else 0.0)
+        view?.findViewById<ImageButton>(R.id.localCover)?.setImageResource(
+            if (on) R.drawable.ic_cover_on_24px else R.drawable.ic_cover_off_24px
+        )
+    }
+
+    /** Clear view локального плеера: как в веб-версии — restore-точка и мягкие оверлеи. */
+    private fun applyLocalBars(hidden: Boolean) {
+        localBarsHidden = hidden
+        val v = view ?: return
+        val land = resources.configuration.orientation ==
+            android.content.res.Configuration.ORIENTATION_LANDSCAPE
+        val control = v.findViewById<android.widget.LinearLayout>(R.id.localControlBar)
+        val nav = v.findViewById<android.widget.LinearLayout>(R.id.localNavBar)
+        val restore = v.findViewById<ImageButton>(R.id.localBarsRestoreButton)
+        val scrubber = v.findViewById<android.view.View>(R.id.localScrubber)
+        val seek = v.findViewById<android.view.View>(R.id.localSeekBar)
+        val progress = v.findViewById<android.view.View>(R.id.localProgress)
+        nav?.visibility = if (hidden) android.view.View.GONE else android.view.View.VISIBLE
+        // В ландскейпе при clear view оставляем боковую панель управления как в вебе.
+        control?.visibility = if (!hidden || land) android.view.View.VISIBLE else android.view.View.GONE
+        restore?.visibility = if (hidden) android.view.View.VISIBLE else android.view.View.GONE
+        val alpha = if (hidden) 0.15f else 1f
+        scrubber?.alpha = alpha
+        seek?.alpha = alpha
+        progress?.alpha = alpha
+        if (!land) {
+            control?.gravity = android.view.Gravity.TOP
+        }
+        if (hidden) restore?.bringToFront()
+    }
+
     private fun applyBarsOrientation() {
         val v = view ?: return
         val land = resources.configuration.orientation ==
@@ -370,6 +404,7 @@ class LocalPlayerFragment : Fragment() {
         val left = requireContext().getSharedPreferences("browser", 0).getBoolean("barsOnLeft", false)
         root.layoutDirection = if (land && left) android.view.View.LAYOUT_DIRECTION_RTL
                                else android.view.View.LAYOUT_DIRECTION_LTR
+        applyLocalBars(localBarsHidden)
         root.requestLayout()
     }
 
@@ -408,6 +443,7 @@ class LocalPlayerFragment : Fragment() {
             val tv2 = view?.findViewById<TextureView>(R.id.mpvSurface)
             tv2?.requestLayout()
             applyBarsOrientation()
+            applyLocalBars(localBarsHidden)
             applyLocalFullscreen(grabbedUri ?: arguments?.getString(ARG_URI))
             view?.postDelayed({ if (isAdded) reattachForSize() }, 150L)
             val st = tv2?.surfaceTexture
