@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.37';
+window.__sollorLoaded = '12.38';
 
 
 // ============================================================
@@ -1661,7 +1661,12 @@ window.Sollor.log('js', 'sollor.js ' + window.__sollorLoaded + ' загруже�
       if (finalFrac != null && isFinite(Number(finalFrac)) && durNow > 0) {
         finalTarget = Math.min(durNow - 0.2, Math.max(0, Number(finalFrac) * durNow));
       }
-      const needFinalSeek = !!(videoNow && !isTargetBuffered(videoNow, finalTarget));
+      // Раньше здесь было only isTargetBuffered: если цель уже в буфере,
+      // финальный seek пропускался. Но rate-превью на VK MSE может стоять
+      // на месте (currentTime не едет), и видео остаётся на старой позиции.
+      // Поэтому сверяем фактические часы, а не только буфер.
+      const curNow = videoNow && isFinite(videoNow.currentTime) ? videoNow.currentTime : 0;
+      const needFinalSeek = !!videoNow && Math.abs(finalTarget - curNow) > 0.75;
       sLog('rate preview end target=' + finalTarget.toFixed(1) +
            ' cur=' + (videoNow ? videoNow.currentTime.toFixed(1) : '?') +
            ' needFinalSeek=' + needFinalSeek);
