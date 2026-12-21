@@ -440,13 +440,7 @@ class LocalPlayerFragment : Fragment() {
         fsControl?.visibility = if (hidden && land) android.view.View.VISIBLE else android.view.View.GONE
         fsScrim?.visibility = if (hidden && land) android.view.View.VISIBLE else android.view.View.GONE
         restore?.visibility = if (hidden) android.view.View.VISIBLE else android.view.View.GONE
-        val alpha = if (hidden && localClearFaded) 0.15f else 1f
-        control?.alpha = if (hidden) 1f else 1f
-        fsControl?.alpha = alpha
-        fsScrim?.alpha = alpha
-        scrubber?.alpha = alpha
-        seek?.alpha = alpha
-        progress?.alpha = alpha
+        applyLocalOverlayAlpha(animate = true)
         restore?.alpha = 1f
         if (!land) control?.gravity = android.view.Gravity.TOP
         val sideLeft = requireContext().getSharedPreferences("browser", 0)
@@ -534,6 +528,27 @@ class LocalPlayerFragment : Fragment() {
         }
         if (hidden && !localClearFaded) scheduleLocalClearFade()
         if (hidden) restore?.bringToFront()
+    }
+
+    /** Плавно гасит/возвращает все локальные оверлеи. */
+    private fun applyLocalOverlayAlpha(animate: Boolean) {
+        val v = view ?: return
+        val target = if (localBarsHidden && localClearFaded) 0.15f else 1f
+        listOfNotNull(
+            v.findViewById<android.view.View>(R.id.localControlBar),
+            v.findViewById<android.view.View>(R.id.localFsControlBar),
+            v.findViewById<android.view.View>(R.id.localFsScrim),
+            v.findViewById<android.view.View>(R.id.localScrubber),
+            v.findViewById<android.view.View>(R.id.localSeekBar),
+            v.findViewById<android.view.View>(R.id.localProgress)
+        ).forEach { view ->
+            if (animate) {
+                view.animate().alpha(target).setDuration(350L)
+                    .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+            } else {
+                view.alpha = target
+            }
+        }
     }
 
     /** Тап по видео/кнопкам в clearview возвращает оверлеи не меняя режим. */
