@@ -12,6 +12,11 @@ import com.google.android.material.floatingactionbutton.FloatingActionButton
 
 class TabsFragment : Fragment() {
 
+    override fun onResume() {
+        super.onResume()
+        (requireActivity() as? MainActivity)?.lockTabsPortrait()
+    }
+
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, saved: Bundle?): View =
         inflater.inflate(R.layout.fragment_tabs, container, false)
 

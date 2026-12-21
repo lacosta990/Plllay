@@ -197,16 +197,18 @@ class MainActivity : AppCompatActivity() {
         // screen.orientation.lock -> GeckoRuntime спрашивает приложение.
         runtime.orientationController.setDelegate(object : org.mozilla.geckoview.OrientationController.OrientationDelegate {
             override fun onOrientationLock(orientation: Int): org.mozilla.geckoview.GeckoResult<org.mozilla.geckoview.AllowOrDeny> {
-                SLog.d(TAG, "ORIENT_LOCK native=$orientation local=" + localPlayerActive())
-                if (localPlayerActive()) return org.mozilla.geckoview.GeckoResult.allow()
+                SLog.d(TAG, "ORIENT_LOCK native=$orientation local=" + localPlayerActive() +
+                        " tabs=" + tabsOrientationActive())
+                if (localPlayerActive() || tabsOrientationActive()) return org.mozilla.geckoview.GeckoResult.allow()
                 lastSiteOrientationAt = System.currentTimeMillis()
                 fallbackOrientationActive = false
                 runOnUiThread { applyGeckoOrientation(orientation) }
                 return org.mozilla.geckoview.GeckoResult.allow()
             }
             override fun onOrientationUnlock() {
-                SLog.d(TAG, "ORIENT_UNLOCK native fallback=" + fallbackOrientationActive + " local=" + localPlayerActive())
-                if (localPlayerActive()) return
+                SLog.d(TAG, "ORIENT_UNLOCK native fallback=" + fallbackOrientationActive +
+                        " local=" + localPlayerActive() + " tabs=" + tabsOrientationActive())
+                if (localPlayerActive() || tabsOrientationActive()) return
                 if (fallbackOrientationActive) {
                     SLog.d(TAG, "ORIENT_UNLOCK ignored (fallback orientation)")
                     return
@@ -222,6 +224,11 @@ class MainActivity : AppCompatActivity() {
 
         viewModel = ViewModelProvider(this).get(TabsViewModel::class.java)
         viewModel.initFirstTab(runtime)
+        supportFragmentManager.addOnBackStackChangedListener {
+            if (supportFragmentManager.findFragmentByTag("tabs") == null) {
+                tabsOrientationLocked = false
+            }
+        }
         viewModel.onTabsEmpty = { viewModel.createTab(TabsViewModel.HOME_URL, runtime) }
         viewModel.newTabUrl = getSharedPreferences("browser", 0)
             .getString("new_tab_url", null) ?: viewModel.newTabUrl
@@ -426,6 +433,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private var pendingPortraitAction: (() -> Unit)? = null
+    private var tabsOrientationLocked = false
 
     override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
         super.onConfigurationChanged(newConfig)
@@ -446,13 +454,26 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /** Табы всегда portrait: их ориентация не должна меняться от веба/локального видео. */
+    fun lockTabsPortrait() {
+        tabsOrientationLocked = true
+        if (requestedOrientation != ActivityInfo.SCREEN_ORIENTATION_PORTRAIT) {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        }
+    }
+
+    private fun tabsOrientationActive(): Boolean =
+        tabsOrientationLocked ||
+            supportFragmentManager.findFragmentById(R.id.fragmentContainer) is TabsFragment
+
     /** Открыть экран табов: всегда сначала portrait, потом показываем табы. */
     fun openTabs() {
+        tabsOrientationLocked = true
         (supportFragmentManager.findFragmentByTag("lp") as? LocalPlayerFragment)?.suspendOrientationForExit()
         requestPortraitThen {
             (supportFragmentManager.findFragmentByTag("lp") as? LocalPlayerFragment)?.leaveLocalFullscreen()
             supportFragmentManager.beginTransaction()
-                .replace(R.id.fragmentContainer, TabsFragment())
+                .replace(R.id.fragmentContainer, TabsFragment(), "tabs")
                 .addToBackStack(null)
                 .commit()
         }
@@ -460,6 +481,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Выбор вкладки из экрана табов: сначала переключаем, потом закрываем табы. */
     fun selectTabFromTabs(pos: Int) {
+        tabsOrientationLocked = false
         viewModel.switchTab(pos)
         supportFragmentManager.popBackStack()
     }
@@ -479,6 +501,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Гарантированно показать браузер (закрыть экран табов, если он на экране). */
     fun showBrowserNow() {
+        tabsOrientationLocked = false
         val fm = supportFragmentManager
         val cur = fm.findFragmentById(R.id.fragmentContainer)
         if (cur !is MainFragment) {
@@ -628,7 +651,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     fun applyFullscreenOrientation(orientation: String?) {
-        if (localPlayerActive()) return
+        if (localPlayerActive() || tabsOrientationActive()) return
         when (orientation) {
             "landscape" -> {
                 fullscreenLandscape = true
@@ -653,7 +676,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Запрос ориентации от GeckoView (screen.orientation.lock на сайте). */
     fun applyGeckoOrientation(orientation: Int) {
-        if (localPlayerActive()) return
+        if (localPlayerActive() || tabsOrientationActive()) return
         when (orientation) {
             ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE,
             ActivityInfo.SCREEN_ORIENTATION_REVERSE_LANDSCAPE,
