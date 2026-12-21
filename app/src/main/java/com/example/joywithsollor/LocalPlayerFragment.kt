@@ -48,8 +48,10 @@ class LocalPlayerFragment : Fragment() {
     private var seekScheduled = false
     private var mpvPfd: android.os.ParcelFileDescriptor? = null
     private var coverOn = true
+    private var muted = false
     private var localBarsHidden = false
     private var orientationSuspended = false
+    private var sideAnimating = false
     private var rateScrub = false
     private var rateScrubWasPlaying = false
     private var localPlayDirection = "forward"
@@ -86,6 +88,7 @@ class LocalPlayerFragment : Fragment() {
         mpvLib?.setOptionString("demuxer-max-bytes", "256MiB")
         mpvLib?.setOptionString("demuxer-max-back-bytes", "128MiB")
         applyCover(true)
+        applyMute(false)
         mpvLib?.addObserver(object : MPVLib.EventObserver {
             override fun eventProperty(property: String) {}
             override fun eventProperty(property: String, value: Boolean) {}
@@ -131,16 +134,19 @@ class LocalPlayerFragment : Fragment() {
                         mpvLib?.setPropertyBoolean("pause", false)
                         resumeAfterReattach = false
                     }
+                    return
                 }
-                // новая поверхность после мультитаска: vo оживает только с новым loadfile
+                // surface пересоздана после мультитаска/поворота: один раз перезапускаем файл
                 val u = grabbedUri
-                if (u != null) {
-                    mpvLib?.command(arrayOf("stop"))
-                    mpvLib?.command(arrayOf("loadfile", u))
+                if (u != null && started) {
+                    runCatching { mpvLib?.command(arrayOf("stop")) }
+                    runCatching { mpvLib?.command(arrayOf("loadfile", u)) }
                     if (lastPos > 0) {
-                        mpvLib?.command(arrayOf("seek", (lastPos / 1000.0).toString(), "absolute", "exact"))
+                        runCatching { mpvLib?.command(arrayOf("seek", lastPos.toString(), "absolute", "exact")) }
                     }
-                    mpvLib?.setPropertyBoolean("pause", false)
+                    mpvLib?.setPropertyBoolean("pause", !resumeAfterReattach)
+                    resumeAfterReattach = false
+                    return
                 }
                 if (!started) {
                     started = true
@@ -148,11 +154,15 @@ class LocalPlayerFragment : Fragment() {
                 }
             }
             override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
-                SLog.d("MPV", "texture resized to ${w}x${h} -> reload")
-                view?.post { reloadForNewSurfaceSize() }
+                // Просто ресайз поверхности: НЕ перезапускаем mpv. Reload здесь терял video output.
+                SLog.d("MPV", "texture resized to ${w}x${h}")
             }
             override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
-                runCatching { lastPos = mpvLib?.getPropertyDouble("time-pos") ?: 0.0 }
+                runCatching { lastPos = mpvLib?.getPropertyDouble("time-pos") ?: lastPos }
+                runCatching { resumeAfterReattach = mpvLib?.getPropertyBoolean("pause")?.not() ?: true }
+                runCatching { mpvLib?.detachSurface() }
+                boundSurface = null
+                surfaceReady = false
                 return true
             }
             override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
@@ -228,13 +238,21 @@ class LocalPlayerFragment : Fragment() {
             val prefs = requireContext().getSharedPreferences("browser", 0)
             val left = !prefs.getBoolean("barsOnLeft", false)
             prefs.edit().putBoolean("barsOnLeft", left).apply()
-            applyBarsOrientation()
+            if (resources.configuration.orientation ==
+                android.content.res.Configuration.ORIENTATION_LANDSCAPE) {
+                animateLocalBarsToSide(left)
+            } else {
+                applyBarsOrientation()
+            }
         }
         view.findViewById<ImageButton>(R.id.addTabButton)?.setOnClickListener {
             (activity as? MainActivity)?.createNewTab()
         }
         view.findViewById<ImageButton>(R.id.localCover)?.setOnClickListener {
             applyCover(!coverOn)
+        }
+        view.findViewById<ImageButton>(R.id.localMute)?.setOnClickListener {
+            applyMute(!muted)
         }
         view.findViewById<ImageButton>(R.id.barsToggleButton)?.setOnClickListener {
             applyLocalBars(true)
@@ -353,6 +371,14 @@ class LocalPlayerFragment : Fragment() {
         )
     }
 
+    private fun applyMute(on: Boolean) {
+        muted = on
+        mpvLib?.setPropertyBoolean("mute", on)
+        view?.findViewById<ImageButton>(R.id.localMute)?.setImageResource(
+            if (on) R.drawable.ic_volume_off_24px else R.drawable.ic_volume_up_24px
+        )
+    }
+
     /** Clear view локального плеера: как в веб-версии — restore-точка и мягкие оверлеи. */
     private fun applyLocalBars(hidden: Boolean) {
         localBarsHidden = hidden
@@ -377,6 +403,112 @@ class LocalPlayerFragment : Fragment() {
             control?.gravity = android.view.Gravity.TOP
         }
         if (hidden) restore?.bringToFront()
+    }
+
+    private fun applyBarMetrics(land: Boolean) {
+        val v = view ?: return
+        val d = resources.displayMetrics.density
+        val cb = v.findViewById<android.widget.LinearLayout>(R.id.localControlBar) ?: return
+        val nb = v.findViewById<android.widget.LinearLayout>(R.id.localNavBar) ?: return
+        // control bar: размеры/отступы как у веб-контролбара
+        if (land) {
+            cb.setPadding((4 * d).toInt(), (8 * d).toInt(), (4 * d).toInt(), 0)
+            cb.gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+            val buttons = (0 until cb.childCount).map { cb.getChildAt(it) }
+            buttons.forEachIndexed { i, child ->
+                val lp = child.layoutParams as? android.widget.LinearLayout.LayoutParams ?: return@forEachIndexed
+                lp.marginEnd = 0
+                lp.bottomMargin = if (i == buttons.lastIndex) 0 else (4 * d).toInt()
+                child.layoutParams = lp
+            }
+        } else {
+            cb.setPadding((16 * d).toInt(), 0, (16 * d).toInt(), 0)
+            cb.gravity = android.view.Gravity.TOP
+            (0 until cb.childCount).forEach { i ->
+                val child = cb.getChildAt(i)
+                val lp = child.layoutParams as? android.widget.LinearLayout.LayoutParams ?: return@forEach
+                lp.marginEnd = 0
+                lp.bottomMargin = 0
+                child.layoutParams = lp
+            }
+        }
+        // nav bar: тот же порядок и те же отступы, что в вебе
+        if (land) {
+            nb.setPadding((4 * d).toInt(), (8 * d).toInt(), (4 * d).toInt(), (8 * d).toInt())
+            nb.gravity = android.view.Gravity.TOP or android.view.Gravity.CENTER_HORIZONTAL
+        } else {
+            nb.setPadding((4 * d).toInt(), 0, (4 * d).toInt(), 0)
+            nb.gravity = android.view.Gravity.CENTER_VERTICAL
+        }
+        val spacer = v.findViewById<android.view.View>(R.id.localNavSpacer)
+        val slp = spacer?.layoutParams as? android.widget.LinearLayout.LayoutParams
+        if (slp != null) {
+            if (land) { slp.width = 1; slp.height = 0; slp.weight = 1f }
+            else { slp.width = 0; slp.height = 1; slp.weight = 1f }
+            spacer.layoutParams = slp
+        }
+        listOf(R.id.scrubberSideButton, R.id.backButton, R.id.addTabButton,
+            R.id.tabsButton, R.id.localFilesButton, R.id.barsToggleButton).forEach { id ->
+            val b = v.findViewById<ImageButton>(id) ?: return@forEach
+            val lp = b.layoutParams as? android.widget.LinearLayout.LayoutParams ?: return@forEach
+            if (land) {
+                lp.bottomMargin = if (id == R.id.barsToggleButton) 0 else (4 * d).toInt()
+                lp.marginEnd = 0
+            } else {
+                lp.bottomMargin = 0
+                lp.marginEnd = 0
+            }
+            b.layoutParams = lp
+        }
+    }
+
+    /** Как в веб-версии: бары уезжают за край и выезжают с новой стороны. */
+    private fun animateLocalBarsToSide(newSideLeft: Boolean) {
+        val v = view ?: return
+        val root = v as? android.widget.LinearLayout ?: return
+        val cb = v.findViewById<android.widget.LinearLayout>(R.id.localControlBar) ?: return
+        val nb = v.findViewById<android.widget.LinearLayout>(R.id.localNavBar) ?: return
+        val area = v.findViewById<android.view.View>(R.id.localVideoArea) ?: return
+        if (sideAnimating) return
+        sideAnimating = true
+        val barsOnLeftNow = root.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+        val distance = (cb.width.takeIf { it > 0 } ?: (64 * resources.displayMetrics.density).toInt()).toFloat()
+        val oldAreaX = area.x
+        listOf(cb, nb).forEach { bar ->
+            bar.animate().translationX(if (barsOnLeftNow) -distance else distance)
+                .alpha(0f).setDuration(150L).start()
+        }
+        root.postDelayed({
+            applyBarsOrientation()
+            val vto = root.viewTreeObserver
+            vto.addOnPreDrawListener(object : android.view.ViewTreeObserver.OnPreDrawListener {
+                override fun onPreDraw(): Boolean {
+                    vto.removeOnPreDrawListener(this)
+                    val shift = oldAreaX - area.x
+                    if (shift != 0f) {
+                        area.translationX = shift
+                        area.animate().translationX(0f).setDuration(260L)
+                            .setInterpolator(android.view.animation.DecelerateInterpolator()).start()
+                    }
+                    return true
+                }
+            })
+            root.post {
+                val nowLeft = root.layoutDirection == android.view.View.LAYOUT_DIRECTION_RTL
+                listOf(cb, nb).forEach { bar ->
+                    bar.translationX = if (nowLeft) -distance else distance
+                    bar.alpha = 0f
+                    bar.animate().translationX(0f).alpha(1f).setDuration(200L).start()
+                }
+                root.postDelayed({
+                    cb.translationX = 0f
+                    nb.translationX = 0f
+                    area.translationX = 0f
+                    sideAnimating = false
+                    applyBarsOrientation()
+                }, 240L)
+            }
+        }, 160L)
     }
 
     private fun applyBarsOrientation() {
@@ -411,6 +543,7 @@ class LocalPlayerFragment : Fragment() {
         val left = requireContext().getSharedPreferences("browser", 0).getBoolean("barsOnLeft", false)
         root.layoutDirection = if (land && left) android.view.View.LAYOUT_DIRECTION_RTL
                                else android.view.View.LAYOUT_DIRECTION_LTR
+        applyBarMetrics(land)
         applyLocalBars(localBarsHidden)
         root.requestLayout()
     }

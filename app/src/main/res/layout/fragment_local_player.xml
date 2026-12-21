@@ -51,6 +51,9 @@
         <ImageButton android:id="@+id/localCover" android:layout_width="48dp" android:layout_height="48dp"
             android:background="@drawable/bg_circle" android:src="@drawable/ic_cover_off_24px"
             app:tint="@color/icon_tint" android:scaleType="centerInside"/>
+        <ImageButton android:id="@+id/localMute" android:layout_width="48dp" android:layout_height="48dp"
+            android:background="@drawable/bg_circle" android:src="@drawable/ic_volume_up_24px"
+            app:tint="@color/icon_tint" android:scaleType="centerInside"/>
     </LinearLayout>
 
     <LinearLayout android:id="@+id/localNavBar"
@@ -61,15 +64,6 @@
             android:layout_height="48dp" android:background="@drawable/bg_circle"
             android:src="@drawable/ic_swap_24px" app:tint="@color/icon_tint"
             android:scaleType="centerInside"/>
-        <ImageButton android:id="@+id/reloadScriptsButton" android:layout_width="48dp"
-            android:layout_height="48dp" android:background="@drawable/bg_circle"
-            android:src="@drawable/ic_refresh_24px" app:tint="@color/icon_tint"
-            android:scaleType="centerInside"/>
-        <ImageButton android:id="@+id/barsToggleButton" android:layout_width="48dp"
-            android:layout_height="48dp" android:background="@drawable/bg_circle"
-            android:src="@drawable/ic_dot_white_24px" app:tint="@color/icon_tint"
-            android:scaleType="centerInside"/>
-        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
         <ImageButton android:id="@+id/backButton" android:layout_width="48dp"
             android:layout_height="48dp" android:background="@drawable/bg_circle"
             android:src="@drawable/ic_back_24px" app:tint="@color/back_icon_tint"
@@ -85,6 +79,11 @@
         <ImageButton android:id="@+id/localFilesButton" android:layout_width="48dp"
             android:layout_height="48dp" android:background="@drawable/bg_circle"
             android:src="@drawable/ic_folder_video_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside"/>
+        <View android:id="@+id/localNavSpacer" android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+        <ImageButton android:id="@+id/barsToggleButton" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_dot_white_24px" app:tint="@color/icon_tint"
             android:scaleType="centerInside"/>
     </LinearLayout>
 </LinearLayout>
