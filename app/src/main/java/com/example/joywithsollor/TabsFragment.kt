@@ -28,8 +28,12 @@ class TabsFragment : Fragment() {
         val adapter = TabsAdapter(
             onClick = { pos ->
                 if (pos >= 0) {
-                    parentFragmentManager.popBackStack()
-                    view.post { vm.switchTab(pos) }
+                    // Сначала переключаем активную вкладку, потом закрываем табы:
+                    // иначе popBackStack на миг показывает старый локальный landscape-фрагмент.
+                    view.post {
+                        vm.switchTab(pos)
+                        parentFragmentManager.popBackStack()
+                    }
                 }
             },
             onClose = { pos -> if (pos >= 0) vm.closeTab(pos) }
