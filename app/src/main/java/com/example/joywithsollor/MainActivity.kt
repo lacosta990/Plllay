@@ -246,11 +246,14 @@ class MainActivity : AppCompatActivity() {
                 }.commitNowAllowingStateLoss()
                 if (!created) lp?.openUri(android.net.Uri.parse(tab.localUri), false)
             } else {
-                lp?.leaveLocalFullscreen()
-                fm.beginTransaction().apply {
-                    lp?.let { hide(it) }
-                    web?.let { show(it) }
-                }.commitAllowingStateLoss()
+                val showWeb = {
+                    lp?.leaveLocalFullscreen()
+                    fm.beginTransaction().apply {
+                        lp?.let { hide(it) }
+                        web?.let { show(it) }
+                    }.commitNowAllowingStateLoss()
+                }
+                if (lp != null && !lp.isHidden) requestPortraitThen(showWeb) else showWeb()
             }
         }
 
@@ -413,6 +416,44 @@ class MainActivity : AppCompatActivity() {
                     "BR=${r(android.view.RoundedCorner.POSITION_BOTTOM_RIGHT)} " +
                     "decor=${v.width}x${v.height} density=${resources.displayMetrics.density}")
         }
+    }
+
+    private var pendingPortraitAction: (() -> Unit)? = null
+
+    override fun onConfigurationChanged(newConfig: android.content.res.Configuration) {
+        super.onConfigurationChanged(newConfig)
+        if (newConfig.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
+            val action = pendingPortraitAction ?: return
+            pendingPortraitAction = null
+            action()
+        }
+    }
+
+    /** Выполнить переход только после реального применения portrait. */
+    private fun requestPortraitThen(action: () -> Unit) {
+        requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+        if (resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_PORTRAIT) {
+            action()
+        } else {
+            pendingPortraitAction = action
+        }
+    }
+
+    /** Открыть экран табов: всегда сначала portrait, потом показываем табы. */
+    fun openTabs() {
+        requestPortraitThen {
+            (supportFragmentManager.findFragmentByTag("lp") as? LocalPlayerFragment)?.leaveLocalFullscreen()
+            supportFragmentManager.beginTransaction()
+                .replace(R.id.fragmentContainer, TabsFragment())
+                .addToBackStack(null)
+                .commit()
+        }
+    }
+
+    /** Выбор вкладки из экрана табов: сначала переключаем, потом закрываем табы. */
+    fun selectTabFromTabs(pos: Int) {
+        viewModel.switchTab(pos)
+        supportFragmentManager.popBackStack()
     }
 
     /** Назад из локального видео: вернуться на веб-вкладку (или создать домашнюю). */

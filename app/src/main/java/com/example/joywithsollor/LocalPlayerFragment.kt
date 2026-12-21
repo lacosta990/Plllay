@@ -250,10 +250,7 @@ class LocalPlayerFragment : Fragment() {
             pickLocal.launch(arrayOf("video/*"))
         }
         view.findViewById<ImageButton>(R.id.tabsButton).setOnClickListener {
-            leaveLocalFullscreen()
-            parentFragmentManager.beginTransaction()
-                .replace(R.id.fragmentContainer, TabsFragment())
-                .addToBackStack(null).commit()
+            (activity as? MainActivity)?.openTabs()
         }
         val zoom = view.findViewById<ImageButton>(R.id.localZoom)
         var zx = 0f; var zy = 0f

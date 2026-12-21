@@ -415,11 +415,7 @@ class MainFragment : Fragment() {
         }
 
         tabsButton?.setOnClickListener {
-            forcePortraitIfFsLandscape()
-            parentFragmentManager.beginTransaction()
-                .replace(R.id.fragmentContainer, TabsFragment())
-                .addToBackStack(null)
-                .commit()
+            (requireActivity() as? MainActivity)?.openTabs()
         }
         scrubberButton?.setOnClickListener {
             val newSideLeft = !barsOnLeft

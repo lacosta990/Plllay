@@ -1,6 +1,5 @@
 package com.example.joywithsollor
 
-import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -18,8 +17,6 @@ class TabsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
-        // Экран вкладок всегда строго портретный, даже если открыт из локального landscape-видео.
-        requireActivity().requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 
         val vm = ViewModelProvider(requireActivity()).get(TabsViewModel::class.java)
         val list = view.findViewById<RecyclerView>(R.id.tabsRecyclerView)
@@ -30,10 +27,7 @@ class TabsFragment : Fragment() {
                 if (pos >= 0) {
                     // Сначала переключаем активную вкладку, потом закрываем табы:
                     // иначе popBackStack на миг показывает старый локальный landscape-фрагмент.
-                    view.post {
-                        vm.switchTab(pos)
-                        parentFragmentManager.popBackStack()
-                    }
+                    (requireActivity() as? MainActivity)?.selectTabFromTabs(pos)
                 }
             },
             onClose = { pos -> if (pos >= 0) vm.closeTab(pos) }
