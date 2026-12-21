@@ -83,21 +83,8 @@
         <LinearLayout android:id="@+id/controlBar" android:layout_width="match_parent"
             android:layout_height="64dp" android:orientation="horizontal"
             android:background="#17171A"
-            android:gravity="center_vertical" android:paddingStart="16dp" android:paddingEnd="16dp"
+            android:gravity="center_vertical" android:paddingStart="4dp" android:paddingEnd="4dp"
             android:visibility="gone">
-            <ImageButton android:id="@+id/controlPlay" android:layout_width="48dp"
-                android:layout_height="48dp" android:background="@drawable/bg_circle"
-                android:src="@drawable/ic_play_arrow_24px" app:tint="@color/icon_tint"
-                android:scaleType="centerInside" android:contentDescription="Play"/>
-            <ImageButton android:id="@+id/controlRewind" android:layout_width="48dp"
-                android:layout_height="48dp" android:background="@drawable/bg_circle"
-                android:src="@drawable/ic_replay_10_24px" app:tint="@color/icon_tint"
-                android:scaleType="centerInside" android:contentDescription="Rewind"/>
-            <ImageButton android:id="@+id/controlForward" android:layout_width="48dp"
-                android:layout_height="48dp" android:background="@drawable/bg_circle"
-                android:src="@drawable/ic_forward_10_24px" app:tint="@color/icon_tint"
-                android:scaleType="centerInside" android:contentDescription="Forward"/>
-            <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
             <ImageButton android:id="@+id/controlFit" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
                 android:src="@drawable/ic_cover_off_24px" app:tint="@color/icon_tint"
@@ -106,10 +93,23 @@
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
                 android:src="@drawable/ic_volume_up_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside" android:contentDescription="Mute"/>
+            <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
             <ImageButton android:id="@+id/controlFullscreen" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
                 android:src="@drawable/ic_fullscreen_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside" android:contentDescription="Fullscreen"/>
+            <ImageButton android:id="@+id/controlForward" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="@drawable/bg_circle"
+                android:src="@drawable/ic_forward_10_24px" app:tint="@color/icon_tint"
+                android:scaleType="centerInside" android:contentDescription="Forward"/>
+            <ImageButton android:id="@+id/controlRewind" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="@drawable/bg_circle"
+                android:src="@drawable/ic_replay_10_24px" app:tint="@color/icon_tint"
+                android:scaleType="centerInside" android:contentDescription="Rewind"/>
+            <ImageButton android:id="@+id/controlPlay" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="@drawable/bg_circle"
+                android:src="@drawable/ic_play_arrow_24px" app:tint="@color/icon_tint"
+                android:scaleType="centerInside" android:contentDescription="Play"/>
         </LinearLayout>
 
         <!-- Навигация: 48dp; слева три, справа три -->

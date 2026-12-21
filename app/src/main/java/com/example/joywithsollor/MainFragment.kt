@@ -1428,6 +1428,10 @@ class MainFragment : Fragment() {
         } else {
             scrubberOverlay?.visibility = View.VISIBLE
             progressOverlay?.visibility = View.VISIBLE
+            // При выходе из фулскрина полоса пряталась; при повторном входе
+            // её нужно явно вернуть, иначе она остаётся GONE.
+            seekBar?.visibility = View.VISIBLE
+            seekTimes?.visibility = View.VISIBLE
         }
 
         // В ландскейпе urlBar — контейнер GeckoView, его не прячем
