@@ -234,16 +234,17 @@ class MainActivity : AppCompatActivity() {
             val web = fm.findFragmentByTag("web") as? MainFragment
             var lp = fm.findFragmentByTag("lp") as? LocalPlayerFragment
             if (tab.isLocal) {
+                val created = lp == null
                 if (lp == null) {
                     lp = LocalPlayerFragment.create(android.net.Uri.parse(tab.localUri))
-                    fm.beginTransaction().add(R.id.fragmentContainer, lp, "lp").commitNowAllowingStateLoss()
-                } else {
-                    lp.openUri(android.net.Uri.parse(tab.localUri), false)
                 }
+                // Сначала показываем плеер, потом просим ориентацию: иначе веб успевает
+                // применить portrait, пока fragment ещё hidden.
                 fm.beginTransaction().apply {
+                    if (created) add(R.id.fragmentContainer, lp, "lp") else show(lp)
                     web?.let { hide(it) }
-                    show(lp)
-                }.commitAllowingStateLoss()
+                }.commitNowAllowingStateLoss()
+                if (!created) lp?.openUri(android.net.Uri.parse(tab.localUri), false)
             } else {
                 lp?.leaveLocalFullscreen()
                 fm.beginTransaction().apply {
