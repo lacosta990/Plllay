@@ -1,5 +1,6 @@
 package com.example.joywithsollor
 
+import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.view.LayoutInflater
 import android.view.View
@@ -17,6 +18,8 @@ class TabsFragment : Fragment() {
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
+        // Экран вкладок всегда строго портретный, даже если открыт из локального landscape-видео.
+        requireActivity().requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
 
         val vm = ViewModelProvider(requireActivity()).get(TabsViewModel::class.java)
         val list = view.findViewById<RecyclerView>(R.id.tabsRecyclerView)
