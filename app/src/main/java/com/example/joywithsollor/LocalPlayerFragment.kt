@@ -235,16 +235,22 @@ class LocalPlayerFragment : Fragment() {
             if (durationMs > 0) mpvLib?.command(arrayOf("seek", (frac * durationMs / 1000.0).toString(), "absolute", "exact"))
         }
 
-        view.findViewById<ImageButton>(R.id.localPlay).setOnClickListener {
-            val paused = mpvLib?.getPropertyBoolean("pause") ?: false
-            mpvLib?.setPropertyBoolean("pause", !paused)
-            render()
+        listOf(R.id.localPlay, R.id.localFsPlay).forEach { id ->
+            view.findViewById<ImageButton>(id)?.setOnClickListener {
+                val paused = mpvLib?.getPropertyBoolean("pause") ?: false
+                mpvLib?.setPropertyBoolean("pause", !paused)
+                render()
+            }
         }
-        view.findViewById<ImageButton>(R.id.localRewind).setOnClickListener {
-            mpvLib?.command(arrayOf("seek", "-10", "relative"))
+        listOf(R.id.localRewind, R.id.localFsRewind).forEach { id ->
+            view.findViewById<ImageButton>(id)?.setOnClickListener {
+                mpvLib?.command(arrayOf("seek", "-10", "relative"))
+            }
         }
-        view.findViewById<ImageButton>(R.id.localForward).setOnClickListener {
-            mpvLib?.command(arrayOf("seek", "10", "relative"))
+        listOf(R.id.localForward, R.id.localFsForward).forEach { id ->
+            view.findViewById<ImageButton>(id)?.setOnClickListener {
+                mpvLib?.command(arrayOf("seek", "10", "relative"))
+            }
         }
         view.findViewById<ImageButton>(R.id.scrubberSideButton)?.setOnClickListener {
             val prefs = requireContext().getSharedPreferences("browser", 0)
@@ -260,11 +266,15 @@ class LocalPlayerFragment : Fragment() {
         view.findViewById<ImageButton>(R.id.addTabButton)?.setOnClickListener {
             (activity as? MainActivity)?.createNewTab()
         }
-        view.findViewById<ImageButton>(R.id.localCover)?.setOnClickListener {
-            applyCover(!coverOn)
+        listOf(R.id.localCover, R.id.localFsCover).forEach { id ->
+            view.findViewById<ImageButton>(id)?.setOnClickListener {
+                applyCover(!coverOn)
+            }
         }
-        view.findViewById<ImageButton>(R.id.localMute)?.setOnClickListener {
-            applyMute(!muted)
+        listOf(R.id.localMute, R.id.localFsMute).forEach { id ->
+            view.findViewById<ImageButton>(id)?.setOnClickListener {
+                applyMute(!muted)
+            }
         }
         view.findViewById<ImageButton>(R.id.barsToggleButton)?.setOnClickListener {
             applyLocalBars(true)
@@ -284,29 +294,8 @@ class LocalPlayerFragment : Fragment() {
         view.findViewById<ImageButton>(R.id.tabsButton).setOnClickListener {
             (activity as? MainActivity)?.openTabs()
         }
-        val zoom = view.findViewById<ImageButton>(R.id.localZoom)
-        var zx = 0f; var zy = 0f
-        zoom.setOnTouchListener { _, ev ->
-            when (ev.actionMasked) {
-                android.view.MotionEvent.ACTION_DOWN -> {
-                    zx = ev.rawX; zy = ev.rawY
-                    surface?.animate()?.scaleX(1.5f)?.scaleY(1.5f)?.setDuration(250L)?.start()
-                    true
-                }
-                android.view.MotionEvent.ACTION_MOVE -> {
-                    surface?.let { sv ->
-                        sv.translationX = (zx - ev.rawX).coerceIn(-sv.width * 0.2f, sv.width * 0.2f)
-                        sv.translationY = (zy - ev.rawY).coerceIn(-sv.height * 0.25f, sv.height * 0.25f)
-                    }
-                    true
-                }
-                else -> {
-                    surface?.animate()?.scaleX(1f)?.scaleY(1f)?.translationX(0f)?.translationY(0f)
-                        ?.setDuration(250L)?.start()
-                    true
-                }
-            }
-        }
+        bindZoom(view.findViewById(R.id.localZoom))
+        bindZoom(view.findViewById(R.id.localFsZoom))
 
         ticker = object : Runnable {
             override fun run() {
@@ -380,17 +369,21 @@ class LocalPlayerFragment : Fragment() {
     private fun applyCover(on: Boolean) {
         coverOn = on
         mpvLib?.setPropertyDouble("panscan", if (on) 1.0 else 0.0)
-        view?.findViewById<ImageButton>(R.id.localCover)?.setImageResource(
-            if (on) R.drawable.ic_cover_on_24px else R.drawable.ic_cover_off_24px
-        )
+        listOf(R.id.localCover, R.id.localFsCover).forEach { id ->
+            view?.findViewById<ImageButton>(id)?.setImageResource(
+                if (on) R.drawable.ic_cover_on_24px else R.drawable.ic_cover_off_24px
+            )
+        }
     }
 
     private fun applyMute(on: Boolean) {
         muted = on
         mpvLib?.setPropertyBoolean("mute", on)
-        view?.findViewById<ImageButton>(R.id.localMute)?.setImageResource(
-            if (on) R.drawable.ic_volume_off_24px else R.drawable.ic_volume_up_24px
-        )
+        listOf(R.id.localMute, R.id.localFsMute).forEach { id ->
+            view?.findViewById<ImageButton>(id)?.setImageResource(
+                if (on) R.drawable.ic_volume_off_24px else R.drawable.ic_volume_up_24px
+            )
+        }
     }
 
     /** Clear view локального плеера: как в веб-версии — restore-точка и мягкие оверлеи. */
@@ -401,6 +394,7 @@ class LocalPlayerFragment : Fragment() {
         val land = resources.configuration.orientation ==
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val control = v.findViewById<android.widget.LinearLayout>(R.id.localControlBar)
+        val fsControl = v.findViewById<android.widget.LinearLayout>(R.id.localFsControlBar)
         val nav = v.findViewById<android.widget.LinearLayout>(R.id.localNavBar)
         val restore = v.findViewById<ImageButton>(R.id.localBarsRestoreButton)
         val scrubber = v.findViewById<android.view.View>(R.id.localScrubber)
@@ -416,15 +410,32 @@ class LocalPlayerFragment : Fragment() {
             v.removeCallbacks(localClearFadeRunnable)
         }
         nav?.visibility = if (hidden) android.view.View.GONE else android.view.View.VISIBLE
-        control?.visibility = if (!hidden || land) android.view.View.VISIBLE else android.view.View.GONE
+        control?.visibility = if (!hidden) android.view.View.VISIBLE else android.view.View.GONE
+        fsControl?.visibility = if (hidden && land) android.view.View.VISIBLE else android.view.View.GONE
         restore?.visibility = if (hidden) android.view.View.VISIBLE else android.view.View.GONE
         val alpha = if (hidden && localClearFaded) 0.15f else 1f
-        control?.alpha = alpha
+        control?.alpha = if (hidden) 1f else 1f
+        fsControl?.alpha = alpha
         scrubber?.alpha = alpha
         seek?.alpha = alpha
         progress?.alpha = alpha
         restore?.alpha = 1f
         if (!land) control?.gravity = android.view.Gravity.TOP
+        // overlay control bar: только landscape-clear-view, как fsControlBar в вебе
+        fsControl?.let { bar ->
+            val lp = bar.layoutParams as? android.widget.FrameLayout.LayoutParams
+            if (lp != null) {
+                val left = requireContext().getSharedPreferences("browser", 0)
+                    .getBoolean("barsOnLeft", false)
+                lp.gravity = (if (left) android.view.Gravity.LEFT else android.view.Gravity.RIGHT) or
+                    android.view.Gravity.TOP
+                lp.width = (64 * resources.displayMetrics.density).toInt()
+                lp.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                lp.leftMargin = 0
+                lp.rightMargin = 0
+                bar.layoutParams = lp
+            }
+        }
         // restore-точка: в портрете снизу по центру, в landscape — у стороны скраббера
         restore?.let { btn ->
             val lp = btn.layoutParams as? android.widget.FrameLayout.LayoutParams
@@ -779,11 +790,39 @@ class LocalPlayerFragment : Fragment() {
         mpvLib?.setPropertyBoolean("pause", false)
     }
 
+    private fun bindZoom(btn: ImageButton?) {
+        var zx = 0f
+        var zy = 0f
+        btn?.setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_DOWN -> {
+                    zx = ev.rawX; zy = ev.rawY
+                    surface?.animate()?.scaleX(1.5f)?.scaleY(1.5f)?.setDuration(250L)?.start()
+                    true
+                }
+                android.view.MotionEvent.ACTION_MOVE -> {
+                    surface?.let { sv ->
+                        sv.translationX = (zx - ev.rawX).coerceIn(-sv.width * 0.2f, sv.width * 0.2f)
+                        sv.translationY = (zy - ev.rawY).coerceIn(-sv.height * 0.25f, sv.height * 0.25f)
+                    }
+                    true
+                }
+                else -> {
+                    surface?.animate()?.scaleX(1f)?.scaleY(1f)?.translationX(0f)?.translationY(0f)
+                        ?.setDuration(250L)?.start()
+                    true
+                }
+            }
+        }
+    }
+
     private fun render() {
         val paused = mpvLib?.getPropertyBoolean("pause") ?: false
-        playBtn?.setImageResource(
-            if (paused) R.drawable.ic_play_arrow_24px else R.drawable.ic_pause_24px
-        )
+        listOf(R.id.localPlay, R.id.localFsPlay).forEach { id ->
+            view?.findViewById<ImageButton>(id)?.setImageResource(
+                if (paused) R.drawable.ic_play_arrow_24px else R.drawable.ic_pause_24px
+            )
+        }
         if (localBarsHidden && !localClearFaded) scheduleLocalClearFade()
     }
 

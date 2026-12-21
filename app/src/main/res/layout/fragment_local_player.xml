@@ -21,6 +21,31 @@
             android:layout_gravity="bottom"
             android:layout_marginStart="60dp" android:layout_marginEnd="96dp"
             android:layout_marginBottom="60dp"/>
+        <LinearLayout android:id="@+id/localFsControlBar"
+            android:layout_width="64dp" android:layout_height="match_parent"
+            android:layout_gravity="end" android:orientation="vertical"
+            android:gravity="top|center_horizontal" android:paddingTop="8dp"
+            android:paddingStart="4dp" android:paddingEnd="4dp"
+            android:background="#CC17171A" android:visibility="gone">
+            <ImageButton android:id="@+id/localFsPlay" android:layout_width="48dp" android:layout_height="48dp"
+                android:background="@drawable/bg_circle" android:src="@drawable/ic_play_arrow_24px"
+                app:tint="@color/icon_tint" android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+            <ImageButton android:id="@+id/localFsForward" android:layout_width="48dp" android:layout_height="48dp"
+                android:background="@drawable/bg_circle" android:src="@drawable/ic_forward_10_24px"
+                app:tint="@color/icon_tint" android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+            <ImageButton android:id="@+id/localFsRewind" android:layout_width="48dp" android:layout_height="48dp"
+                android:background="@drawable/bg_circle" android:src="@drawable/ic_replay_10_24px"
+                app:tint="@color/icon_tint" android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+            <ImageButton android:id="@+id/localFsZoom" android:layout_width="48dp" android:layout_height="48dp"
+                android:background="@drawable/bg_circle" android:src="@drawable/ic_zoom_24px"
+                app:tint="@color/icon_tint" android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+            <ImageButton android:id="@+id/localFsCover" android:layout_width="48dp" android:layout_height="48dp"
+                android:background="@drawable/bg_circle" android:src="@drawable/ic_cover_off_24px"
+                app:tint="@color/icon_tint" android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+            <ImageButton android:id="@+id/localFsMute" android:layout_width="48dp" android:layout_height="48dp"
+                android:background="@drawable/bg_circle" android:src="@drawable/ic_volume_up_24px"
+                app:tint="@color/icon_tint" android:scaleType="centerInside"/>
+        </LinearLayout>
         <ImageButton android:id="@+id/localBarsRestoreButton"
             android:layout_width="48dp" android:layout_height="48dp"
             android:layout_gravity="bottom|center_horizontal"
