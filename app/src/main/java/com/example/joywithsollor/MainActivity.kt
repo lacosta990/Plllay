@@ -1,5 +1,6 @@
 package com.example.joywithsollor
 
+import android.content.Intent
 import android.content.pm.ActivityInfo
 import android.os.Bundle
 import android.util.Log
@@ -117,6 +118,12 @@ class MainActivity : AppCompatActivity() {
         portHeartbeatRunning = false
         portHeartbeatHandler.removeCallbacks(portHeartbeatRunnable)
         super.onDestroy()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleDeepLink(intent)
     }
 
     override fun onResume() {
