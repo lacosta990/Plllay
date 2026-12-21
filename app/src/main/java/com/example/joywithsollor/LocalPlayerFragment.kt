@@ -23,6 +23,7 @@ import kotlin.math.roundToInt
 class LocalPlayerFragment : Fragment() {
 
     private var surface: TextureView? = null
+    @Volatile
     private var durationMs = 0.0
     private var ticker: Runnable? = null
     private var playBtn: ImageButton? = null
@@ -30,7 +31,15 @@ class LocalPlayerFragment : Fragment() {
     private var remainingText: TextView? = null
     private var rateHoldActive = false
     private var rateBadge: RateHoldBadge? = null
+
+    // MPVLib присылает свойства из своего потока. Любые TextView/View-обновления
+    // должны выполняться только в main; иначе JNI abort (CalledFromWrongThread).
+    private val localUiHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    @Volatile private var localUiQueued = false
+    @Volatile private var localUiPos = 0.0
+    @Volatile private var localUiDurMs = 0.0
     private var started = false
+    @Volatile
     private var lastPos = 0.0
     private var pendingSeekPos = 0.0
     private var resumeAfterReattach = false
@@ -134,25 +143,18 @@ class LocalPlayerFragment : Fragment() {
             override fun eventProperty(property: String, value: Long) {
                 if (property == "duration") {
                     durationMs = value * 1000.0
-                    updateLocalTimeLabels(lastPos)
+                    queueLocalPositionUi(lastPos, durationMs)
                     applyPendingSeek()
                 }
             }
             override fun eventProperty(property: String, value: Double) {
                 if (property == "time-pos" && durationMs > 0) {
                     lastPos = value
-                    updateLocalTimeLabels(value)
-                    val frac = ((value * 1000) / durationMs).coerceIn(0.0, 1.0)
-                    vp.progress = frac
-                    sb.progress = frac
-                    if (!sc.isInteracting) {
-                        sc.duration = durationMs / 1000.0
-                        sc.onPlayerPosition(value)
-                    }
+                    queueLocalPositionUi(value, durationMs)
                 }
                 if (property == "duration") {
                     durationMs = value * 1000.0
-                    updateLocalTimeLabels(lastPos)
+                    queueLocalPositionUi(lastPos, durationMs)
                     applyPendingSeek()
                 }
             }
@@ -1072,8 +1074,38 @@ class LocalPlayerFragment : Fragment() {
         mpvLib?.setPropertyBoolean("pause", false)
     }
 
-    private fun updateLocalTimeLabels(position: Double) {
-        val dur = durationMs / 1000.0
+    /** Передаёт обновление позиции в main-поток (коалесцируя частые события mpv). */
+    private fun queueLocalPositionUi(position: Double, durationMsValue: Double) {
+        localUiPos = position
+        localUiDurMs = durationMsValue
+        if (localUiQueued) return
+        localUiQueued = true
+        localUiHandler.post {
+            localUiQueued = false
+            if (!isAdded) return@post
+            applyLocalPositionUi(localUiPos, localUiDurMs)
+        }
+    }
+
+    private fun applyLocalPositionUi(position: Double, durationMsValue: Double) {
+        if (!isAdded) return
+        val v = view ?: return
+        val durSec = durationMsValue.coerceAtLeast(0.0) / 1000.0
+        val pos = if (durSec > 0.0) position.coerceIn(0.0, durSec) else 0.0
+        updateLocalTimeLabels(pos, durSec)
+        if (durSec <= 0.0) return
+        val frac = (pos / durSec).coerceIn(0.0, 1.0)
+        v.findViewById<VideoProgressView>(R.id.localProgress)?.progress = frac
+        v.findViewById<SeekBarView>(R.id.localSeekBar)?.progress = frac
+        val sc = v.findViewById<ScrubberView>(R.id.localScrubber) ?: return
+        if (!sc.isInteracting) {
+            sc.duration = durSec
+            sc.onPlayerPosition(pos)
+        }
+    }
+
+    private fun updateLocalTimeLabels(position: Double, durationSec: Double = durationMs / 1000.0) {
+        val dur = durationSec
         val pos = if (dur > 0.0) position.coerceIn(0.0, dur) else 0.0
         elapsedText?.text = TimeFormat.format(pos)
         remainingText?.text = if (dur > 0.0) "-" + TimeFormat.format(dur - pos) else "-0:00"
