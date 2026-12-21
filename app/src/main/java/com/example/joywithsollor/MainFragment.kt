@@ -212,8 +212,14 @@ class MainFragment : Fragment() {
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val root = view as? FrameLayout ?: return
-        inflateContent(root)
-        bind(viewModel.activeIndex.value ?: 0, true)
+        val reusedGecko = inflateContent(root)
+        // Тот же GeckoView/сессия: не перепривязываем её, иначе YouTube
+        // воспринимает это как пересоздание плеера и ставит видео на паузу.
+        bind(viewModel.activeIndex.value ?: 0, !reusedGecko)
+        if (isPageFullscreen && prefs.getBoolean("cover", false)) {
+            coverVideoId = ""
+            view?.postDelayed({ if (isPageFullscreen) sendVideo("cover_on") }, 180)
+        }
         logUi("configChanged")
         view?.postDelayed({
             if (!isAdded) return@postDelayed
@@ -224,14 +230,34 @@ class MainFragment : Fragment() {
         }, 120)
     }
 
-    private fun inflateContent(root: FrameLayout) {
+    private fun inflateContent(root: FrameLayout): Boolean {
         rateBadge?.hide()
         rateBadge = RateHoldBadge(requireActivity())
+        val oldGecko = geckoView
+        val reusedGecko = oldGecko != null
+        if (reusedGecko) {
+            (oldGecko?.parent as? ViewGroup)?.removeView(oldGecko)
+        }
         root.removeAllViews()
         val content = layoutInflater.inflate(R.layout.fragment_main, root, false)
         root.addView(content)
 
-        geckoView = content.findViewById(R.id.geckoView)
+        val placeholder = content.findViewById<GeckoView>(R.id.geckoView)
+        if (reusedGecko && oldGecko != null && placeholder != null) {
+            val parent = placeholder.parent as? ViewGroup
+            if (parent != null) {
+                val index = parent.indexOfChild(placeholder)
+                val lp = placeholder.layoutParams
+                parent.removeView(placeholder)
+                (oldGecko.parent as? ViewGroup)?.removeView(oldGecko)
+                parent.addView(oldGecko, index, lp)
+                geckoView = oldGecko
+            } else {
+                geckoView = placeholder
+            }
+        } else {
+            geckoView = placeholder
+        }
         geckoView?.setBackgroundColor(0xFF17171A.toInt())
         // Скругления веб-контейнера: без тени и elevation
         geckoView?.outlineProvider = object : android.view.ViewOutlineProvider() {
@@ -641,12 +667,14 @@ class MainFragment : Fragment() {
         renderIcons()
         applyBars()
         viewModel.getActiveTab()?.let { geckoView?.setSession(it.session) }
+        return reusedGecko && geckoView === oldGecko
     }
 
     private val prefs by lazy {
         requireContext().getSharedPreferences("sollor", android.content.Context.MODE_PRIVATE)
     }
     private var coverApplied = false
+    private var coverVideoId = ""
     private var coverBeforeHide = false
     private var coverBeforeFullscreen: Boolean? = null
 
@@ -998,6 +1026,14 @@ class MainFragment : Fragment() {
                 " paused=" + json.optBoolean("paused", false) +
                 " muted=" + json.optBoolean("muted", false) +
                 " owner=" + ownerVideoId + "/" + ownerPaused)
+        // YouTube при fullscreen/повороте может подменить video-элемент.
+        // Повторяем cover для нового owner-видео, иначе object-fit теряется.
+        if (isPageFullscreen && prefs.getBoolean("cover", false) &&
+            ownerVideoId.isNotEmpty() && ownerVideoId != coverVideoId) {
+            coverVideoId = ownerVideoId
+            coverApplied = true
+            sendVideo("cover_on")
+        }
         val infoMode = json.optString("mode", "")
         if (infoMode.isNotEmpty()) lastScrubMode = infoMode
         scrubberView?.mseInertia = json.optBoolean("mse", false) || videoId.startsWith("blob:")
@@ -1369,13 +1405,15 @@ class MainFragment : Fragment() {
             act.window.attributes = attrs
         }
         if (fs) {
+            coverVideoId = ""
             if (coverBeforeFullscreen == null) {
                 coverBeforeFullscreen = prefs.getBoolean("cover", false)
                 prefs.edit().putBoolean("cover", true).apply()
-                coverApplied = true
+                coverApplied = false
                 sendVideo("cover_on")
             }
         } else {
+            coverVideoId = ""
             val prev = coverBeforeFullscreen
             coverBeforeFullscreen = null
             if (prev != null) {
@@ -2092,6 +2130,7 @@ class MainFragment : Fragment() {
         val now = !prefs.getBoolean("cover", false)
         prefs.edit().putBoolean("cover", now).apply()
         coverApplied = now
+        coverVideoId = ""
         sendVideo(if (now) "cover_on" else "cover_off")
         renderIcons()
         pulseGeckoResize()
