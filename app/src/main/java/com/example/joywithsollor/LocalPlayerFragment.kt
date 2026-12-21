@@ -82,6 +82,7 @@ class LocalPlayerFragment : Fragment() {
     private var wasPlayingBeforeBackground = false
     private var pausedForBackground = false
     private var resumeAfterBackgroundRebuild = false
+    private var backgroundRebuildPending = false
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -123,18 +124,7 @@ class LocalPlayerFragment : Fragment() {
             override fun eventProperty(property: String, value: Long) {
                 if (property == "duration") {
                     durationMs = value * 1000.0
-                    if (pendingSeekPos > 0 && durationMs > 0) {
-                        var t = pendingSeekPos
-                        val dur = durationMs / 1000.0
-                        if (t >= dur - 1.0) t = 0.0
-                        pendingSeekPos = 0.0
-                        SLog.d("MPV", "seek saved pos -> $t")
-                        if (t > 0.0) mpvLib?.command(arrayOf("seek", t.toString(), "absolute", "exact"))
-                        if (autoplayAfterSeek) {
-                            autoplayAfterSeek = false
-                            mpvLib?.setPropertyBoolean("pause", false)
-                        }
-                    }
+                    applyPendingSeek()
                 }
             }
             override fun eventProperty(property: String, value: Double) {
@@ -147,7 +137,10 @@ class LocalPlayerFragment : Fragment() {
                         sc.onPlayerPosition(value)
                     }
                 }
-                if (property == "duration") durationMs = value * 1000.0
+                if (property == "duration") {
+                    durationMs = value * 1000.0
+                    applyPendingSeek()
+                }
             }
         })
         mpvLib?.observeProperty("time-pos", 5)
@@ -170,17 +163,12 @@ class LocalPlayerFragment : Fragment() {
                     pausedForBackground = false
                     return
                 }
-                // surface пересоздана после мультитаска/поворота: один раз перезапускаем файл
+                // surface пересоздана после мультитаска/поворота: перезапускаем файл
+                // и ждём duration, иначе seek сразу после loadfile теряется.
                 val u = grabbedUri
                 if (u != null && started) {
-                    runCatching { mpvLib?.command(arrayOf("stop")) }
-                    runCatching { mpvLib?.command(arrayOf("loadfile", u)) }
-                    if (lastPos > 0) {
-                        runCatching { mpvLib?.command(arrayOf("seek", lastPos.toString(), "absolute", "exact")) }
-                    }
-                    mpvLib?.setPropertyBoolean("pause", !resumeAfterReattach)
+                    reloadCurrentSurface(u, resumeAfterReattach)
                     resumeAfterReattach = false
-                    pausedForBackground = false
                     return
                 }
                 if (!started) {
@@ -201,6 +189,12 @@ class LocalPlayerFragment : Fragment() {
                 }, 120L)
             }
             override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
+                if (rebuildingSurface) {
+                    runCatching { mpvLib?.detachSurface() }
+                    boundSurface = null
+                    surfaceReady = false
+                    return true
+                }
                 runCatching { lastPos = mpvLib?.getPropertyDouble("time-pos") ?: lastPos }
                 runCatching { resumeAfterReattach = mpvLib?.getPropertyBoolean("pause")?.not() ?: true }
                 runCatching { mpvLib?.detachSurface() }
@@ -394,6 +388,7 @@ class LocalPlayerFragment : Fragment() {
 
     private fun open(uri: String, view: View, autoplay: Boolean = false) {
         if (!surfaceReady) { pendingUri = uri; return }
+        grabbedUri = uri
         durationMs = 0.0
         pendingSeekPos = 0.0
         autoplayAfterSeek = false
@@ -830,9 +825,33 @@ class LocalPlayerFragment : Fragment() {
         activity?.recreate()
     }
 
+    private fun reloadCurrentSurface(uri: String, resume: Boolean) {
+        durationMs = 0.0
+        pendingSeekPos = lastPos
+        autoplayAfterSeek = resume
+        runCatching { mpvLib?.command(arrayOf("stop")) }
+        runCatching { mpvLib?.command(arrayOf("loadfile", uri)) }
+        mpvLib?.setPropertyBoolean("pause", true)
+        view?.postDelayed({
+            if (!isAdded) return@postDelayed
+            if (durationMs <= 0.0) {
+                val d = runCatching { mpvLib?.getPropertyDouble("duration") }.getOrNull() ?: 0.0
+                if (d > 0.0) durationMs = d * 1000.0
+            }
+            if (pendingSeekPos > 0.0 && durationMs > 0.0) {
+                applyPendingSeek()
+            } else if (autoplayAfterSeek) {
+                autoplayAfterSeek = false
+                mpvLib?.setPropertyBoolean("pause", false)
+            }
+            pausedForBackground = false
+        }, 450L)
+    }
+
     /** Полностью пересоздаёт TextureView: после возврата из мультитаска поверхность может быть мёртвой. */
     private fun rebuildVideoSurface() {
         if (!isAdded) return
+        backgroundRebuildPending = false
         rebuildingSurface = true
         val v = view ?: return
         val area = v.findViewById<android.widget.FrameLayout>(R.id.localVideoArea) ?: return
@@ -846,11 +865,11 @@ class LocalPlayerFragment : Fragment() {
             runCatching { resumeAfterReattach = mpvLib?.getPropertyBoolean("pause")?.not() ?: false }
         }
         savePosition(commit = true)
+        old?.surfaceTextureListener = null
         runCatching { mpvLib?.command(arrayOf("stop")) }
         runCatching { mpvLib?.detachSurface() }
         boundSurface = null
         surfaceReady = false
-        old?.surfaceTextureListener = null
         if (old != null) area.removeView(old)
         val fresh = TextureView(requireContext()).apply {
             id = R.id.mpvSurface
@@ -864,7 +883,7 @@ class LocalPlayerFragment : Fragment() {
         surface = fresh
         applyVideoAspectLayout()
         started = true
-        SLog.d("MPV", "surface rebuilt uri=" + u)
+        SLog.d("MPV", "surface rebuilt")
     }
 
     /** После смены ориентации mpv теряет размер поверхности — перезапускаем файл. */
@@ -927,6 +946,13 @@ class LocalPlayerFragment : Fragment() {
 
     override fun onResume() {
         super.onResume()
+        val currentUri = grabbedUri ?: arguments?.getString(ARG_URI)
+        if (!isHidden && currentUri != null && pausedForBackground && !backgroundRebuildPending) {
+            backgroundRebuildPending = true
+            returningFromBackground = false
+            resumeAfterBackgroundRebuild = wasPlayingBeforeBackground
+            view?.post { rebuildVideoSurface() }
+        }
         if (isHidden) return
         view?.post {
             if (!isHidden && view?.isShown == true)
@@ -949,14 +975,7 @@ class LocalPlayerFragment : Fragment() {
 
     override fun onStart() {
         super.onStart()
-        if (returningFromBackground) {
-            returningFromBackground = false
-            resumeAfterBackgroundRebuild = wasPlayingBeforeBackground
-            if (!isHidden && grabbedUri != null) {
-                view?.post { rebuildVideoSurface() }
-            }
-            return
-        }
+        if (pausedForBackground || returningFromBackground) return
         view?.postDelayed({ ensureVideoOutput() }, 500L)
         // возвращаемся на экран: перепривязываем поверхность, иначе видео чёрное
         val v = view ?: return
@@ -1098,6 +1117,21 @@ class LocalPlayerFragment : Fragment() {
         restore()
         v?.postDelayed({ if (isAdded) restore() }, 150L)
         act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    /** Дожидается duration (Long или Double) и применяет сохранённую позицию. */
+    private fun applyPendingSeek() {
+        if (pendingSeekPos <= 0.0 || durationMs <= 0.0) return
+        var t = pendingSeekPos
+        val dur = durationMs / 1000.0
+        if (t >= dur - 1.0) t = 0.0
+        pendingSeekPos = 0.0
+        SLog.d("MPV", "seek saved pos -> $t")
+        if (t > 0.0) mpvLib?.command(arrayOf("seek", t.toString(), "absolute", "exact"))
+        if (autoplayAfterSeek) {
+            autoplayAfterSeek = false
+            mpvLib?.setPropertyBoolean("pause", false)
+        }
     }
 
     private fun videoIsLandscape(uriString: String?): Boolean? {
