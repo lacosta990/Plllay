@@ -243,6 +243,7 @@ class MainActivity : AppCompatActivity() {
                     show(lp)
                 }.commitAllowingStateLoss()
             } else {
+                lp?.leaveLocalFullscreen()
                 fm.beginTransaction().apply {
                     lp?.let { hide(it) }
                     web?.let { show(it) }
@@ -413,6 +414,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Назад из локального видео: вернуться на веб-вкладку (или создать домашнюю). */
     fun backFromLocal() {
+        (supportFragmentManager.findFragmentByTag("lp") as? LocalPlayerFragment)?.leaveLocalFullscreen()
         val tabs = viewModel.tabs.value.orEmpty()
         val idx = viewModel.activeIndex.value ?: 0
         val web = tabs.indexOfLast { !it.isLocal }

@@ -200,6 +200,7 @@ class MainFragment : Fragment() {
         bind(viewModel.activeIndex.value ?: 0, true)
         logUi("configChanged")
         view?.postDelayed({
+            if (!isAdded) return@postDelayed
             geckoView?.requestLayout()
             geckoView?.invalidate()
             pulseGeckoResize()
@@ -1359,6 +1360,7 @@ class MainFragment : Fragment() {
     }
 
     private fun logUi(where: String) {
+        if (!isAdded) return
         SLog.d(TAG, "UI[$where] fs=$isPageFullscreen hidden=$isBarsHidden land=$isLandscape " +
                 "gv=${geckoView?.width}x${geckoView?.height} " +
                 "scr=${scrubberOverlay?.visibility}/a${scrubberOverlay?.alpha} " +

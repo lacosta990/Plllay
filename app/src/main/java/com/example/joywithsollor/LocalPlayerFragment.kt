@@ -1,6 +1,7 @@
 package com.example.joywithsollor
 
 import android.content.pm.ActivityInfo
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Bundle
 import android.view.LayoutInflater
@@ -21,7 +22,6 @@ class LocalPlayerFragment : Fragment() {
 
     private var surface: TextureView? = null
     private var durationMs = 0.0
-    private var fullscreen = false
     private var ticker: Runnable? = null
     private var playBtn: ImageButton? = null
     private var started = false
@@ -52,6 +52,8 @@ class LocalPlayerFragment : Fragment() {
     private var localPlayDirection = "forward"
     private var localRate = 1.0
     private var lastRateLogAt = 0L
+    private var orientUri: String? = null
+    private var orientLandscape: Boolean? = null
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -176,7 +178,7 @@ class LocalPlayerFragment : Fragment() {
                 val v = sc.targetVelocitySecPerSec
                 val dir = if (v < -0.05) "backward" else "forward"
                 val maxRate = if (dir == "backward") 5.0 else 15.0
-                val rate = if (abs(v) < 1.0) 1.0 else abs(v).coerceAtMost(maxRate)
+                val rate = abs(v).coerceIn(0.1, maxRate)
                 if (dir != localPlayDirection) {
                     mpvLib?.setPropertyString("play-direction", dir)
                     localPlayDirection = dir
@@ -227,13 +229,6 @@ class LocalPlayerFragment : Fragment() {
         view.findViewById<ImageButton>(R.id.addTabButton)?.setOnClickListener {
             (activity as? MainActivity)?.createNewTab()
         }
-        view.findViewById<ImageButton>(R.id.localOrient)?.setOnClickListener {
-            val act = activity ?: return@setOnClickListener
-            val land = resources.configuration.orientation ==
-                android.content.res.Configuration.ORIENTATION_LANDSCAPE
-            act.requestedOrientation = if (land) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-                                       else ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        }
         var covered = false
         view.findViewById<ImageButton>(R.id.localCover)?.setOnClickListener {
             covered = !covered
@@ -248,41 +243,16 @@ class LocalPlayerFragment : Fragment() {
             view.findViewById<android.view.View>(R.id.localSeekBar)?.visibility = vis
             view.findViewById<android.view.View>(R.id.localProgress)?.visibility = vis
         }
-        view.findViewById<ImageButton>(R.id.localFullscreen).setOnClickListener {
-            fullscreen = !fullscreen
-            val act = activity ?: return@setOnClickListener
-            val c = WindowCompat.getInsetsController(act.window, act.window.decorView)
-            if (fullscreen) {
-                c.hide(WindowInsetsCompat.Type.systemBars())
-                c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            } else {
-                c.show(WindowInsetsCompat.Type.systemBars())
-            }
-            applyBarsOrientation()
-        }
         view.findViewById<ImageButton>(R.id.backButton).setOnClickListener {
-            if (fullscreen) {
-                fullscreen = false
-                val act = activity
-                if (act != null) {
-                    WindowCompat.getInsetsController(act.window, act.window.decorView)
-                        .show(WindowInsetsCompat.Type.systemBars())
-                    applyBarsOrientation()
-                }
-            } else {
-                runCatching { mpvLib?.command(arrayOf("stop")) }
-                (activity as? MainActivity)?.backFromLocal()
-                return@setOnClickListener
-                val fm = parentFragmentManager
-                fm.beginTransaction().hide(this).commit()
-                val files = fm.findFragmentByTag("localFiles")
-                if (files != null) fm.beginTransaction().show(files).commit()
-            }
+            runCatching { mpvLib?.command(arrayOf("stop")) }
+            leaveLocalFullscreen()
+            (activity as? MainActivity)?.backFromLocal()
         }
         view.findViewById<ImageButton>(R.id.localFilesButton).setOnClickListener {
             pickLocal.launch(arrayOf("video/*"))
         }
         view.findViewById<ImageButton>(R.id.tabsButton).setOnClickListener {
+            leaveLocalFullscreen()
             parentFragmentManager.beginTransaction()
                 .replace(R.id.fragmentContainer, TabsFragment())
                 .addToBackStack(null).commit()
@@ -318,6 +288,10 @@ class LocalPlayerFragment : Fragment() {
         view.postDelayed(ticker!!, 100L)
         render()
         applyBarsOrientation()
+        applyLocalFullscreen(grabbedUri ?: uri)
+        view.viewTreeObserver.addOnWindowFocusChangeListener { hasFocus ->
+            if (hasFocus) applyLocalFullscreen(grabbedUri ?: arguments?.getString(ARG_URI))
+        }
     }
 
     /** Повторное открытие файла в уже существующем экране (без пересоздания). */
@@ -327,6 +301,8 @@ class LocalPlayerFragment : Fragment() {
     fun openUri(uri: android.net.Uri, autoplay: Boolean) {
         val v = view ?: return
         grabbedUri = uri.toString()
+        arguments?.putString(ARG_URI, uri.toString())
+        applyLocalFullscreen(uri.toString())
         open(uri.toString(), v, autoplay)
     }
 
@@ -399,6 +375,7 @@ class LocalPlayerFragment : Fragment() {
 
     /** Пересоздаёт вью, чтобы TextureView получила новый размер после поворота. */
     private fun reattachForSize() {
+        if (!isAdded) return
         val uri = grabbedUri ?: arguments?.getString(ARG_URI) ?: return
         resumeAfterReattach = (mpvLib?.getPropertyBoolean("pause") ?: true) == false
         runCatching { lastPos = mpvLib?.getPropertyDouble("time-pos") ?: lastPos }
@@ -427,15 +404,22 @@ class LocalPlayerFragment : Fragment() {
         super.onConfigurationChanged(newConfig)
         // SurfaceView нужно пересоздать под новый размер, иначе видео остаётся маленьким
         view?.post {
+            if (!isAdded) return@post
             val tv2 = view?.findViewById<TextureView>(R.id.mpvSurface)
             tv2?.requestLayout()
             applyBarsOrientation()
-            view?.postDelayed({ reattachForSize() }, 150L)
+            applyLocalFullscreen(grabbedUri ?: arguments?.getString(ARG_URI))
+            view?.postDelayed({ if (isAdded) reattachForSize() }, 150L)
             val st = tv2?.surfaceTexture
             if (st != null) {
                 runCatching { bindSurface(android.view.Surface(st)) }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        view?.post { applyLocalFullscreen(grabbedUri ?: arguments?.getString(ARG_URI)) }
     }
 
     override fun onStart() {
@@ -509,21 +493,67 @@ class LocalPlayerFragment : Fragment() {
         )
     }
 
-    private fun toLandscape() {
+    /** Локальное видео всегда открывается в fullscreen; ориентация — по метаданным файла. */
+    private fun applyLocalFullscreen(uriString: String?) {
         val act = activity ?: return
-        fullscreen = true
+        WindowCompat.setDecorFitsSystemWindows(act.window, false)
         val c = WindowCompat.getInsetsController(act.window, act.window.decorView)
         c.hide(WindowInsetsCompat.Type.systemBars())
         c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+        // legacy fallback: на части прошивок и после file-picker бар остаётся видимым
+        act.window.decorView.systemUiVisibility = (View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                or View.SYSTEM_UI_FLAG_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                or View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
+        val land = videoIsLandscape(uriString)
+        if (land != null) {
+            act.requestedOrientation = if (land)
+                ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
+            else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            SLog.d("MPV", "LOCAL_ORIENT land=" + land + " uri=" + uriString)
+        }
     }
 
-    private fun retToPortrait() {
+    /** Возврат в браузер: снова портрет и системные бары. */
+    fun leaveLocalFullscreen() {
         val act = activity ?: return
-        fullscreen = false
-        val c = WindowCompat.getInsetsController(act.window, act.window.decorView)
-        c.show(WindowInsetsCompat.Type.systemBars())
+        val v = view
+        fun restore() {
+            val a = activity ?: return
+            a.window.decorView.systemUiVisibility = View.SYSTEM_UI_FLAG_VISIBLE
+            WindowCompat.setDecorFitsSystemWindows(a.window, true)
+            val c = WindowCompat.getInsetsController(a.window, a.window.decorView)
+            c.show(WindowInsetsCompat.Type.systemBars())
+        }
+        restore()
+        v?.postDelayed({ if (isAdded) restore() }, 150L)
         act.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+    }
+
+    private fun videoIsLandscape(uriString: String?): Boolean? {
+        if (uriString.isNullOrBlank()) return null
+        if (uriString == orientUri) return orientLandscape
+        val mmr = MediaMetadataRetriever()
+        return try {
+            mmr.setDataSource(requireContext(), Uri.parse(uriString))
+            val w = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_WIDTH)?.toIntOrNull() ?: 0
+            val h = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_HEIGHT)?.toIntOrNull() ?: 0
+            val rot = mmr.extractMetadata(MediaMetadataRetriever.METADATA_KEY_VIDEO_ROTATION)?.toIntOrNull() ?: 0
+            if (w <= 0 || h <= 0) return null
+            val effW = if (rot == 90 || rot == 270) h else w
+            val effH = if (rot == 90 || rot == 270) w else h
+            val landscape = effW > effH
+            orientUri = uriString
+            orientLandscape = landscape
+            landscape
+        } catch (e: Throwable) {
+            SLog.d("MPV", "LOCAL_ORIENT metadata failed: " + e.message)
+            null
+        } finally {
+            runCatching { mmr.release() }
+        }
     }
 
     private fun cleanupCache() {

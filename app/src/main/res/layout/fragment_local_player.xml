@@ -42,12 +42,6 @@
         <ImageButton android:id="@+id/localCover" android:layout_width="48dp" android:layout_height="48dp"
             android:background="@drawable/bg_circle" android:src="@drawable/ic_cover_off_24px"
             app:tint="@color/icon_tint" android:scaleType="centerInside"/>
-        <ImageButton android:id="@+id/localFullscreen" android:layout_width="48dp" android:layout_height="48dp"
-            android:background="@drawable/bg_circle" android:src="@drawable/ic_fullscreen_24px"
-            app:tint="@color/icon_tint" android:scaleType="centerInside"/>
-        <ImageButton android:id="@+id/localOrient" android:layout_width="48dp" android:layout_height="48dp"
-            android:background="@drawable/bg_circle" android:src="@drawable/ic_rotate_24px"
-            app:tint="@color/icon_tint" android:scaleType="centerInside"/>
     </LinearLayout>
 
     <LinearLayout android:id="@+id/localNavBar"
