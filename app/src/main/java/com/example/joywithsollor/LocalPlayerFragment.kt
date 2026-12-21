@@ -49,6 +49,7 @@ class LocalPlayerFragment : Fragment() {
     private var mpvPfd: android.os.ParcelFileDescriptor? = null
     private var coverOn = true
     private var localBarsHidden = false
+    private var orientationSuspended = false
     private var rateScrub = false
     private var rateScrubWasPlaying = false
     private var localPlayDirection = "forward"
@@ -243,6 +244,7 @@ class LocalPlayerFragment : Fragment() {
         }
         view.findViewById<ImageButton>(R.id.backButton).setOnClickListener {
             runCatching { mpvLib?.command(arrayOf("stop")) }
+            suspendOrientationForExit()
             leaveLocalFullscreen()
             (activity as? MainActivity)?.backFromLocal()
         }
@@ -299,6 +301,7 @@ class LocalPlayerFragment : Fragment() {
         val v = view ?: return
         grabbedUri = uri.toString()
         arguments?.putString(ARG_URI, uri.toString())
+        orientationSuspended = false
         applyCover(true)
         applyLocalFullscreen(uri.toString())
         open(uri.toString(), v, autoplay)
@@ -556,8 +559,13 @@ class LocalPlayerFragment : Fragment() {
         )
     }
 
+    /** На время выхода/открытия табов локальный экран не должен возвращать landscape. */
+    fun suspendOrientationForExit() { orientationSuspended = true }
+    fun resumeOrientation() { orientationSuspended = false }
+
     /** Локальное видео всегда открывается в fullscreen; ориентация — по метаданным файла. */
     private fun applyLocalFullscreen(uriString: String?) {
+        if (orientationSuspended) return
         val act = activity ?: return
         WindowCompat.setDecorFitsSystemWindows(act.window, false)
         val c = WindowCompat.getInsetsController(act.window, act.window.decorView)

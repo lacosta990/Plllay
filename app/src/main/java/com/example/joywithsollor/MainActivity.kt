@@ -237,6 +237,8 @@ class MainActivity : AppCompatActivity() {
                 val created = lp == null
                 if (lp == null) {
                     lp = LocalPlayerFragment.create(android.net.Uri.parse(tab.localUri))
+                } else {
+                    lp.resumeOrientation()
                 }
                 // Сначала показываем плеер, потом просим ориентацию: иначе веб успевает
                 // применить portrait, пока fragment ещё hidden.
@@ -253,7 +255,12 @@ class MainActivity : AppCompatActivity() {
                         web?.let { show(it) }
                     }.commitNowAllowingStateLoss()
                 }
-                if (lp != null && !lp.isHidden) requestPortraitThen(showWeb) else showWeb()
+                if (lp != null && !lp.isHidden) {
+                    lp.suspendOrientationForExit()
+                    requestPortraitThen(showWeb)
+                } else {
+                    showWeb()
+                }
             }
         }
 
@@ -441,6 +448,7 @@ class MainActivity : AppCompatActivity() {
 
     /** Открыть экран табов: всегда сначала portrait, потом показываем табы. */
     fun openTabs() {
+        (supportFragmentManager.findFragmentByTag("lp") as? LocalPlayerFragment)?.suspendOrientationForExit()
         requestPortraitThen {
             (supportFragmentManager.findFragmentByTag("lp") as? LocalPlayerFragment)?.leaveLocalFullscreen()
             supportFragmentManager.beginTransaction()
