@@ -266,6 +266,7 @@ class MainFragment : Fragment() {
         controlFit = content.findViewById(R.id.controlFit)
         scrubberView = content.findViewById(R.id.scrubberView)
         scrubberView?.useFastSlowFast = true
+        scrubberView?.profileMaxDurationSec = 2.0f
         videoProgress = content.findViewById(R.id.videoProgress)
         seekBar = content.findViewById(R.id.seekBar)
         swipeLayer = content.findViewById(R.id.swipeLayer)

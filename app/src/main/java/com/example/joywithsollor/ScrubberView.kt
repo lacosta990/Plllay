@@ -133,6 +133,8 @@ class ScrubberView @JvmOverloads constructor(
     var mseInertia: Boolean = false
     /** Web: fast-slow-fast профиль; local по умолчанию ordinary decay. */
     var useFastSlowFast: Boolean = false
+    /** Желаемая T на максимальном броске (web = 2с); 0 — старая формула. */
+    var profileMaxDurationSec: Float = 0f
     private var inertiaProfileActive = false
     private var profileStartAt = 0L
     private var profileStopAt = 0L
@@ -517,7 +519,11 @@ class ScrubberView @JvmOverloads constructor(
                         val v0Sec = abs(clamped) / pxPerSecond
                         val stopSec = stopSpeedSec
                         val lambda = -60.0 * Math.log(inertiaFriction.toDouble())
-                        val durSec = Math.log((v0Sec / stopSec).toDouble()) / lambda
+                        val oldT = Math.log((v0Sec / stopSec).toDouble()) / lambda
+                        val oldTMax = Math.log((maxForwardSec / stopSec).toDouble()) / lambda
+                        val scale = if (profileMaxDurationSec > 0f && oldTMax > 0.01)
+                            profileMaxDurationSec / oldTMax else 1.0
+                        val durSec = oldT * scale
                         if (durSec > 0.05) {
                             inertiaProfileActive = true
                             profileStartAt = SystemClock.uptimeMillis()
@@ -528,7 +534,8 @@ class ScrubberView @JvmOverloads constructor(
                             profileSign = sign
                             inertiaVelocity = sign * profileV0Px
                             android.util.Log.d("Sollor", "SCRUB inertia fast-slow-fast T=" +
-                                    String.format("%.2f", durSec) + "s v0=" +
+                                    String.format("%.2f", durSec) + "s scale=" +
+                                    String.format("%.2f", scale) + " v0=" +
                                     String.format("%.2f", v0Sec))
                         }
                     }
