@@ -17,6 +17,7 @@ import androidx.core.view.WindowCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import android.widget.ImageButton
+import android.widget.LinearLayout
 import android.widget.TextView
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
@@ -34,6 +35,7 @@ class MainFragment : Fragment() {
     private var urlInput: EditText? = null
     private var favButton: ImageButton? = null
     private var pinButton: ImageButton? = null
+    private var localFilesButton: ImageButton? = null
     private var lastScrubSendAt: Long = 0L
     private var scrubWasInertia: Boolean = false
     private var scrubGestureSeq: Long = 0L
@@ -45,8 +47,11 @@ class MainFragment : Fragment() {
     /** Последняя найденная аватарка сообщества (ВК) на странице. */
     private var lastAvatar: String = ""
     private var urlBar: View? = null
+    private var videoArea: View? = null
     private var navBar: View? = null
     private var controlBar: View? = null
+    private var controlSpacer: View? = null
+    private var navSpacer: View? = null
     private var backButton: ImageButton? = null
     private var tabsButton: ImageButton? = null
     private var addTabButton: ImageButton? = null
@@ -61,6 +66,7 @@ class MainFragment : Fragment() {
     private var controlMute: ImageButton? = null
     private var controlFullscreen: ImageButton? = null
     private var controlFit: ImageButton? = null
+    private var controlZoom: ImageButton? = null
     private var scrubberView: ScrubberView? = null
     private var videoProgress: VideoProgressView? = null
     private var seekBar: SeekBarView? = null
@@ -211,16 +217,31 @@ class MainFragment : Fragment() {
         backCallback?.remove()
         backCallback = null
         boundSession = null
+        // View этого фрагмента уничтожается (например, при открытии табов).
+        // GeckoView жил в root этой view; при возврате нужен новый GeckoView,
+        // иначе старый окажется detached и новые вкладки будут пустыми.
+        geckoView = null
+        contentView = null
+        videoMarker = null
+        geckoBoundsScheduled = false
+        geckoResizeScheduled = false
+        geckoBoundsToken++
         super.onDestroyView()
     }
 
     override fun onConfigurationChanged(newConfig: Configuration) {
         super.onConfigurationChanged(newConfig)
         val root = view as? FrameLayout ?: return
-        val reusedGecko = inflateContent(root)
-        // Тот же GeckoView/сессия: не перепривязываем её, иначе YouTube
-        // воспринимает это как пересоздание плеера и ставит видео на паузу.
-        bind(viewModel.activeIndex.value ?: 0, !reusedGecko)
+        // Firefox-модель: при повороте не пересоздаём chrome и не двигаем
+        // GeckoView; меняем только ориентацию/размеры существующих view.
+        if (geckoView == null || contentView == null || geckoView?.parent !== root) {
+            val reusedGecko = inflateContent(root)
+            bind(viewModel.activeIndex.value ?: 0, !reusedGecko)
+        } else {
+            applyResponsiveLayout()
+            applyBars()
+            renderIcons()
+        }
         if (isPageFullscreen && prefs.getBoolean("cover", false)) {
             coverVideoId = ""
             view?.postDelayed({ if (isPageFullscreen) sendVideo("cover_on") }, 180)
@@ -278,8 +299,14 @@ class MainFragment : Fragment() {
         // поверхность, и YouTube останавливает/пересоздаёт видео.
         contentView?.let { root.removeView(it) }
         contentView = null
-        val reusedGecko = geckoView != null
-        if (geckoView == null) {
+        val oldGecko = geckoView
+        val reusedGecko = oldGecko != null && oldGecko.parent === root
+        if (!reusedGecko) {
+            // Старый GeckoView мог остаться в уже уничтоженной root-view
+            // после возврата с табов. Его нельзя переиспользовать в новом root.
+            if (oldGecko != null) {
+                (oldGecko.parent as? ViewGroup)?.removeView(oldGecko)
+            }
             geckoView = GeckoView(requireContext()).apply {
                 setBackgroundColor(0xFF17171A.toInt())
             }
@@ -292,10 +319,6 @@ class MainFragment : Fragment() {
         contentView = content
         content.background = null
         content.findViewById<View>(R.id.mainRow)?.background = null
-        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-            // В landscape urlBar — контейнер видео, а не адресная строка.
-            content.findViewById<View>(R.id.urlBar)?.background = null
-        }
         root.addView(content)
 
         val placeholder = content.findViewById<View>(R.id.geckoSlot)
@@ -313,6 +336,7 @@ class MainFragment : Fragment() {
         urlInput = content.findViewById(R.id.urlInput)
         favButton = content.findViewById(R.id.favButton)
         pinButton = content.findViewById(R.id.pinButton)
+        localFilesButton = content.findViewById(R.id.localFilesButton)
         pinButton?.setOnClickListener {
             val pin = Pinned.get(requireContext()) ?: return@setOnClickListener
             (activity as? MainActivity)?.showBrowserNow()
@@ -336,8 +360,11 @@ class MainFragment : Fragment() {
             }
         }
         urlBar = content.findViewById(R.id.urlBar)
+        videoArea = content.findViewById(R.id.videoArea)
         navBar = content.findViewById(R.id.navBar)
         controlBar = content.findViewById(R.id.controlBar)
+        controlSpacer = content.findViewById(R.id.controlSpacer)
+        navSpacer = content.findViewById(R.id.navSpacer)
         backButton = content.findViewById(R.id.backButton)
         tabsButton = content.findViewById(R.id.tabsButton)
         addTabButton = content.findViewById(R.id.addTabButton)
@@ -352,6 +379,7 @@ class MainFragment : Fragment() {
         controlMute = content.findViewById(R.id.controlMute)
         controlFullscreen = content.findViewById(R.id.controlFullscreen)
         controlFit = content.findViewById(R.id.controlFit)
+        controlZoom = content.findViewById(R.id.controlZoom)
         scrubberView = content.findViewById(R.id.scrubberView)
         scrubberView?.useFastSlowFast = true
         scrubberView?.profileMaxDurationSec = 2.0f
@@ -417,7 +445,7 @@ class MainFragment : Fragment() {
         mainRow = content.findViewById(R.id.mainRow)
         // Любое изменение размеров области видео → пересчёт оверлея.
         // Единственный надёжный триггер: не зависит от списка событий.
-        urlBar?.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or_, ob ->
+        videoArea?.addOnLayoutChangeListener { _, l, t, r, b, ol, ot, or_, ob ->
             if (l != ol || t != ot || r != or_ || b != ob) applyOverlayLayout()
         }
         // разметка новая — прошлый кэш иконок недействителен
@@ -707,6 +735,7 @@ class MainFragment : Fragment() {
             if (actionId == EditorInfo.IME_ACTION_GO) { loadUrl(); true } else false
         }
 
+        applyResponsiveLayout()
         renderIcons()
         applyBars()
         // При переинфляции с тем же GeckoView сессию заново не ставим:
@@ -1314,7 +1343,7 @@ class MainFragment : Fragment() {
 
     private fun animateBarsToSide(newSideLeft: Boolean) {
         val root = view ?: return
-        val video = urlBar ?: return
+        val video = videoArea ?: return
         if (sideAnimating) return
         sideAnimating = true
         dumpSide("start")
@@ -1418,6 +1447,147 @@ class MainFragment : Fragment() {
         applyBars()
         renderIcons()
         if (target == 1) revealControls(videoPaused == false) else revealControls(false)
+    }
+
+    /** Firefox-подобно: одна разметка, положение баров меняется без переинфляции. */
+    private fun applyResponsiveLayout() {
+        val row = mainRow ?: return
+        val land = isLandscape
+        val d = resources.displayMetrics.density
+        fun dp(v: Int) = (v * d).toInt()
+
+        row.orientation = if (land) LinearLayout.HORIZONTAL else LinearLayout.VERTICAL
+        (videoArea?.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            if (land) {
+                lp.width = 0
+                lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+            } else {
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+                lp.height = 0
+            }
+            lp.weight = 1f
+            videoArea?.layoutParams = lp
+        }
+
+        val cb = controlBar as? LinearLayout
+        (cb?.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            if (land) {
+                lp.width = dp(64)
+                lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+                lp.weight = 0f
+                cb.orientation = LinearLayout.VERTICAL
+                cb.gravity = Gravity.TOP
+                cb.setPadding(dp(4), dp(4), dp(4), dp(4))
+            } else {
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+                lp.height = dp(64)
+                lp.weight = 0f
+                cb.orientation = LinearLayout.HORIZONTAL
+                cb.gravity = Gravity.CENTER_VERTICAL
+                cb.setPadding(dp(4), 0, dp(4), 0)
+            }
+            cb.layoutParams = lp
+        }
+        if (cb != null) {
+            reorderChildren(cb, if (land) listOf(
+                controlPlay, controlForward, controlRewind, controlZoom,
+                controlFit, controlFullscreen, controlMute, controlSpacer
+            ) else listOf(
+                controlFit, controlMute, controlSpacer, controlFullscreen,
+                controlForward, controlRewind, controlPlay, controlZoom
+            ))
+            listOf(controlPlay, controlForward, controlRewind, controlZoom,
+                controlFit, controlFullscreen, controlMute).forEach {
+                setBottomMargin(it, if (land) dp(4) else 0)
+            }
+            controlSpacer?.visibility = if (land) View.GONE else View.VISIBLE
+            if (controlSpacer != null) {
+                val lp = controlSpacer?.layoutParams as? LinearLayout.LayoutParams
+                if (lp != null) {
+                    if (land) {
+                        lp.width = 1
+                        lp.height = 0
+                    } else {
+                        lp.width = 0
+                        lp.height = 1
+                    }
+                    lp.weight = 1f
+                    controlSpacer?.layoutParams = lp
+                }
+            }
+            controlZoom?.visibility = if (land) View.VISIBLE else View.GONE
+        }
+
+        val nb = navBar as? LinearLayout
+        (nb?.layoutParams as? LinearLayout.LayoutParams)?.let { lp ->
+            if (land) {
+                lp.width = dp(56)
+                lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+                lp.weight = 0f
+                nb.orientation = LinearLayout.VERTICAL
+                nb.gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                nb.setPadding(dp(4), dp(4), dp(4), dp(4))
+            } else {
+                lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+                lp.height = dp(64)
+                lp.weight = 0f
+                nb.orientation = LinearLayout.HORIZONTAL
+                nb.gravity = Gravity.CENTER_VERTICAL
+                nb.setPadding(dp(4), 0, dp(4), 0)
+            }
+            nb.layoutParams = lp
+        }
+        if (nb != null) {
+            reorderChildren(nb, if (land) listOf(
+                scrubberButton, backButton, addTabButton, localFilesButton,
+                tabsButton, navSpacer, barsToggleButton, reloadButton, pinButton
+            ) else listOf(
+                scrubberButton, reloadButton, barsToggleButton, navSpacer,
+                backButton, addTabButton, tabsButton, pinButton, localFilesButton
+            ))
+            listOf(scrubberButton, backButton, addTabButton, tabsButton,
+                reloadButton, pinButton, localFilesButton).forEach {
+                setBottomMargin(it, if (land) dp(4) else 0)
+            }
+            setBottomMargin(barsToggleButton, if (land) dp(8) else 0)
+            reloadButton?.visibility = if (land) View.GONE else View.VISIBLE
+            localFilesButton?.visibility = View.GONE
+            pinButton?.visibility = View.GONE
+            navSpacer?.let { sp ->
+                val lp = sp.layoutParams as? LinearLayout.LayoutParams
+                if (lp != null) {
+                    if (land) {
+                        lp.width = 1
+                        lp.height = 0
+                    } else {
+                        lp.width = 0
+                        lp.height = 1
+                    }
+                    lp.weight = 1f
+                    sp.layoutParams = lp
+                }
+            }
+        }
+        scheduleGeckoBoundsSync()
+    }
+
+    private fun reorderChildren(container: LinearLayout, order: List<View?>) {
+        container.removeAllViews()
+        order.forEach { v ->
+            if (v != null) {
+                (v.parent as? ViewGroup)?.removeView(v)
+                container.addView(v)
+            }
+        }
+    }
+
+    private fun setBottomMargin(v: View?, margin: Int) {
+        if (v == null) return
+        val lp = v.layoutParams as? LinearLayout.LayoutParams ?: return
+        if (lp.bottomMargin != margin) {
+            lp.bottomMargin = margin
+            v.layoutParams = lp
+        }
     }
 
     /**
@@ -1524,14 +1694,11 @@ class MainFragment : Fragment() {
             seekTimes?.visibility = View.VISIBLE
         }
 
-        // В ландскейпе urlBar — контейнер GeckoView, его не прячем
-        if (land) {
-            urlBar?.visibility = View.VISIBLE
-            urlInput?.visibility = if (hidden || fs) View.GONE else View.VISIBLE
-        } else {
-            urlInput?.visibility = View.VISIBLE
-            urlBar?.visibility = if (hidden || fs) View.GONE else View.VISIBLE
-        }
+        // Разметка одна на обе ориентации: urlBar — только адресная строка.
+        // В landscape её, как и в прежнем layout-land, не показываем.
+        val showUrl = !land && !hidden && !fs
+        urlBar?.visibility = if (showUrl) View.VISIBLE else View.GONE
+        urlInput?.visibility = if (showUrl) View.VISIBLE else View.GONE
 
         val hideBars = hidden
         navBar?.visibility = if (hideBars) View.GONE else View.VISIBLE

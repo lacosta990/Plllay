@@ -124,7 +124,7 @@
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
                 android:src="@drawable/ic_volume_up_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside" android:contentDescription="Mute"/>
-            <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+            <View android:id="@+id/controlSpacer" android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
             <ImageButton android:id="@+id/controlFullscreen" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
                 android:src="@drawable/ic_fullscreen_24px" app:tint="@color/icon_tint"
@@ -137,6 +137,11 @@
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
                 android:src="@drawable/ic_replay_10_24px" app:tint="@color/icon_tint"
                 android:scaleType="centerInside" android:contentDescription="Rewind"/>
+            <ImageButton android:id="@+id/controlZoom" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="@drawable/bg_circle"
+                android:src="@drawable/ic_zoom_24px" app:tint="@color/icon_tint"
+                android:scaleType="centerInside" android:contentDescription="Zoom"
+                android:visibility="gone"/>
             <ImageButton android:id="@+id/controlPlay" android:layout_width="48dp"
                 android:layout_height="48dp" android:background="@drawable/bg_circle"
                 android:src="@drawable/ic_play_arrow_24px" app:tint="@color/icon_tint"
@@ -160,7 +165,7 @@
             android:layout_height="48dp" android:background="@drawable/bg_circle"
             android:src="@drawable/ic_dot_white_24px" app:tint="@color/icon_tint"
             android:scaleType="centerInside"/>
-        <View android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
+        <View android:id="@+id/navSpacer" android:layout_width="0dp" android:layout_height="1dp" android:layout_weight="1"/>
         <ImageButton android:id="@+id/backButton" android:layout_width="48dp"
             android:layout_height="48dp" android:background="@drawable/bg_circle"
             android:src="@drawable/ic_back_24px" app:tint="@color/back_icon_tint"
@@ -173,6 +178,11 @@
             android:layout_height="48dp" android:background="@drawable/bg_circle"
             android:src="@drawable/tab_24px" app:tint="@color/icon_tint"
             android:scaleType="centerInside"/>
+        <ImageButton android:id="@+id/localFilesButton" android:layout_width="48dp"
+            android:layout_height="48dp" android:background="@drawable/bg_circle"
+            android:src="@drawable/ic_folder_video_24px" app:tint="@color/icon_tint"
+            android:scaleType="centerInside" android:layout_marginBottom="4dp"
+            android:visibility="gone"/>
         <ImageButton android:id="@+id/pinButton" android:layout_width="48dp"
             android:layout_height="48dp" android:background="@drawable/bg_circle"
             android:padding="10dp" android:src="@drawable/ic_folder_video_24px"
