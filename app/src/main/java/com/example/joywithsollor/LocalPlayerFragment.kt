@@ -16,6 +16,7 @@ import androidx.core.view.WindowInsetsControllerCompat
 import androidx.fragment.app.Fragment
 import dev.jdtech.mpv.MPVLib
 import kotlin.math.abs
+import kotlin.math.roundToInt
 
 /** Экран локального плеера на libmpv. */
 class LocalPlayerFragment : Fragment() {
@@ -74,6 +75,13 @@ class LocalPlayerFragment : Fragment() {
     private var lastRateLogAt = 0L
     private var orientUri: String? = null
     private var orientLandscape: Boolean? = null
+    private var orientAspect: Float = 0f
+    private var videoAspect: Float = 0f
+    private var autoplayAfterSeek = false
+    private var lastSaveAt = 0L
+    private var wasPlayingBeforeBackground = false
+    private var pausedForBackground = false
+    private var resumeAfterBackgroundRebuild = false
 
     override fun onCreateView(
         inflater: LayoutInflater, container: ViewGroup?, savedInstanceState: Bundle?
@@ -94,6 +102,7 @@ class LocalPlayerFragment : Fragment() {
             initialized = true
         }
         mpvLib?.setOptionString("vo", "gpu")
+        mpvLib?.setOptionString("keepaspect", "yes")
         mpvLib?.setOptionString("hwdec", "no")
         mpvLib?.setOptionString("vd-lavc-threads", "4")
         mpvLib?.setOptionString("keep-open", "yes")
@@ -115,10 +124,16 @@ class LocalPlayerFragment : Fragment() {
                 if (property == "duration") {
                     durationMs = value * 1000.0
                     if (pendingSeekPos > 0 && durationMs > 0) {
-                        val t = pendingSeekPos
+                        var t = pendingSeekPos
+                        val dur = durationMs / 1000.0
+                        if (t >= dur - 1.0) t = 0.0
                         pendingSeekPos = 0.0
                         SLog.d("MPV", "seek saved pos -> $t")
-                        mpvLib?.command(arrayOf("seek", t.toString(), "absolute", "exact"))
+                        if (t > 0.0) mpvLib?.command(arrayOf("seek", t.toString(), "absolute", "exact"))
+                        if (autoplayAfterSeek) {
+                            autoplayAfterSeek = false
+                            mpvLib?.setPropertyBoolean("pause", false)
+                        }
                     }
                 }
             }
@@ -152,6 +167,7 @@ class LocalPlayerFragment : Fragment() {
                         mpvLib?.setPropertyBoolean("pause", false)
                         resumeAfterReattach = false
                     }
+                    pausedForBackground = false
                     return
                 }
                 // surface пересоздана после мультитаска/поворота: один раз перезапускаем файл
@@ -164,6 +180,7 @@ class LocalPlayerFragment : Fragment() {
                     }
                     mpvLib?.setPropertyBoolean("pause", !resumeAfterReattach)
                     resumeAfterReattach = false
+                    pausedForBackground = false
                     return
                 }
                 if (!started) {
@@ -244,17 +261,21 @@ class LocalPlayerFragment : Fragment() {
             localRate = 1.0
             localPlayDirection = "forward"
             mpvLib?.setPropertyBoolean("pause", !rateScrubWasPlaying)
+            savePosition()
             SLog.d("MPV", "LOCAL_RATE end wasPlaying=" + rateScrubWasPlaying)
         }
-        sb.onSeek = { frac, _ ->
+        sb.onSeek = { frac, up ->
             if (durationMs > 0) mpvLib?.command(arrayOf("seek", (frac * durationMs / 1000.0).toString(), "absolute", "exact"))
+            if (up) savePosition()
         }
 
         listOf(R.id.localPlay, R.id.localFsPlay).forEach { id ->
             view.findViewById<ImageButton>(id)?.setOnClickListener {
+                autoplayAfterSeek = false
                 val paused = mpvLib?.getPropertyBoolean("pause") ?: false
                 mpvLib?.setPropertyBoolean("pause", !paused)
                 render()
+                savePosition()
             }
         }
         listOf(R.id.localRewind, R.id.localFsRewind).forEach { id ->
@@ -298,6 +319,7 @@ class LocalPlayerFragment : Fragment() {
             applyLocalBars(false)
         }
         view.findViewById<ImageButton>(R.id.backButton).setOnClickListener {
+            savePosition(commit = true)
             runCatching { mpvLib?.command(arrayOf("stop")) }
             suspendOrientationForExit()
             leaveLocalFullscreen()
@@ -325,11 +347,20 @@ class LocalPlayerFragment : Fragment() {
         ticker = object : Runnable {
             override fun run() {
                 render()
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (started && now - lastSaveAt >= 2000L) {
+                    lastSaveAt = now
+                    savePosition()
+                }
                 view.postDelayed(this, 100L)
             }
         }
         view.postDelayed(ticker!!, 100L)
         render()
+        view.findViewById<android.view.View>(R.id.localVideoArea)?.addOnLayoutChangeListener {
+            _, l, t, r, b, ol, ot, or, ob ->
+            if (r - l != or - ol || b - t != ob - ot) applyVideoAspectLayout()
+        }
         applyBarsOrientation()
         applyLocalBars(false)
         applyLocalFullscreen(grabbedUri ?: uri)
@@ -345,9 +376,11 @@ class LocalPlayerFragment : Fragment() {
     /** autoplay=false — только показать кадр, без запуска звука. */
     fun openUri(uri: android.net.Uri, autoplay: Boolean) {
         val v = view ?: return
+        savePosition(commit = true)
         grabbedUri = uri.toString()
         arguments?.putString(ARG_URI, uri.toString())
         orientationSuspended = false
+        pausedForBackground = false
         applyCover(true)
         applyLocalFullscreen(uri.toString())
         open(uri.toString(), v, autoplay)
@@ -361,6 +394,12 @@ class LocalPlayerFragment : Fragment() {
 
     private fun open(uri: String, view: View, autoplay: Boolean = false) {
         if (!surfaceReady) { pendingUri = uri; return }
+        durationMs = 0.0
+        pendingSeekPos = 0.0
+        autoplayAfterSeek = false
+        videoAspect = 0f
+        videoIsLandscape(uri)
+        view.post { applyVideoAspectLayout() }
         // mpv не может читать content:// и /proc/self/fd — копируем во временный файл
         // Оставляем в кэше только текущий файл: иначе копии копятся гигабайтами
         runCatching {
@@ -383,17 +422,76 @@ class LocalPlayerFragment : Fragment() {
         mpvLib?.command(arrayOf("stop"))
         mpvLib?.command(arrayOf("loadfile", path))
         mpvLib?.setPropertyBoolean("pause", true)
-        val saved = requireContext().getSharedPreferences("local_player", 0)
-            .getLong("pos_" + uri, 0L)
+        val prefs = requireContext().getSharedPreferences("local_player", 0)
+        val saved = prefs.getLong("pos_" + uri, 0L)
         if (saved > 0) {
             pendingSeekPos = saved / 1000.0
+            lastPos = pendingSeekPos
+        }
+        autoplayAfterSeek = autoplay || prefs.getBoolean("playing_" + uri, false)
+        if (autoplayAfterSeek && pendingSeekPos <= 0.0) {
+            mpvLib?.setPropertyBoolean("pause", false)
+            autoplayAfterSeek = false
         }
     }
 
 
+    /** Сохраняет позицию и play/pause для конкретного файла. */
+    private fun savePosition(commit: Boolean = false) {
+        val u = grabbedUri ?: arguments?.getString(ARG_URI) ?: return
+        if (!started) return
+        val pos = runCatching { mpvLib?.getPropertyDouble("time-pos") }.getOrNull() ?: return
+        if (!pos.isFinite() || pos < 0.0) return
+        lastPos = pos
+        val playing = if (pausedForBackground) {
+            wasPlayingBeforeBackground
+        } else {
+            runCatching {
+                mpvLib?.getPropertyBoolean("pause")?.not() ?: false
+            }.getOrDefault(false)
+        }
+        val e = requireContext().getSharedPreferences("local_player", 0).edit()
+            .putLong("pos_" + u, (pos * 1000.0).toLong())
+            .putBoolean("playing_" + u, playing)
+        if (commit) e.commit() else e.apply()
+    }
+
+    /** COVER: заполняет область с обрезкой; FIT: показывает кадр целиком. */
+    private fun applyVideoAspectLayout() {
+        if (!isAdded) return
+        val v = view ?: return
+        val area = v.findViewById<android.widget.FrameLayout>(R.id.localVideoArea) ?: return
+        val surf = surface ?: return
+        val aw = area.width
+        val ah = area.height
+        val aspect = videoAspect
+        if (aw <= 0 || ah <= 0 || aspect <= 0f) return
+        val viewAspect = aw.toFloat() / ah.toFloat()
+        var w: Int
+        var h: Int
+        if (coverOn) {
+            if (aspect > viewAspect) { h = ah; w = (ah * aspect).roundToInt() }
+            else { w = aw; h = (aw / aspect).roundToInt() }
+        } else {
+            if (aspect > viewAspect) { w = aw; h = (aw / aspect).roundToInt() }
+            else { h = ah; w = (ah * aspect).roundToInt() }
+        }
+        w = w.coerceAtLeast(1); h = h.coerceAtLeast(1)
+        val lp = surf.layoutParams as? android.widget.FrameLayout.LayoutParams
+            ?: android.widget.FrameLayout.LayoutParams(w, h)
+        if (lp.width == w && lp.height == h &&
+            lp.gravity == (android.view.Gravity.CENTER)) return
+        lp.width = w; lp.height = h
+        lp.gravity = android.view.Gravity.CENTER
+        surf.layoutParams = lp
+    }
+
     private fun applyCover(on: Boolean) {
         coverOn = on
-        mpvLib?.setPropertyDouble("panscan", if (on) 1.0 else 0.0)
+        // Раньше cover делался через panscan. Теперь пропорции задаёт сам TextureView,
+        // а panscan оставляем выключенным, чтобы mpv не растягивал и не обрезал повторно.
+        mpvLib?.setPropertyDouble("panscan", 0.0)
+        applyVideoAspectLayout()
         listOf(R.id.localCover, R.id.localFsCover).forEach { id ->
             view?.findViewById<ImageButton>(id)?.setImageResource(
                 if (on) R.drawable.ic_cover_on_24px else R.drawable.ic_cover_off_24px
@@ -741,7 +839,13 @@ class LocalPlayerFragment : Fragment() {
         val old = v.findViewById<TextureView>(R.id.mpvSurface)
         val u = grabbedUri ?: arguments?.getString(ARG_URI) ?: return
         runCatching { lastPos = mpvLib?.getPropertyDouble("time-pos") ?: lastPos }
-        runCatching { resumeAfterReattach = mpvLib?.getPropertyBoolean("pause")?.not() ?: false }
+        if (resumeAfterBackgroundRebuild) {
+            resumeAfterReattach = true
+            resumeAfterBackgroundRebuild = false
+        } else {
+            runCatching { resumeAfterReattach = mpvLib?.getPropertyBoolean("pause")?.not() ?: false }
+        }
+        savePosition(commit = true)
         runCatching { mpvLib?.command(arrayOf("stop")) }
         runCatching { mpvLib?.detachSurface() }
         boundSurface = null
@@ -758,6 +862,7 @@ class LocalPlayerFragment : Fragment() {
         }
         area.addView(fresh, 0)
         surface = fresh
+        applyVideoAspectLayout()
         started = true
         SLog.d("MPV", "surface rebuilt uri=" + u)
     }
@@ -795,7 +900,10 @@ class LocalPlayerFragment : Fragment() {
 
     override fun onHiddenChanged(hidden: Boolean) {
         super.onHiddenChanged(hidden)
-        if (hidden) return
+        if (hidden) {
+            savePosition(commit = true)
+            return
+        }
         view?.post {
             if (isAdded && !isHidden) {
                 applyBarsOrientation()
@@ -812,6 +920,11 @@ class LocalPlayerFragment : Fragment() {
         }, 180L)
     }
 
+    override fun onPause() {
+        savePosition(commit = true)
+        super.onPause()
+    }
+
     override fun onResume() {
         super.onResume()
         if (isHidden) return
@@ -822,6 +935,14 @@ class LocalPlayerFragment : Fragment() {
     }
 
     override fun onStop() {
+        savePosition(commit = true)
+        if (!isHidden && started) {
+            wasPlayingBeforeBackground = runCatching {
+                mpvLib?.getPropertyBoolean("pause")?.not() ?: false
+            }.getOrDefault(false)
+            runCatching { mpvLib?.setPropertyBoolean("pause", true) }
+            pausedForBackground = true
+        }
         super.onStop()
         returningFromBackground = true
     }
@@ -830,6 +951,7 @@ class LocalPlayerFragment : Fragment() {
         super.onStart()
         if (returningFromBackground) {
             returningFromBackground = false
+            resumeAfterBackgroundRebuild = wasPlayingBeforeBackground
             if (!isHidden && grabbedUri != null) {
                 view?.post { rebuildVideoSurface() }
             }
@@ -980,7 +1102,10 @@ class LocalPlayerFragment : Fragment() {
 
     private fun videoIsLandscape(uriString: String?): Boolean? {
         if (uriString.isNullOrBlank()) return null
-        if (uriString == orientUri) return orientLandscape
+        if (uriString == orientUri) {
+            if (orientAspect > 0f) videoAspect = orientAspect
+            return orientLandscape
+        }
         val mmr = MediaMetadataRetriever()
         return try {
             mmr.setDataSource(requireContext(), Uri.parse(uriString))
@@ -993,6 +1118,8 @@ class LocalPlayerFragment : Fragment() {
             val landscape = effW > effH
             orientUri = uriString
             orientLandscape = landscape
+            orientAspect = effW.toFloat() / effH.toFloat()
+            videoAspect = orientAspect
             landscape
         } catch (e: Throwable) {
             SLog.d("MPV", "LOCAL_ORIENT metadata failed: " + e.message)
@@ -1011,6 +1138,7 @@ class LocalPlayerFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        savePosition(commit = true)
         cleanupCache()
         ticker?.let { view?.removeCallbacks(it) }
         runCatching { mpvLib?.setPropertyBoolean("pause", true) }
