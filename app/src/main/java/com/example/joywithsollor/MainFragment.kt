@@ -26,6 +26,8 @@ import org.mozilla.geckoview.MediaSession
 class MainFragment : Fragment() {
 
     private var geckoView: GeckoView? = null
+    private var contentView: View? = null
+    private var videoMarker: View? = null
     private var urlInput: EditText? = null
     private var favButton: ImageButton? = null
     private var pinButton: ImageButton? = null
@@ -176,7 +178,7 @@ class MainFragment : Fragment() {
     }
 
     override fun onCreateView(inflater: LayoutInflater, container: ViewGroup?, saved: Bundle?): View =
-        FrameLayout(requireContext())
+        FrameLayout(requireContext()).apply { setBackgroundColor(0xFF17171A.toInt()) }
 
     override fun onViewCreated(view: View, savedInstanceState: Bundle?) {
         super.onViewCreated(view, savedInstanceState)
@@ -230,34 +232,62 @@ class MainFragment : Fragment() {
         }, 120)
     }
 
+    /** Ставит постоянный GeckoView ровно под слот видео в актуальной разметке. */
+    private fun syncGeckoBounds() {
+        val root = view as? FrameLayout ?: return
+        val marker = videoMarker ?: return
+        val gv = geckoView ?: return
+        if (marker.width <= 0 || marker.height <= 0) return
+        val ml = IntArray(2)
+        val rl = IntArray(2)
+        marker.getLocationInWindow(ml)
+        root.getLocationInWindow(rl)
+        val x = ml[0] - rl[0]
+        val y = ml[1] - rl[1]
+        val lp = gv.layoutParams as? FrameLayout.LayoutParams
+            ?: FrameLayout.LayoutParams(marker.width, marker.height)
+        if (lp.width == marker.width && lp.height == marker.height &&
+            lp.leftMargin == x && lp.topMargin == y && lp.gravity == (Gravity.TOP or Gravity.LEFT)) return
+        lp.width = marker.width
+        lp.height = marker.height
+        lp.leftMargin = x
+        lp.topMargin = y
+        lp.gravity = Gravity.TOP or Gravity.LEFT
+        gv.layoutParams = lp
+    }
+
     private fun inflateContent(root: FrameLayout): Boolean {
         rateBadge?.hide()
         rateBadge = RateHoldBadge(requireActivity())
-        val oldGecko = geckoView
-        val reusedGecko = oldGecko != null
-        if (reusedGecko) {
-            (oldGecko?.parent as? ViewGroup)?.removeView(oldGecko)
+
+        // GeckoView живёт непосредственно в root и НЕ пересоздаётся при
+        // переинфляции portrait/landscape. Иначе SurfaceView пересоздаёт
+        // поверхность, и YouTube останавливает/пересоздаёт видео.
+        contentView?.let { root.removeView(it) }
+        contentView = null
+        val reusedGecko = geckoView != null
+        if (geckoView == null) {
+            geckoView = GeckoView(requireContext()).apply {
+                setBackgroundColor(0xFF17171A.toInt())
+            }
+            root.addView(geckoView, 0, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.MATCH_PARENT,
+                ViewGroup.LayoutParams.MATCH_PARENT))
         }
-        root.removeAllViews()
+
         val content = layoutInflater.inflate(R.layout.fragment_main, root, false)
+        contentView = content
+        content.background = null
+        content.findViewById<View>(R.id.mainRow)?.background = null
+        if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+            // В landscape urlBar — контейнер видео, а не адресная строка.
+            content.findViewById<View>(R.id.urlBar)?.background = null
+        }
         root.addView(content)
 
-        val placeholder = content.findViewById<GeckoView>(R.id.geckoView)
-        if (reusedGecko && oldGecko != null && placeholder != null) {
-            val parent = placeholder.parent as? ViewGroup
-            if (parent != null) {
-                val index = parent.indexOfChild(placeholder)
-                val lp = placeholder.layoutParams
-                parent.removeView(placeholder)
-                (oldGecko.parent as? ViewGroup)?.removeView(oldGecko)
-                parent.addView(oldGecko, index, lp)
-                geckoView = oldGecko
-            } else {
-                geckoView = placeholder
-            }
-        } else {
-            geckoView = placeholder
-        }
+        val placeholder = content.findViewById<View>(R.id.geckoSlot)
+        videoMarker = placeholder
+        placeholder?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncGeckoBounds() }
         geckoView?.setBackgroundColor(0xFF17171A.toInt())
         // Скругления веб-контейнера: без тени и elevation
         geckoView?.outlineProvider = object : android.view.ViewOutlineProvider() {
@@ -666,8 +696,13 @@ class MainFragment : Fragment() {
 
         renderIcons()
         applyBars()
-        viewModel.getActiveTab()?.let { geckoView?.setSession(it.session) }
-        return reusedGecko && geckoView === oldGecko
+        // При переинфляции с тем же GeckoView сессию заново не ставим:
+        // setSession на YouTube запускает пересоздание плеера и паузу.
+        if (!reusedGecko) {
+            viewModel.getActiveTab()?.let { geckoView?.setSession(it.session) }
+        }
+        view?.post { syncGeckoBounds() }
+        return reusedGecko
     }
 
     private val prefs by lazy {

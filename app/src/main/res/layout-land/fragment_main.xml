@@ -10,9 +10,8 @@
         <FrameLayout android:id="@+id/urlBar" android:layout_width="0dp"
             android:layout_height="match_parent" android:layout_weight="1"
             android:background="@drawable/bg_video_gradient">
-            <org.mozilla.geckoview.GeckoView android:id="@+id/geckoView"
-                android:layout_width="match_parent" android:layout_height="match_parent"
-                android:background="#202020"/>
+            <FrameLayout android:id="@+id/geckoSlot"
+                android:layout_width="match_parent" android:layout_height="match_parent"/>
     <FrameLayout android:id="@+id/scrubberOverlay" android:layout_width="match_parent"
         android:layout_height="match_parent" android:visibility="gone">
 

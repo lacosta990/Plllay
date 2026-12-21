@@ -11,9 +11,8 @@
 
         <FrameLayout android:id="@+id/videoArea" android:layout_width="match_parent"
             android:layout_height="0dp" android:layout_weight="1">
-        <org.mozilla.geckoview.GeckoView android:id="@+id/geckoView"
-            android:layout_width="match_parent" android:layout_height="match_parent"
-            android:background="#202020"/>
+        <FrameLayout android:id="@+id/geckoSlot"
+            android:layout_width="match_parent" android:layout_height="match_parent"/>
         <View android:id="@+id/geckoCurtain"
             android:layout_width="match_parent" android:layout_height="match_parent"
             android:background="#17171A"
@@ -21,6 +20,38 @@
     <FrameLayout android:id="@+id/scrubberOverlay" android:layout_width="match_parent"
         android:layout_height="match_parent" android:visibility="gone">
 
+        <View android:id="@+id/fsScrim" android:layout_width="280dp"
+            android:layout_height="match_parent" android:layout_gravity="end"/>
+        <LinearLayout android:id="@+id/fsControlBar" android:layout_width="64dp"
+            android:layout_height="match_parent" android:layout_gravity="end"
+            android:layout_marginEnd="4dp"
+            android:orientation="vertical" android:gravity="top"
+            android:paddingTop="8dp" android:paddingStart="4dp" android:paddingEnd="4dp">
+            <ImageButton android:id="@+id/fsPlay" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="@drawable/bg_circle"
+                android:src="@drawable/ic_play_arrow_24px" app:tint="@color/icon_tint"
+                android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+            <ImageButton android:id="@+id/fsForward" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="@drawable/bg_circle"
+                android:src="@drawable/ic_forward_10_24px" app:tint="@color/icon_tint"
+                android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+            <ImageButton android:id="@+id/fsRewind" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="@drawable/bg_circle"
+                android:src="@drawable/ic_replay_10_24px" app:tint="@color/icon_tint"
+                android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+            <ImageButton android:id="@+id/fsZoom" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="@drawable/bg_circle"
+                android:src="@drawable/ic_zoom_24px" app:tint="@color/icon_tint"
+                android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+            <ImageButton android:id="@+id/fsCover" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="@drawable/bg_circle"
+                android:src="@drawable/ic_cover_off_24px" app:tint="@color/icon_tint"
+                android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
+            <ImageButton android:id="@+id/fsFullscreen" android:layout_width="48dp"
+                android:layout_height="48dp" android:background="@drawable/bg_circle"
+                android:src="@drawable/ic_fullscreen_24px" app:tint="@color/icon_tint"
+                android:scaleType="centerInside"/>
+        </LinearLayout>
         <com.example.joywithsollor.VideoProgressView android:id="@+id/videoProgress"
             android:layout_width="4dp" android:layout_height="match_parent"
             android:layout_gravity="end"/>
