@@ -52,6 +52,17 @@ class LocalPlayerFragment : Fragment() {
     private var localBarsHidden = false
     private var orientationSuspended = false
     private var sideAnimating = false
+    private var surfaceListener: TextureView.SurfaceTextureListener? = null
+    private var returningFromBackground = false
+    private var localClearFaded = false
+    private var localClearFadeScheduled = false
+    private val localClearFadeRunnable = Runnable {
+        localClearFadeScheduled = false
+        if (localBarsHidden) {
+            localClearFaded = true
+            applyLocalBars(true)
+        }
+    }
     private var rateScrub = false
     private var rateScrubWasPlaying = false
     private var localPlayDirection = "forward"
@@ -123,7 +134,7 @@ class LocalPlayerFragment : Fragment() {
         mpvLib?.observeProperty("time-pos", 5)
         mpvLib?.observeProperty("duration", 5)
 
-        tv.surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+        surfaceListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
                 bindSurface(android.view.Surface(st))
                 surfaceReady = true
@@ -168,6 +179,7 @@ class LocalPlayerFragment : Fragment() {
             override fun onSurfaceTextureUpdated(st: android.graphics.SurfaceTexture) {}
         }
 
+        tv.surfaceTextureListener = surfaceListener
         sc.seekImmediate = true
         sc.fullTouch = true
         sc.seekDuringInertia = true
@@ -278,17 +290,19 @@ class LocalPlayerFragment : Fragment() {
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
                     zx = ev.rawX; zy = ev.rawY
-                    tv.animate().scaleX(1.5f).scaleY(1.5f).setDuration(250L).start()
+                    surface?.animate()?.scaleX(1.5f)?.scaleY(1.5f)?.setDuration(250L)?.start()
                     true
                 }
                 android.view.MotionEvent.ACTION_MOVE -> {
-                    tv.translationX = (zx - ev.rawX).coerceIn(-tv.width * 0.2f, tv.width * 0.2f)
-                    tv.translationY = (zy - ev.rawY).coerceIn(-tv.height * 0.25f, tv.height * 0.25f)
+                    surface?.let { sv ->
+                        sv.translationX = (zx - ev.rawX).coerceIn(-sv.width * 0.2f, sv.width * 0.2f)
+                        sv.translationY = (zy - ev.rawY).coerceIn(-sv.height * 0.25f, sv.height * 0.25f)
+                    }
                     true
                 }
                 else -> {
-                    tv.animate().scaleX(1f).scaleY(1f).translationX(0f).translationY(0f)
-                        .setDuration(250L).start()
+                    surface?.animate()?.scaleX(1f)?.scaleY(1f)?.translationX(0f)?.translationY(0f)
+                        ?.setDuration(250L)?.start()
                     true
                 }
             }
@@ -381,6 +395,7 @@ class LocalPlayerFragment : Fragment() {
 
     /** Clear view локального плеера: как в веб-версии — restore-точка и мягкие оверлеи. */
     private fun applyLocalBars(hidden: Boolean) {
+        val wasHidden = localBarsHidden
         localBarsHidden = hidden
         val v = view ?: return
         val land = resources.configuration.orientation ==
@@ -391,18 +406,57 @@ class LocalPlayerFragment : Fragment() {
         val scrubber = v.findViewById<android.view.View>(R.id.localScrubber)
         val seek = v.findViewById<android.view.View>(R.id.localSeekBar)
         val progress = v.findViewById<android.view.View>(R.id.localProgress)
+        if (!hidden) {
+            localClearFaded = false
+            localClearFadeScheduled = false
+            v.removeCallbacks(localClearFadeRunnable)
+        } else if (!wasHidden) {
+            localClearFaded = false
+            localClearFadeScheduled = false
+            v.removeCallbacks(localClearFadeRunnable)
+        }
         nav?.visibility = if (hidden) android.view.View.GONE else android.view.View.VISIBLE
-        // В ландскейпе при clear view оставляем боковую панель управления как в вебе.
         control?.visibility = if (!hidden || land) android.view.View.VISIBLE else android.view.View.GONE
         restore?.visibility = if (hidden) android.view.View.VISIBLE else android.view.View.GONE
-        val alpha = if (hidden) 0.15f else 1f
+        val alpha = if (hidden && localClearFaded) 0.15f else 1f
+        control?.alpha = alpha
         scrubber?.alpha = alpha
         seek?.alpha = alpha
         progress?.alpha = alpha
-        if (!land) {
-            control?.gravity = android.view.Gravity.TOP
+        restore?.alpha = 1f
+        if (!land) control?.gravity = android.view.Gravity.TOP
+        // restore-точка: в портрете снизу по центру, в landscape — у стороны скраббера
+        restore?.let { btn ->
+            val lp = btn.layoutParams as? android.widget.FrameLayout.LayoutParams
+            if (lp != null) {
+                val left = requireContext().getSharedPreferences("browser", 0)
+                    .getBoolean("barsOnLeft", false)
+                val d = resources.displayMetrics.density
+                if (land) {
+                    lp.gravity = android.view.Gravity.BOTTOM or
+                        (if (left) android.view.Gravity.START else android.view.Gravity.END)
+                    lp.bottomMargin = (8 * d).toInt()
+                    lp.leftMargin = (4 * d).toInt()
+                    lp.rightMargin = (4 * d).toInt()
+                } else {
+                    lp.gravity = android.view.Gravity.BOTTOM or android.view.Gravity.CENTER_HORIZONTAL
+                    lp.bottomMargin = (16 * d).toInt()
+                    lp.leftMargin = 0
+                    lp.rightMargin = 0
+                }
+                btn.layoutParams = lp
+            }
         }
+        if (hidden && !localClearFaded) scheduleLocalClearFade()
         if (hidden) restore?.bringToFront()
+    }
+
+    private fun scheduleLocalClearFade() {
+        if (localClearFadeScheduled || !localBarsHidden) return
+        val playing = !(mpvLib?.getPropertyBoolean("pause") ?: true)
+        if (!playing) return
+        localClearFadeScheduled = true
+        view?.postDelayed(localClearFadeRunnable, 3000L)
     }
 
     private fun applyBarMetrics(land: Boolean) {
@@ -562,6 +616,34 @@ class LocalPlayerFragment : Fragment() {
         activity?.recreate()
     }
 
+    /** Полностью пересоздаёт TextureView: после возврата из мультитаска поверхность может быть мёртвой. */
+    private fun rebuildVideoSurface() {
+        if (!isAdded) return
+        val v = view ?: return
+        val area = v.findViewById<android.widget.FrameLayout>(R.id.localVideoArea) ?: return
+        val old = v.findViewById<TextureView>(R.id.mpvSurface)
+        val u = grabbedUri ?: arguments?.getString(ARG_URI) ?: return
+        runCatching { lastPos = mpvLib?.getPropertyDouble("time-pos") ?: lastPos }
+        runCatching { resumeAfterReattach = mpvLib?.getPropertyBoolean("pause")?.not() ?: false }
+        runCatching { mpvLib?.command(arrayOf("stop")) }
+        runCatching { mpvLib?.detachSurface() }
+        boundSurface = null
+        surfaceReady = false
+        old?.surfaceTextureListener = null
+        if (old != null) area.removeView(old)
+        val fresh = TextureView(requireContext()).apply {
+            id = R.id.mpvSurface
+            layoutParams = android.widget.FrameLayout.LayoutParams(
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+                android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+            surfaceTextureListener = surfaceListener
+        }
+        area.addView(fresh, 0)
+        surface = fresh
+        started = true
+        SLog.d("MPV", "surface rebuilt uri=" + u)
+    }
+
     /** После смены ориентации mpv теряет размер поверхности — перезапускаем файл. */
     private fun reloadForNewSurfaceSize() {
         val u = grabbedUri ?: return
@@ -621,8 +703,20 @@ class LocalPlayerFragment : Fragment() {
         }
     }
 
+    override fun onStop() {
+        super.onStop()
+        returningFromBackground = true
+    }
+
     override fun onStart() {
         super.onStart()
+        if (returningFromBackground) {
+            returningFromBackground = false
+            if (!isHidden && grabbedUri != null) {
+                view?.post { rebuildVideoSurface() }
+            }
+            return
+        }
         view?.postDelayed({ ensureVideoOutput() }, 500L)
         // возвращаемся на экран: перепривязываем поверхность, иначе видео чёрное
         val v = view ?: return
@@ -690,6 +784,7 @@ class LocalPlayerFragment : Fragment() {
         playBtn?.setImageResource(
             if (paused) R.drawable.ic_play_arrow_24px else R.drawable.ic_pause_24px
         )
+        if (localBarsHidden && !localClearFaded) scheduleLocalClearFade()
     }
 
     /** На время выхода/открытия табов локальный экран не должен возвращать landscape. */
