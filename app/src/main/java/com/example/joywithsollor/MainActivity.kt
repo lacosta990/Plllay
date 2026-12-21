@@ -650,18 +650,24 @@ class MainActivity : AppCompatActivity() {
         return lp != null && !lp.isHidden
     }
 
+    private fun requestOrientationOnce(target: Int): Boolean {
+        if (requestedOrientation == target) return false
+        requestedOrientation = target
+        return true
+    }
+
     fun applyFullscreenOrientation(orientation: String?) {
         if (localPlayerActive() || tabsOrientationActive()) return
         when (orientation) {
             "landscape" -> {
                 fullscreenLandscape = true
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                requestOrientationOnce(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
                 startOrientationSensor()
             }
             "portrait" -> {
                 fullscreenLandscape = false
                 stopOrientationSensor()
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                requestOrientationOnce(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
             }
         }
     }
@@ -685,7 +691,7 @@ class MainActivity : AppCompatActivity() {
                 // Жёсткий ландскейп: SENSOR_LANDSCAPE при выключенном
                 // автоповороте остаётся портретом. 180° делает наш сенсор.
                 fullscreenLandscape = true
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+                requestOrientationOnce(ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE)
                 startOrientationSensor()
             }
             ActivityInfo.SCREEN_ORIENTATION_PORTRAIT,
@@ -694,10 +700,10 @@ class MainActivity : AppCompatActivity() {
             ActivityInfo.SCREEN_ORIENTATION_USER_PORTRAIT -> {
                 fullscreenLandscape = false
                 stopOrientationSensor()
-                requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+                requestOrientationOnce(ActivityInfo.SCREEN_ORIENTATION_PORTRAIT)
             }
             else -> {
-                requestedOrientation = orientation
+                requestOrientationOnce(orientation)
             }
         }
     }

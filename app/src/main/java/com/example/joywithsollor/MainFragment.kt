@@ -28,6 +28,9 @@ class MainFragment : Fragment() {
     private var geckoView: GeckoView? = null
     private var contentView: View? = null
     private var videoMarker: View? = null
+    private var geckoResizeScheduled = false
+    private var geckoBoundsScheduled = false
+    private var geckoBoundsToken = 0
     private var urlInput: EditText? = null
     private var favButton: ImageButton? = null
     private var pinButton: ImageButton? = null
@@ -225,11 +228,21 @@ class MainFragment : Fragment() {
         logUi("configChanged")
         view?.postDelayed({
             if (!isAdded) return@postDelayed
-            geckoView?.requestLayout()
-            geckoView?.invalidate()
-            pulseGeckoResize()
+            applyOverlayLayout()
             logUi("configRelayout gv=${geckoView?.width}x${geckoView?.height}")
         }, 120)
+    }
+
+    /** Коалесцирует промежуточные layout-проходы и применяет только финальные границы. */
+    private fun scheduleGeckoBoundsSync() {
+        if (geckoBoundsScheduled) return
+        geckoBoundsScheduled = true
+        val token = ++geckoBoundsToken
+        view?.postDelayed({
+            if (token != geckoBoundsToken) return@postDelayed
+            geckoBoundsScheduled = false
+            syncGeckoBounds()
+        }, 60L)
     }
 
     /** Ставит постоянный GeckoView ровно под слот видео в актуальной разметке. */
@@ -287,7 +300,7 @@ class MainFragment : Fragment() {
 
         val placeholder = content.findViewById<View>(R.id.geckoSlot)
         videoMarker = placeholder
-        placeholder?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> syncGeckoBounds() }
+        placeholder?.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> scheduleGeckoBoundsSync() }
         geckoView?.setBackgroundColor(0xFF17171A.toInt())
         // Скругления веб-контейнера: без тени и elevation
         geckoView?.outlineProvider = object : android.view.ViewOutlineProvider() {
@@ -701,7 +714,7 @@ class MainFragment : Fragment() {
         if (!reusedGecko) {
             viewModel.getActiveTab()?.let { geckoView?.setSession(it.session) }
         }
-        view?.post { syncGeckoBounds() }
+        scheduleGeckoBoundsSync()
         return reusedGecko
     }
 
@@ -1407,13 +1420,17 @@ class MainFragment : Fragment() {
         if (target == 1) revealControls(videoPaused == false) else revealControls(false)
     }
 
+    /**
+     * Намеренно без padding-трюка 0/1: он давал лишние surface-размеры
+     * 1837/1079 и рвал вход в fullscreen. Просто один финальный sync.
+     */
     private fun pulseGeckoResize() {
         val gv = geckoView ?: return
-        gv.setPadding(0, 0, 0, 1)
-        gv.requestLayout()
+        if (geckoResizeScheduled) return
+        geckoResizeScheduled = true
         gv.post {
-            gv.setPadding(0, 0, 0, 0)
-            gv.requestLayout()
+            geckoResizeScheduled = false
+            scheduleGeckoBoundsSync()
             applyOverlayLayout()
             SLog.d(TAG, "geo h=" + gv.height + " top=" + gv.top +
                     " root=" + (view?.height ?: 0) + " fs=" + isPageFullscreen)
