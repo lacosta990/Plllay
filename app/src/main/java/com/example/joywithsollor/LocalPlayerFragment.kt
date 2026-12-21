@@ -395,6 +395,7 @@ class LocalPlayerFragment : Fragment() {
             android.content.res.Configuration.ORIENTATION_LANDSCAPE
         val control = v.findViewById<android.widget.LinearLayout>(R.id.localControlBar)
         val fsControl = v.findViewById<android.widget.LinearLayout>(R.id.localFsControlBar)
+        val fsScrim = v.findViewById<android.view.View>(R.id.localFsScrim)
         val nav = v.findViewById<android.widget.LinearLayout>(R.id.localNavBar)
         val restore = v.findViewById<ImageButton>(R.id.localBarsRestoreButton)
         val scrubber = v.findViewById<android.view.View>(R.id.localScrubber)
@@ -412,15 +413,63 @@ class LocalPlayerFragment : Fragment() {
         nav?.visibility = if (hidden) android.view.View.GONE else android.view.View.VISIBLE
         control?.visibility = if (!hidden) android.view.View.VISIBLE else android.view.View.GONE
         fsControl?.visibility = if (hidden && land) android.view.View.VISIBLE else android.view.View.GONE
+        fsScrim?.visibility = if (hidden && land) android.view.View.VISIBLE else android.view.View.GONE
         restore?.visibility = if (hidden) android.view.View.VISIBLE else android.view.View.GONE
         val alpha = if (hidden && localClearFaded) 0.15f else 1f
         control?.alpha = if (hidden) 1f else 1f
         fsControl?.alpha = alpha
+        fsScrim?.alpha = alpha
         scrubber?.alpha = alpha
         seek?.alpha = alpha
         progress?.alpha = alpha
         restore?.alpha = 1f
         if (!land) control?.gravity = android.view.Gravity.TOP
+        val sideLeft = requireContext().getSharedPreferences("browser", 0)
+            .getBoolean("barsOnLeft", false)
+        val d = resources.displayMetrics.density
+        // Скроллбар/скраббер: в clearview сдвигаем от оверлейного бара.
+        (scrubber?.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { lp ->
+            lp.width = (160 * d).toInt()
+            lp.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            lp.gravity = (if (sideLeft) android.view.Gravity.LEFT else android.view.Gravity.RIGHT) or
+                android.view.Gravity.TOP
+            val off = if (hidden) (60 * d).toInt() else 0
+            lp.leftMargin = if (sideLeft) off else 0
+            lp.rightMargin = if (sideLeft) 0 else off
+            scrubber.layoutParams = lp
+        }
+        // Горизонтальный прогресс: в clearview держим его вне оверлейного бара.
+        (seek?.layoutParams as? android.widget.FrameLayout.LayoutParams)?.let { lp ->
+            val near = (60 * d).toInt()
+            val far = ((if (hidden) 152 else 96) * d).toInt()
+            lp.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            lp.height = (48 * d).toInt()
+            lp.gravity = android.view.Gravity.START or android.view.Gravity.BOTTOM
+            lp.leftMargin = if (sideLeft) far else near
+            lp.rightMargin = if (sideLeft) near else far
+            lp.bottomMargin = (60 * d).toInt()
+            seek.layoutParams = lp
+        }
+        // Градиентная подложка clearview-контролбара.
+        fsScrim?.let { sc ->
+            val lp = sc.layoutParams as? android.widget.FrameLayout.LayoutParams
+            if (lp != null) {
+                lp.gravity = (if (sideLeft) android.view.Gravity.LEFT else android.view.Gravity.RIGHT) or
+                    android.view.Gravity.TOP
+                lp.width = (280 * d).toInt()
+                lp.height = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+                lp.leftMargin = 0
+                lp.rightMargin = 0
+                sc.layoutParams = lp
+            }
+            val colors = if (sideLeft)
+                intArrayOf(0x80000000.toInt(), 0x00000000)
+            else
+                intArrayOf(0x00000000, 0x80000000.toInt())
+            sc.background = android.graphics.drawable.GradientDrawable(
+                android.graphics.drawable.GradientDrawable.Orientation.LEFT_RIGHT, colors
+            )
+        }
         // overlay control bar: только landscape-clear-view, как fsControlBar в вебе
         fsControl?.let { bar ->
             val lp = bar.layoutParams as? android.widget.FrameLayout.LayoutParams
@@ -445,7 +494,7 @@ class LocalPlayerFragment : Fragment() {
                 val d = resources.displayMetrics.density
                 if (land) {
                     lp.gravity = android.view.Gravity.BOTTOM or
-                        (if (left) android.view.Gravity.START else android.view.Gravity.END)
+                        (if (left) android.view.Gravity.LEFT else android.view.Gravity.RIGHT)
                     lp.bottomMargin = (8 * d).toInt()
                     lp.leftMargin = (4 * d).toInt()
                     lp.rightMargin = (4 * d).toInt()

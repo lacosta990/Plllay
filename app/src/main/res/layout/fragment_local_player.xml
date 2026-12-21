@@ -10,6 +10,9 @@
         android:layout_weight="1" android:background="#000000">
         <TextureView android:id="@+id/mpvSurface"
             android:layout_width="match_parent" android:layout_height="match_parent"/>
+        <View android:id="@+id/localFsScrim"
+            android:layout_width="280dp" android:layout_height="match_parent"
+            android:layout_gravity="end" android:visibility="gone"/>
         <com.example.joywithsollor.VideoProgressView android:id="@+id/localProgress"
             android:layout_width="4dp" android:layout_height="match_parent"
             android:layout_gravity="end"/>
@@ -26,7 +29,7 @@
             android:layout_gravity="end" android:orientation="vertical"
             android:gravity="top|center_horizontal" android:paddingTop="8dp"
             android:paddingStart="4dp" android:paddingEnd="4dp"
-            android:background="#CC17171A" android:visibility="gone">
+            android:background="@android:color/transparent" android:visibility="gone">
             <ImageButton android:id="@+id/localFsPlay" android:layout_width="48dp" android:layout_height="48dp"
                 android:background="@drawable/bg_circle" android:src="@drawable/ic_play_arrow_24px"
                 app:tint="@color/icon_tint" android:scaleType="centerInside" android:layout_marginBottom="4dp"/>
