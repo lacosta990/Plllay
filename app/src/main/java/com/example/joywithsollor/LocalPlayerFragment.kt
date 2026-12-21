@@ -1096,10 +1096,16 @@ class LocalPlayerFragment : Fragment() {
                 or View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
         val land = videoIsLandscape(uriString)
         if (land != null) {
-            act.requestedOrientation = if (land)
+            val desired = if (land)
                 ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
             else ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
-            SLog.d("MPV", "LOCAL_ORIENT land=" + land + " uri=" + uriString)
+            // onResume/onHiddenChanged/focusChange/onConfigurationChanged вызывают нас
+            // по несколько раз. Повторный requestedOrientation не нужен: он только
+            // плодит лишние LOCAL_ORIENT и может дёргать конфигурацию.
+            if (act.requestedOrientation != desired) {
+                act.requestedOrientation = desired
+                SLog.d("MPV", "LOCAL_ORIENT land=" + land + " uri=" + uriString)
+            }
         }
     }
 
