@@ -56,6 +56,10 @@ class LocalPlayerFragment : Fragment() {
     private var returningFromBackground = false
     private var localClearFaded = false
     private var localClearFadeScheduled = false
+    private var surfaceW = 0
+    private var surfaceH = 0
+    private var rebuildingSurface = false
+    private var surfaceRebuildScheduled = false
     private val localClearFadeRunnable = Runnable {
         localClearFadeScheduled = false
         if (localBarsHidden) {
@@ -136,6 +140,9 @@ class LocalPlayerFragment : Fragment() {
 
         surfaceListener = object : TextureView.SurfaceTextureListener {
             override fun onSurfaceTextureAvailable(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
+                surfaceW = w
+                surfaceH = h
+                rebuildingSurface = false
                 bindSurface(android.view.Surface(st))
                 surfaceReady = true
                 pendingUri?.let { u ->
@@ -165,8 +172,16 @@ class LocalPlayerFragment : Fragment() {
                 }
             }
             override fun onSurfaceTextureSizeChanged(st: android.graphics.SurfaceTexture, w: Int, h: Int) {
-                // Просто ресайз поверхности: НЕ перезапускаем mpv. Reload здесь терял video output.
                 SLog.d("MPV", "texture resized to ${w}x${h}")
+                if (w == surfaceW && h == surfaceH) return
+                surfaceW = w; surfaceH = h
+                if (rebuildingSurface || surfaceRebuildScheduled || isHidden || orientationSuspended) return
+                if (!started || grabbedUri == null) return
+                surfaceRebuildScheduled = true
+                view?.postDelayed({
+                    surfaceRebuildScheduled = false
+                    if (isAdded && !isHidden && !orientationSuspended) rebuildVideoSurface()
+                }, 120L)
             }
             override fun onSurfaceTextureDestroyed(st: android.graphics.SurfaceTexture): Boolean {
                 runCatching { lastPos = mpvLib?.getPropertyDouble("time-pos") ?: lastPos }
@@ -297,6 +312,16 @@ class LocalPlayerFragment : Fragment() {
         bindZoom(view.findViewById(R.id.localZoom))
         bindZoom(view.findViewById(R.id.localFsZoom))
 
+        view.findViewById<View>(R.id.mpvSurface)?.setOnClickListener { revealLocalClear() }
+        listOf(R.id.localPlay, R.id.localForward, R.id.localRewind,
+            R.id.localCover, R.id.localMute,
+            R.id.localFsPlay, R.id.localFsForward, R.id.localFsRewind,
+            R.id.localFsCover, R.id.localFsMute,
+            R.id.scrubberSideButton, R.id.backButton, R.id.addTabButton,
+            R.id.tabsButton, R.id.localFilesButton,
+            R.id.localScrubber, R.id.localSeekBar).forEach { id ->
+            bindRevealTouch(view.findViewById(id))
+        }
         ticker = object : Runnable {
             override fun run() {
                 render()
@@ -511,6 +536,22 @@ class LocalPlayerFragment : Fragment() {
         if (hidden) restore?.bringToFront()
     }
 
+    /** Тап по видео/кнопкам в clearview возвращает оверлеи не меняя режим. */
+    private fun revealLocalClear() {
+        if (!localBarsHidden || !localClearFaded) return
+        localClearFaded = false
+        localClearFadeScheduled = false
+        view?.removeCallbacks(localClearFadeRunnable)
+        applyLocalBars(true)
+    }
+
+    private fun bindRevealTouch(v: android.view.View?) {
+        v?.setOnTouchListener { _, ev ->
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) revealLocalClear()
+            false
+        }
+    }
+
     private fun scheduleLocalClearFade() {
         if (localClearFadeScheduled || !localBarsHidden) return
         val playing = !(mpvLib?.getPropertyBoolean("pause") ?: true)
@@ -679,6 +720,7 @@ class LocalPlayerFragment : Fragment() {
     /** Полностью пересоздаёт TextureView: после возврата из мультитаска поверхность может быть мёртвой. */
     private fun rebuildVideoSurface() {
         if (!isAdded) return
+        rebuildingSurface = true
         val v = view ?: return
         val area = v.findViewById<android.widget.FrameLayout>(R.id.localVideoArea) ?: return
         val old = v.findViewById<TextureView>(R.id.mpvSurface)
@@ -697,6 +739,7 @@ class LocalPlayerFragment : Fragment() {
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT,
                 android.view.ViewGroup.LayoutParams.MATCH_PARENT)
             surfaceTextureListener = surfaceListener
+            setOnClickListener { revealLocalClear() }
         }
         area.addView(fresh, 0)
         surface = fresh
@@ -845,6 +888,7 @@ class LocalPlayerFragment : Fragment() {
         btn?.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
                 android.view.MotionEvent.ACTION_DOWN -> {
+                    revealLocalClear()
                     zx = ev.rawX; zy = ev.rawY
                     surface?.animate()?.scaleX(1.5f)?.scaleY(1.5f)?.setDuration(250L)?.start()
                     true
