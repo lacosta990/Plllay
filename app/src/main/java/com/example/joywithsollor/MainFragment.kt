@@ -17,6 +17,7 @@ import androidx.core.view.WindowCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import android.widget.ImageButton
+import android.widget.TextView
 import org.mozilla.geckoview.GeckoResult
 import org.mozilla.geckoview.GeckoSession
 import org.mozilla.geckoview.GeckoView
@@ -58,6 +59,9 @@ class MainFragment : Fragment() {
     private var scrubberView: ScrubberView? = null
     private var videoProgress: VideoProgressView? = null
     private var seekBar: SeekBarView? = null
+    private var seekTimes: View? = null
+    private var seekElapsed: TextView? = null
+    private var seekRemaining: TextView? = null
     private var mainRow: android.widget.LinearLayout? = null
     private var swipeLayer: SwipeLayerView? = null
     private var swipeAccum: Double = 0.0
@@ -79,6 +83,7 @@ class MainFragment : Fragment() {
                 val frac = (s.position / dur).coerceIn(0.0, 1.0)
                 seekBar?.progress = frac
                 videoProgress?.progress = frac
+                updateSeekTimes(dur, frac * dur)
             }
             if (s.isInteracting) view?.postOnAnimation(this)
         }
@@ -185,7 +190,18 @@ class MainFragment : Fragment() {
         refreshFavorites()
     }
 
+    override fun onStop() {
+        if (rateHoldActive) {
+            rateHoldActive = false
+            rateBadge?.hide()
+            sendVideo("rate_hold_end")
+        }
+        super.onStop()
+    }
+
     override fun onDestroyView() {
+        rateBadge?.hide()
+        rateBadge = null
         (activity as? MainActivity)?.onVideoError = null
         backCallback?.remove()
         backCallback = null
@@ -209,6 +225,8 @@ class MainFragment : Fragment() {
     }
 
     private fun inflateContent(root: FrameLayout) {
+        rateBadge?.hide()
+        rateBadge = RateHoldBadge(requireActivity())
         root.removeAllViews()
         val content = layoutInflater.inflate(R.layout.fragment_main, root, false)
         root.addView(content)
@@ -270,6 +288,10 @@ class MainFragment : Fragment() {
         scrubberView?.profileMaxDurationSec = 2.0f
         videoProgress = content.findViewById(R.id.videoProgress)
         seekBar = content.findViewById(R.id.seekBar)
+        seekTimes = content.findViewById(R.id.seekTimes)
+        seekElapsed = content.findViewById(R.id.seekElapsed)
+        seekRemaining = content.findViewById(R.id.seekRemaining)
+        seekTimes?.layoutDirection = View.LAYOUT_DIRECTION_LTR
         swipeLayer = content.findViewById(R.id.swipeLayer)
         // Жесты ловим на самом GeckoView: слой-оверлей не отрисовывался
         var touchDownX = 0f
@@ -337,8 +359,8 @@ class MainFragment : Fragment() {
         fsScrim = content.findViewById(R.id.fsScrim)
         fsControlBar = content.findViewById(R.id.fsControlBar)
         content.findViewById<ImageButton>(R.id.fsPlay)?.setOnClickListener { sendVideo("play-pause") }
-        content.findViewById<ImageButton>(R.id.fsForward)?.setOnClickListener { sendVideo("forward") }
-        bindRateHold(content.findViewById(R.id.fsForward))
+        content.findViewById<ImageButton>(R.id.fsForward)?.setOnClickListener { sendVideoValue("forward", 30f) }
+        bindRateHold(content.findViewById(R.id.fsForward), content.findViewById(R.id.fsPlay))
         content.findViewById<ImageButton>(R.id.fsRewind)?.setOnClickListener { sendVideo("rewind") }
         content.findViewById<ImageButton>(R.id.fsCover)?.setOnClickListener { toggleCover() }
         content.findViewById<ImageButton>(R.id.fsFullscreen)?.setOnClickListener {
@@ -459,8 +481,8 @@ class MainFragment : Fragment() {
 
         controlPlay?.setOnClickListener { traceTap("controlPlay"); sendVideo("play-pause") }
         controlRewind?.setOnClickListener { SLog.d(TAG, "tap rewind"); sendVideo("rewind") }
-        controlForward?.setOnClickListener { SLog.d(TAG, "tap forward"); sendVideo("forward") }
-        bindRateHold(controlForward)
+        controlForward?.setOnClickListener { SLog.d(TAG, "tap forward"); sendVideoValue("forward", 30f) }
+        bindRateHold(controlForward, controlPlay)
         controlMute?.setOnClickListener { SLog.d(TAG, "tap mute"); sendVideo("mute") }
         controlFullscreen?.setOnClickListener {
             SLog.d(TAG, "tap fullscreen")
@@ -498,6 +520,7 @@ class MainFragment : Fragment() {
             // только визуально: полосы двигаются за скраббером, плеер не дёргаем
             val dur = scrubberView?.duration ?: 0.0
             if (dur > 0.0) {
+                updateSeekTimes(dur, time)
                 val frac = (time / dur).coerceIn(0.0, 1.0)
                 seekBar?.progress = frac
                 videoProgress?.progress = frac
@@ -585,6 +608,8 @@ class MainFragment : Fragment() {
 
         // Горизонтальная полоса: перемотка одним запросом на отпускании
         seekBar?.onSeek = { frac, final ->
+            val dur = scrubberView?.duration ?: 0.0
+            updateSeekTimes(dur, frac * dur)
             barInteracting = !final
             if (!final) {
                 // пока тянешь полосу — таймер прозрачности не идёт
@@ -697,6 +722,7 @@ class MainFragment : Fragment() {
             clear -> if (clearFaded) 0.15f else 1f
             else -> if (seekBarFaded) 0.15f else 1f
         }
+        seekTimes?.alpha = seekBar?.alpha ?: 0f
         // скрим и оверлейный бар — только ландскейп-clear-view
         val clearBar = fs && isLandscape && clear
         if (fsScrim?.visibility != (if (clearBar) View.VISIBLE else View.GONE))
@@ -767,9 +793,19 @@ class MainFragment : Fragment() {
         revealControls(playing)
     }
 
+    private fun updateSeekTimes(duration: Double, position: Double) {
+        val dur = if (duration.isFinite() && duration > 0.0) duration else 0.0
+        val pos = if (dur > 0.0) position.coerceIn(0.0, dur) else 0.0
+        seekElapsed?.text = TimeFormat.format(pos)
+        seekRemaining?.text = if (dur > 0.0) "-" + TimeFormat.format(dur - pos) else "-0:00"
+    }
+
     private fun updateSeekBar(duration: Double, position: Double, paused: Boolean?, buffering: Boolean) {
         val sb = seekBar ?: return
         val stateFrac = if (duration > 0) position / duration else 0.0
+        val shownFrac = targetSeekFrac
+            ?: (if (draggingSeekBar) sb.progress else pendingSeekFrac ?: stateFrac)
+        updateSeekTimes(duration, shownFrac * duration)
         val target = targetSeekFrac
         if (target != null) {
             val near = Math.abs(stateFrac - target) <= 0.01
@@ -859,8 +895,19 @@ class MainFragment : Fragment() {
             lp.leftMargin = if (left) seekFar else seekNear
             lp.rightMargin = if (left) seekNear else seekFar
             lp.topMargin = 0
-            lp.bottomMargin = dp(60)
+            lp.bottomMargin = dp(36)
             seekBar?.layoutParams = lp
+        }
+
+        (seekTimes?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.width = ViewGroup.LayoutParams.MATCH_PARENT
+            lp.height = dp(18)
+            lp.gravity = Gravity.START or Gravity.BOTTOM
+            lp.leftMargin = if (left) seekFar else seekNear
+            lp.rightMargin = if (left) seekNear else seekFar
+            lp.topMargin = 0
+            lp.bottomMargin = dp(8)
+            seekTimes?.layoutParams = lp
         }
 
         val showBar = isPageFullscreen && isLandscape && clear
@@ -1525,8 +1572,7 @@ class MainFragment : Fragment() {
     private var orientationSiteRequested: Boolean = false
     private var lastScrubMode: String = ""
     private var rateHoldActive: Boolean = false
-    private val rateHoldRates = floatArrayOf(4f, 6f, 8f)
-    private var rateHoldRateIndex: Int = 0
+    private var rateBadge: RateHoldBadge? = null
     private var mediaSessionFullscreen: Boolean = false
     private var mediaSessionW: Int = 0
     private var mediaSessionH: Int = 0
@@ -1952,15 +1998,15 @@ class MainFragment : Fragment() {
         }
     }
 
-    /** Чистый эксперимент: удержание forward-кнопки = rate 10, отпускание = rate 1. */
-    private fun bindRateHold(button: ImageButton?) {
+    /** Удержание forward: только x2, без mute; play/pause временно показывает «x2». */
+    private fun bindRateHold(button: ImageButton?, playButton: ImageButton?) {
         if (button == null) return
         button.setOnLongClickListener {
-            val holdRate = rateHoldRates.getOrElse(rateHoldRateIndex) { 8f }
-            rateHoldRateIndex = (rateHoldRateIndex + 1) % rateHoldRates.size
+            if (rateHoldActive) return@setOnLongClickListener true
             rateHoldActive = true
-            SLog.d(TAG, "RATE_HOLD start " + holdRate.toInt() + " (test cycle 4/6/8)")
-            sendVideoValue("rate_hold_start", holdRate)
+            SLog.d(TAG, "RATE_HOLD start 2 (fixed)")
+            rateBadge?.show(playButton)
+            sendVideoValue("rate_hold_start", 2f)
             true
         }
         button.setOnTouchListener { _, event ->
@@ -1968,6 +2014,7 @@ class MainFragment : Fragment() {
                 (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
                  event.actionMasked == android.view.MotionEvent.ACTION_CANCEL)) {
                 rateHoldActive = false
+                rateBadge?.hide()
                 SLog.d(TAG, "RATE_HOLD end")
                 sendVideo("rate_hold_end")
             }

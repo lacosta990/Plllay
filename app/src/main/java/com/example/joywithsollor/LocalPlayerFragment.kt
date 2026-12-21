@@ -10,6 +10,7 @@ import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageButton
+import android.widget.TextView
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -25,6 +26,10 @@ class LocalPlayerFragment : Fragment() {
     private var durationMs = 0.0
     private var ticker: Runnable? = null
     private var playBtn: ImageButton? = null
+    private var elapsedText: TextView? = null
+    private var remainingText: TextView? = null
+    private var rateHoldActive = false
+    private var rateBadge: RateHoldBadge? = null
     private var started = false
     private var lastPos = 0.0
     private var pendingSeekPos = 0.0
@@ -94,6 +99,11 @@ class LocalPlayerFragment : Fragment() {
         val sc = view.findViewById<com.example.joywithsollor.ScrubberView>(R.id.localScrubber)
         val vp = view.findViewById<com.example.joywithsollor.VideoProgressView>(R.id.localProgress)
         playBtn = view.findViewById(R.id.localPlay)
+        elapsedText = view.findViewById(R.id.localElapsedTime)
+        remainingText = view.findViewById(R.id.localRemainingTime)
+        view.findViewById<android.view.View>(R.id.localSeekTimes)?.layoutDirection =
+            android.view.View.LAYOUT_DIRECTION_LTR
+        rateBadge = RateHoldBadge(requireActivity())
         val tv = view.findViewById<TextureView>(R.id.mpvSurface)
         surface = tv
 
@@ -124,11 +134,14 @@ class LocalPlayerFragment : Fragment() {
             override fun eventProperty(property: String, value: Long) {
                 if (property == "duration") {
                     durationMs = value * 1000.0
+                    updateLocalTimeLabels(lastPos)
                     applyPendingSeek()
                 }
             }
             override fun eventProperty(property: String, value: Double) {
                 if (property == "time-pos" && durationMs > 0) {
+                    lastPos = value
+                    updateLocalTimeLabels(value)
                     val frac = ((value * 1000) / durationMs).coerceIn(0.0, 1.0)
                     vp.progress = frac
                     sb.progress = frac
@@ -139,6 +152,7 @@ class LocalPlayerFragment : Fragment() {
                 }
                 if (property == "duration") {
                     durationMs = value * 1000.0
+                    updateLocalTimeLabels(lastPos)
                     applyPendingSeek()
                 }
             }
@@ -225,7 +239,8 @@ class LocalPlayerFragment : Fragment() {
             mpvLib?.setPropertyBoolean("pause", false)
             SLog.d("MPV", "LOCAL_RATE start wasPlaying=" + rateScrubWasPlaying)
         }
-        sc.onSeek = { _ ->
+        sc.onSeek = { time ->
+            if (durationMs > 0) updateLocalTimeLabels(time)
             if (rateScrub) {
                 val v = sc.targetVelocitySecPerSec
                 val dir = if (v < -0.05) "backward" else "forward"
@@ -259,7 +274,10 @@ class LocalPlayerFragment : Fragment() {
             SLog.d("MPV", "LOCAL_RATE end wasPlaying=" + rateScrubWasPlaying)
         }
         sb.onSeek = { frac, up ->
-            if (durationMs > 0) mpvLib?.command(arrayOf("seek", (frac * durationMs / 1000.0).toString(), "absolute", "exact"))
+            if (durationMs > 0) {
+                updateLocalTimeLabels(frac * durationMs / 1000.0)
+                mpvLib?.command(arrayOf("seek", (frac * durationMs / 1000.0).toString(), "absolute", "exact"))
+            }
             if (up) savePosition()
         }
 
@@ -277,11 +295,8 @@ class LocalPlayerFragment : Fragment() {
                 mpvLib?.command(arrayOf("seek", "-10", "relative"))
             }
         }
-        listOf(R.id.localForward, R.id.localFsForward).forEach { id ->
-            view.findViewById<ImageButton>(id)?.setOnClickListener {
-                mpvLib?.command(arrayOf("seek", "10", "relative"))
-            }
-        }
+        bindLocalForward(view.findViewById(R.id.localForward), view.findViewById(R.id.localPlay))
+        bindLocalForward(view.findViewById(R.id.localFsForward), view.findViewById(R.id.localFsPlay))
         view.findViewById<ImageButton>(R.id.scrubberSideButton)?.setOnClickListener {
             val prefs = requireContext().getSharedPreferences("browser", 0)
             val left = !prefs.getBoolean("barsOnLeft", false)
@@ -329,9 +344,9 @@ class LocalPlayerFragment : Fragment() {
         bindZoom(view.findViewById(R.id.localFsZoom))
 
         view.findViewById<View>(R.id.mpvSurface)?.setOnClickListener { revealLocalClear() }
-        listOf(R.id.localPlay, R.id.localForward, R.id.localRewind,
+        listOf(R.id.localPlay, R.id.localRewind,
             R.id.localCover, R.id.localMute,
-            R.id.localFsPlay, R.id.localFsForward, R.id.localFsRewind,
+            R.id.localFsPlay, R.id.localFsRewind,
             R.id.localFsCover, R.id.localFsMute,
             R.id.scrubberSideButton, R.id.backButton, R.id.addTabButton,
             R.id.tabsButton, R.id.localFilesButton,
@@ -392,6 +407,7 @@ class LocalPlayerFragment : Fragment() {
         durationMs = 0.0
         pendingSeekPos = 0.0
         autoplayAfterSeek = false
+        updateLocalTimeLabels(0.0)
         videoAspect = 0f
         videoIsLandscape(uri)
         view.post { applyVideoAspectLayout() }
@@ -559,8 +575,20 @@ class LocalPlayerFragment : Fragment() {
             lp.gravity = android.view.Gravity.START or android.view.Gravity.BOTTOM
             lp.leftMargin = if (sideLeft) far else near
             lp.rightMargin = if (sideLeft) near else far
-            lp.bottomMargin = (60 * d).toInt()
+            lp.bottomMargin = (36 * d).toInt()
             seek.layoutParams = lp
+        }
+        (v.findViewById<android.view.View>(R.id.localSeekTimes)?.layoutParams
+            as? android.widget.FrameLayout.LayoutParams)?.let { lp ->
+            val near = (60 * d).toInt()
+            val far = ((if (hidden) 152 else 96) * d).toInt()
+            lp.width = android.view.ViewGroup.LayoutParams.MATCH_PARENT
+            lp.height = (18 * d).toInt()
+            lp.gravity = android.view.Gravity.START or android.view.Gravity.BOTTOM
+            lp.leftMargin = if (sideLeft) far else near
+            lp.rightMargin = if (sideLeft) near else far
+            lp.bottomMargin = (8 * d).toInt()
+            v.findViewById<android.view.View>(R.id.localSeekTimes)?.layoutParams = lp
         }
         // Градиентная подложка clearview-контролбара.
         fsScrim?.let { sc ->
@@ -633,6 +661,7 @@ class LocalPlayerFragment : Fragment() {
             v.findViewById<android.view.View>(R.id.localFsScrim),
             v.findViewById<android.view.View>(R.id.localScrubber),
             v.findViewById<android.view.View>(R.id.localSeekBar),
+            v.findViewById<android.view.View>(R.id.localSeekTimes),
             v.findViewById<android.view.View>(R.id.localProgress)
         ).forEach { view ->
             if (animate) {
@@ -961,6 +990,11 @@ class LocalPlayerFragment : Fragment() {
     }
 
     override fun onStop() {
+        if (rateHoldActive) {
+            rateHoldActive = false
+            runCatching { mpvLib?.setPropertyDouble("speed", 1.0) }
+            rateBadge?.hide()
+        }
         savePosition(commit = true)
         if (!isHidden && started) {
             wasPlayingBeforeBackground = runCatching {
@@ -1036,6 +1070,39 @@ class LocalPlayerFragment : Fragment() {
             mpvLib?.command(arrayOf("seek", (lastPos / 1000.0).toString(), "absolute", "exact"))
         }
         mpvLib?.setPropertyBoolean("pause", false)
+    }
+
+    private fun updateLocalTimeLabels(position: Double) {
+        val dur = durationMs / 1000.0
+        val pos = if (dur > 0.0) position.coerceIn(0.0, dur) else 0.0
+        elapsedText?.text = TimeFormat.format(pos)
+        remainingText?.text = if (dur > 0.0) "-" + TimeFormat.format(dur - pos) else "-0:00"
+    }
+
+    private fun bindLocalForward(button: ImageButton?, play: ImageButton?) {
+        button ?: return
+        button.setOnClickListener {
+            mpvLib?.command(arrayOf("seek", "30", "relative"))
+        }
+        button.setOnLongClickListener {
+            if (rateHoldActive) return@setOnLongClickListener true
+            rateHoldActive = true
+            // x2 и без изменения mute: звук не глушим
+            mpvLib?.setPropertyDouble("speed", 2.0)
+            mpvLib?.setPropertyBoolean("pause", false)
+            rateBadge?.show(play)
+            true
+        }
+        button.setOnTouchListener { _, ev ->
+            if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) revealLocalClear()
+            if (rateHoldActive && (ev.actionMasked == android.view.MotionEvent.ACTION_UP ||
+                    ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL)) {
+                rateHoldActive = false
+                mpvLib?.setPropertyDouble("speed", 1.0)
+                rateBadge?.hide()
+            }
+            false
+        }
     }
 
     private fun bindZoom(btn: ImageButton?) {
@@ -1178,6 +1245,12 @@ class LocalPlayerFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        if (rateHoldActive) {
+            rateHoldActive = false
+            runCatching { mpvLib?.setPropertyDouble("speed", 1.0) }
+        }
+        rateBadge?.hide()
+        rateBadge = null
         savePosition(commit = true)
         cleanupCache()
         ticker?.let { view?.removeCallbacks(it) }

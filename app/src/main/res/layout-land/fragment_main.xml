@@ -55,7 +55,21 @@
             android:layout_width="match_parent" android:layout_height="24dp"
             android:layout_gravity="bottom"
             android:layout_marginStart="40dp" android:layout_marginEnd="240dp"
-            android:layout_marginBottom="66dp"/>
+            android:layout_marginBottom="36dp"/>
+        <LinearLayout android:id="@+id/seekTimes"
+            android:layout_width="match_parent" android:layout_height="18dp"
+            android:layout_gravity="bottom"
+            android:layout_marginStart="40dp" android:layout_marginEnd="240dp"
+            android:layout_marginBottom="8dp" android:orientation="horizontal">
+            <TextView android:id="@+id/seekElapsed"
+                android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+                android:gravity="start|center_vertical" android:includeFontPadding="false"
+                android:text="0:00" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
+            <TextView android:id="@+id/seekRemaining"
+                android:layout_width="0dp" android:layout_height="match_parent" android:layout_weight="1"
+                android:gravity="end|center_vertical" android:includeFontPadding="false"
+                android:text="-0:00" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
+        </LinearLayout>
         <com.example.joywithsollor.ScrubberView android:id="@+id/scrubberView"
             android:layout_width="160dp" android:layout_height="match_parent"
             android:layout_gravity="end"/>
