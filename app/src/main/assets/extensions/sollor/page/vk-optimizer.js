@@ -7,26 +7,37 @@
     if (!/(^|\.)vkvideo\.ru$/.test(host) && !/(^|\.)vk\.com$/.test(host)) return;
     window.__plllayVK = '1.0';
 
-    // VK-видеостраница. Рекламные и sponsored-блоки сюда не входят.
-    const JUNK_CSS =
+    // Общий VK-мусор: Open in app и внутренние промо — на всех страницах VK.
+    const GLOBAL_JUNK_CSS =
         '[class*="OpenInApp" i],[class*="open-in-app" i],[class*="open_in_app" i],' +
         '[class*="appPromo" i],[class*="app-promo" i],' +
+        '[class*="promo" i],[data-testid*="promo" i]' +
+        '{display:none !important;visibility:hidden !important}';
+
+    // Только на /video-*: рекомендации и комментарии.
+    const VIDEO_JUNK_CSS =
         '[class*="recommend" i],[class*="related" i],[class*="similar" i],' +
-        '[class*="comments" i],[id*="comments" i],[data-testid*="comment" i],' +
-        '[class*="promo" i]' +
+        '[class*="comments" i],[id*="comments" i],[data-testid*="comment" i]' +
         '{display:none !important;visibility:hidden !important}';
 
     function log(m) {
         try { console.log('[PlllayVK] ' + m); } catch (e) {}
     }
 
-    function addJunkStyle() {
+    function addStyleById(id, css) {
         try {
-            if (document.getElementById('plllay-vk-style')) return;
+            if (document.getElementById(id)) return;
             const st = document.createElement('style');
-            st.id = 'plllay-vk-style';
-            st.textContent = JUNK_CSS;
+            st.id = id;
+            st.textContent = css;
             (document.head || document.documentElement).appendChild(st);
+        } catch (e) {}
+    }
+
+    function removeStyleById(id) {
+        try {
+            const el = document.getElementById(id);
+            if (el && el.parentNode) el.parentNode.removeChild(el);
         } catch (e) {}
     }
 
@@ -142,11 +153,17 @@
 
     let scheduled = false;
     function apply() {
-        if (!isVideoPage()) return;
-        addJunkStyle();
+        // Open in app и VK-промо убираем на всём VK.
+        addStyleById('plllay-vk-app-style', GLOBAL_JUNK_CSS);
+        hideText();
+        if (!isVideoPage()) {
+            removeStyleById('plllay-vk-video-style');
+            return;
+        }
+        // Тяжёлая оптимизация и рекомендации/комментарии — только на видео.
+        addStyleById('plllay-vk-video-style', VIDEO_JUNK_CSS);
         addPreconnect();
         tuneVideos();
-        hideText();
     }
     function schedule() {
         if (scheduled) return;
