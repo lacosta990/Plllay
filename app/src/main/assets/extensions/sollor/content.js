@@ -29,12 +29,11 @@ const VIDEO_ACTIONS = {
     'scrub_end': 'scrub_end'
 };
 
-const SOLLOR_VER = '12.46';
+const SOLLOR_VER = '12.47';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
     BASE + '/ads.js?v=' + SOLLOR_VER,
-    BASE + '/sollor.js?v=' + SOLLOR_VER,
     BASE + '/cutter.js?v=' + SOLLOR_VER,
     BASE + '/plus.js?v=' + SOLLOR_VER,
     BASE + '/cleaner.js?v=' + SOLLOR_VER
@@ -68,7 +67,7 @@ function executeVideoValue(action, value, value2) {
 
 function executeVideo(action) {
     const pw = pageWindow();
-    if (!pw.__sollorLoaded) return { ok: false, code: 'SCRIPT_MISSING', error: 'sollor.js не загружен' };
+    if (!pw.__sollorLoaded) return { ok: false, code: 'SCRIPT_MISSING', error: 'plllay.js не загружен' };
     if (typeof pw.__sollorExecuteVideoCommand !== 'function') {
         return { ok: false, code: 'ENGINE_MISSING', error: 'нет движка (версия ' + pw.__sollorLoaded + ')' };
     }
