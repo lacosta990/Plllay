@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.50';
+window.__sollorLoaded = '12.51';
 
 
 // ============================================================
@@ -414,6 +414,22 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
     return sent;
   }
 
+  function lockOrientationForVideo(video) {
+    setTimeout(function () {
+      try {
+        if (!(document.fullscreenElement || document.webkitFullscreenElement)) return;
+        if (!video) return;
+        const w = Number(video.videoWidth) || Number(video.clientWidth) || 0;
+        const h = Number(video.videoHeight) || Number(video.clientHeight) || 0;
+        if (!w || !h) return;
+        const target = w >= h ? 'landscape' : 'portrait';
+        if (screen.orientation && typeof screen.orientation.lock === 'function') {
+          screen.orientation.lock(target).catch(function () {});
+        }
+      } catch (e) {}
+    }, 250);
+  }
+
   function tryLevel1(action, value, video) {
     if (!video) return { ok: false, reason: 'нет <video>' };
     const step = (typeof value === 'number') ? value : 10;
@@ -703,9 +719,11 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
             document.querySelector('[class*="fullscreen"]');
           if (btn && btn.click) {
             btn.click();
+            lockOrientationForVideo(video);
             return { ok: true, via: 'player_button' };
           }
           (video.requestFullscreen || video.webkitRequestFullscreen).call(video);
+          lockOrientationForVideo(video);
           return { ok: true, via: 'video', fullscreen: true };
         }
         default:

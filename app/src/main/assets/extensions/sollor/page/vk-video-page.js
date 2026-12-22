@@ -14,10 +14,6 @@
     const PLAYER_WRAP = '#video-player-wrapper-mvk-showcase';
     const ASPECT_HOST = '.vkuiAspectRatio__host.vkuiAspectRatio__modeStretch:has(#video-player-wrapper-mvk-showcase)';
     const HIDE = [
-        '.vkuiPanelHeader__host',
-        '[data-testid="header_back"]',
-        '.vkui-padding.vkuiRootComponent__host',
-        '[data-testid="video_page_owner"]',
         '[data-testid="video_page_recommendations_anchor"]',
         '[data-testid="video_page_related_video_list_container"]',
         '[data-testid="video_page_description"]',
@@ -44,6 +40,56 @@
     const STYLE_ID = 'plllay-vk-page-style';
     const SHADOW_STYLE_ID = 'plllay-vk-shadow-style';
     const CONTROLS_ID = 'plllay-vk-controls';
+    const RATIO_ATTR = 'data-plllay-vk-ratio';
+    const RATIO_KEY = 'plllay.vk.ratio';
+    const RATIOS = [
+        { id: '16:9', label: '16:9', css: '1.7777777777777777', ratio: '16 / 9' },
+        { id: '4:3', label: '4:3', css: '1.3333333333333333', ratio: '4 / 3' },
+        { id: '5:4', label: '5:4', css: '1.25', ratio: '5 / 4' }
+    ];
+    function currentRatio() {
+        const id = document.documentElement.getAttribute(RATIO_ATTR);
+        return RATIOS.find(function (r) { return r.id === id; }) || RATIOS[0];
+    }
+    function applyRatio(id) {
+        const r = RATIOS.find(function (x) { return x.id === id; }) || RATIOS[0];
+        if (r.id === '16:9') document.documentElement.removeAttribute(RATIO_ATTR);
+        else document.documentElement.setAttribute(RATIO_ATTR, r.id);
+        try { localStorage.setItem(RATIO_KEY, r.id); } catch (e) {}
+        applyShadowRatio();
+    }
+    function cycleRatio() {
+        const cur = currentRatio();
+        const idx = RATIOS.findIndex(function (r) { return r.id === cur.id; });
+        applyRatio(RATIOS[(idx + 1) % RATIOS.length].id);
+        if (controls) {
+            const b = controls.querySelector('[data-pvc="ratio"]');
+            if (b) b.textContent = currentRatio().label;
+        }
+    }
+    function applyShadowRatio() {
+        const isDefault = currentRatio().id === '16:9';
+        const c = getPlayer();
+        if (!c) return;
+        const all = [c, ...c.querySelectorAll('*')];
+        for (let i = 0; i < all.length; i++) {
+            const sr = all[i].shadowRoot;
+            if (!sr) continue;
+            const old = sr.getElementById('plllay-vk-ratio-shadow');
+            if (isDefault) { if (old) old.remove(); continue; }
+            if (old) continue;
+            try {
+                const st = document.createElement('style');
+                st.id = 'plllay-vk-ratio-shadow';
+                st.textContent = '.player-media{object-fit:cover !important;width:100% !important;height:100% !important;}';
+                sr.appendChild(st);
+            } catch (e) {}
+        }
+    }
+    try {
+        const saved = localStorage.getItem(RATIO_KEY);
+        if (saved && RATIOS.some(function (r) { return r.id === saved; })) applyRatio(saved);
+    } catch (e) {}
 
     function log(m) {
         try { console.log('[PlllayVKPage] ' + m); } catch (e) {}
@@ -127,6 +173,22 @@
       .vkuiModalCard__host, .vkuiModalCardBase__container,
       .vkuiModalRoot__host { background-color: #000 !important; }
       ${HIDE.join(',\n')} { display: none !important; }
+      html:not(.plllay-vk-chrome-open) .vkuiPanelHeader__host,
+      html:not(.plllay-vk-chrome-open) [data-testid="header_back"],
+      html:not(.plllay-vk-chrome-open) .vkui-padding.vkuiRootComponent__host,
+      html:not(.plllay-vk-chrome-open) [data-testid="video_page_owner"] { display: none !important; }
+      html[${RATIO_ATTR}="4:3"] ${ASPECT_HOST} {
+        aspect-ratio: 4 / 3 !important; height: auto !important; max-height: none !important;
+        --vkui_internal--aspect_ratio: 1.3333333333333333 !important;
+      }
+      html[${RATIO_ATTR}="5:4"] ${ASPECT_HOST} {
+        aspect-ratio: 5 / 4 !important; height: auto !important; max-height: none !important;
+        --vkui_internal--aspect_ratio: 1.25 !important;
+      }
+      html[${RATIO_ATTR}="4:3"] ${PLAYER_WRAP},
+      html[${RATIO_ATTR}="4:3"] ${PLAYER_WRAP} > vk-video-player,
+      html[${RATIO_ATTR}="5:4"] ${PLAYER_WRAP},
+      html[${RATIO_ATTR}="5:4"] ${PLAYER_WRAP} > vk-video-player { height: 100% !important; }
       ${PLAYER} { background: #000 !important; }
       ${PLAYER_WRAP}, ${ASPECT_HOST} {
         background: #000 !important;
@@ -149,11 +211,12 @@
         touch-action: manipulation; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
         padding-bottom: env(safe-area-inset-bottom, 0px);
       }
-      #${CONTROLS_ID} .pvc-row { display:flex; align-items:center; gap:4px; height:48px; padding:0 8px; }
-      #${CONTROLS_ID} .pvc-btn { background:transparent; border:none; color:#fff; min-width:44px; height:44px; display:flex; align-items:center; justify-content:center; border-radius:50%; font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
+      #${CONTROLS_ID} .pvc-row { display:flex; align-items:center; justify-content:flex-start; gap:4px; height:48px; padding:0 8px; overflow-x:auto; }
+      #${CONTROLS_ID} .pvc-btn { flex:0 0 auto; background:transparent; border:none; color:#fff; min-width:44px; width:44px; height:44px; padding:0; display:flex; align-items:center; justify-content:center; border-radius:50%; font:600 13px -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif; }
       #${CONTROLS_ID} .pvc-btn svg { width:24px; height:24px; fill:currentColor; display:block; }
       #${CONTROLS_ID} .pvc-btn:active { background:rgba(255,255,255,.08); }
-      #${CONTROLS_ID} .pvc-time { font-size:12px; color:#d8d8dc; font-variant-numeric:tabular-nums; min-width:82px; text-align:center; }
+      #${CONTROLS_ID} .pvc-time { flex:0 0 auto; font-size:12px; color:#d8d8dc; font-variant-numeric:tabular-nums; min-width:82px; text-align:center; }
+      #${CONTROLS_ID} .pvc-timebar { display:flex; justify-content:flex-end; align-items:center; height:16px; padding:0 12px; }
       #${CONTROLS_ID} .pvc-timeline { height:22px; margin:0 12px 4px; position:relative; }
       #${CONTROLS_ID} .pvc-track { position:absolute; left:0; right:0; top:50%; height:3px; margin-top:-1.5px; background:rgba(255,255,255,.25); border-radius:2px; overflow:hidden; }
       #${CONTROLS_ID} .pvc-fill { position:absolute; left:0; top:0; bottom:0; width:0; background:#fff; border-radius:2px; }
@@ -332,6 +395,9 @@
         row.className = 'pvc-row';
 
         const btnMute = makeBtn('mute', svgMute(false), 'Mute');
+        const btnRatio = makeBtn('ratio', currentRatio().label, 'Пропорции');
+        btnRatio.style.fontSize = '12px';
+        btnRatio.style.fontWeight = '700';
         const btnBack = makeBtn('back', '-15', '-15 сек');
         const btnPlay = makeBtn('play', svgPlay(false), 'Play');
         const btnFwd = makeBtn('fwd', '+15', '+15 сек');
@@ -342,8 +408,12 @@
         const btnQuality = makeBtn('quality', 'HD', 'Качество');
         const btnFs = makeBtn('fs', svgFullscreen(), 'Fullscreen');
 
-        row.appendChild(btnMute); row.appendChild(btnBack); row.appendChild(btnPlay);
-        row.appendChild(btnFwd); row.appendChild(timeEl); row.appendChild(btnQuality); row.appendChild(btnFs);
+        row.appendChild(btnMute); row.appendChild(btnRatio); row.appendChild(btnBack); row.appendChild(btnPlay);
+        row.appendChild(btnFwd); row.appendChild(btnQuality); row.appendChild(btnFs);
+
+        const timebar = document.createElement('div');
+        timebar.className = 'pvc-timebar';
+        timebar.appendChild(timeEl);
 
         const timeline = document.createElement('div');
         timeline.className = 'pvc-timeline';
@@ -358,11 +428,12 @@
         handle.dataset.pvc = 'handle';
         timeline.appendChild(track); timeline.appendChild(handle);
 
-        root.appendChild(row); root.appendChild(timeline);
+        root.appendChild(row); root.appendChild(timebar); root.appendChild(timeline);
         document.body.appendChild(root);
         controls = root;
 
         btnMute.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); command('mute'); setTimeout(updateControls, 50); });
+        btnRatio.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); cycleRatio(); });
         btnBack.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); command('seek_back', 15); setTimeout(updateControls, 80); });
         btnPlay.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); command('toggle_play'); setTimeout(updateControls, 80); });
         btnFwd.addEventListener('click', function (e) { e.preventDefault(); e.stopPropagation(); command('seek_fwd', 15); setTimeout(updateControls, 80); });
@@ -390,8 +461,7 @@
         timeline.addEventListener('pointerup', tlEnd);
         timeline.addEventListener('pointercancel', tlEnd);
 
-        bindVideo();
-    }
+        bindVideo();    }
 
     function pageFullscreenElement() {
         try {
@@ -413,6 +483,7 @@
     function apply() {
         if (!isVideoPage()) return;
         addStyle(STYLE_ID, styleCss());
+        applyShadowRatio();
         hideVkNativeChrome();
         removeRecommendations();
         scanShadowStyles();
@@ -467,6 +538,38 @@
     function onUrl() {
         if (isVideoPage()) activate(); else deactivate();
     }
+
+    let chromeOpen = false;
+    let chromeTimer = null;
+    let swipeStartX = null, swipeStartY = null;
+    function showVkChrome() {
+        if (!active) return;
+        chromeOpen = true;
+        document.documentElement.classList.add('plllay-vk-chrome-open');
+        if (chromeTimer) clearTimeout(chromeTimer);
+        chromeTimer = setTimeout(hideVkChrome, 4000);
+    }
+    function hideVkChrome() {
+        chromeOpen = false;
+        document.documentElement.classList.remove('plllay-vk-chrome-open');
+        if (chromeTimer) { clearTimeout(chromeTimer); chromeTimer = null; }
+    }
+    document.addEventListener('touchstart', function (e) {
+        if (!active || !e.touches || e.touches.length !== 1) return;
+        if (e.target && e.target.closest && e.target.closest('#plllay-vk-controls')) return;
+        swipeStartX = e.touches[0].clientX;
+        swipeStartY = e.touches[0].clientY;
+    }, { passive: true });
+    document.addEventListener('touchmove', function (e) {
+        if (!active || swipeStartY === null || !e.touches || e.touches.length !== 1) return;
+        const dx = e.touches[0].clientX - swipeStartX;
+        const dy = e.touches[0].clientY - swipeStartY;
+        if (Math.abs(dy) < 60 || Math.abs(dy) < Math.abs(dx)) return;
+        if (dy > 0 && swipeStartY < 180 && !chromeOpen) showVkChrome();
+        else if (dy < 0 && chromeOpen) hideVkChrome();
+    }, { passive: true });
+    document.addEventListener('touchend', function () { swipeStartX = null; swipeStartY = null; }, { passive: true });
+    document.addEventListener('touchcancel', function () { swipeStartX = null; swipeStartY = null; }, { passive: true });
 
     let currentUrl = location.href;
     setInterval(function () {
