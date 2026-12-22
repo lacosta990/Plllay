@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.49';
+window.__sollorLoaded = '12.50';
 
 
 // ============================================================
@@ -1683,6 +1683,21 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
     return res;
   };
 
+
+  // Мост для VK page-контролов: страница может управлять своим же видео
+  // без требования fullscreen. Логика остаётся в plllay.js.
+  window.__plllayGetVideo = function () { return findVideo(); };
+  window.__plllayPageCommand = function (action, value, value2) {
+    try {
+      const preferred = window.__plllayPageVideo;
+      const video = (preferred && preferred.isConnected) ? preferred : findVideo();
+      let res = tryLevel1(action, value, video);
+      if (!res.ok) res = tryLevel3(action, value);
+      return res;
+    } catch (e) {
+      return { ok: false, reason: String(e) };
+    }
+  };
 
   // ---- Диагностика раскладки: почему скраббер не виден ----
   function createHtml5Adapter(video) {

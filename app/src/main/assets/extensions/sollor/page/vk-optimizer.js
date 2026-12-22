@@ -14,11 +14,6 @@
         '[class*="promo" i],[data-testid*="promo" i]' +
         '{display:none !important;visibility:hidden !important}';
 
-    // Только на /video-*: рекомендации и комментарии.
-    const VIDEO_JUNK_CSS =
-        '[class*="recommend" i],[class*="related" i],[class*="similar" i],' +
-        '[class*="comments" i],[id*="comments" i],[data-testid*="comment" i]' +
-        '{display:none !important;visibility:hidden !important}';
 
     function log(m) {
         try { console.log('[PlllayVK] ' + m); } catch (e) {}
@@ -31,13 +26,6 @@
             st.id = id;
             st.textContent = css;
             (document.head || document.documentElement).appendChild(st);
-        } catch (e) {}
-    }
-
-    function removeStyleById(id) {
-        try {
-            const el = document.getElementById(id);
-            if (el && el.parentNode) el.parentNode.removeChild(el);
         } catch (e) {}
     }
 
@@ -101,6 +89,13 @@
                 if (fv) return fv;
             }
         } catch (e) {}
+        try {
+            const player = document.querySelector('[data-testid="video_page_player_container"]');
+            if (player) {
+                const pv = findVideoIn(player);
+                if (pv) return pv;
+            }
+        } catch (e) {}
         let list = [];
         try { list = Array.prototype.slice.call(document.querySelectorAll('video')); } catch (e) {}
         list = list.filter(visible);
@@ -124,7 +119,10 @@
                 try {
                     if (!main) v.preload = 'none';
                     else if (v === main) v.preload = 'auto';
-                    else v.preload = 'none';
+                    else {
+                        v.preload = 'none';
+                        if (!v.paused) v.pause();
+                    }
                 } catch (e) {}
             }
         } catch (e) {}
@@ -156,12 +154,8 @@
         // Open in app и VK-промо убираем на всём VK.
         addStyleById('plllay-vk-app-style', GLOBAL_JUNK_CSS);
         hideText();
-        if (!isVideoPage()) {
-            removeStyleById('plllay-vk-video-style');
-            return;
-        }
-        // Тяжёлая оптимизация и рекомендации/комментарии — только на видео.
-        addStyleById('plllay-vk-video-style', VIDEO_JUNK_CSS);
+        if (!isVideoPage()) return;
+        // Тяжёлая оптимизация — только на видео.
         addPreconnect();
         tuneVideos();
     }

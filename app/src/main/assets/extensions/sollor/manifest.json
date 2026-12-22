@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Sollor Player",
-  "version": "12.49",
+  "version": "12.50",
   "description": "Inject custom player controls",
   "applications": {
     "gecko": {
@@ -28,6 +28,19 @@
       ],
       "js": [
         "page/vk-optimizer.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": false
+    },
+    {
+      "matches": [
+        "*://*.vkvideo.ru/*",
+        "*://vkvideo.ru/*",
+        "*://*.vk.com/*",
+        "*://vk.com/*"
+      ],
+      "js": [
+        "page/vk-video-page.js"
       ],
       "run_at": "document_start",
       "all_frames": false
