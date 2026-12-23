@@ -1976,10 +1976,10 @@ class MainFragment : Fragment() {
         val insets = window.insetsController ?: return
 
         // Ландскейп-фулскрин: убираем и статус-бар, и системный nav-бар.
-        // Портрет-фулскрин: только статус-бар (нижний бар нужен для жестов).
-        // Скрытые бары в фулскрине — те же правила.
+        // Clearview: нижний системный бар не нужен.
+        // Портрет-фулскрин без clearview: нижний бар оставляем для жестов.
         val hideStatus = isPageFullscreen || isBarsHidden
-        val hideNav = isPageFullscreen && isLandscape
+        val hideNav = (isPageFullscreen && isLandscape) || isBarsHidden
 
         if (hideStatus) insets.hide(WindowInsets.Type.statusBars())
         else insets.show(WindowInsets.Type.statusBars())

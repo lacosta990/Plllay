@@ -30,6 +30,27 @@
         '[data-testid="playlist_modal_snackbar"]',
         '.vkuiSeparator__in'
     ];
+    const REVEAL_BARS = [
+        '.vkuiPanelHeader__host',
+        '[data-testid="header_back"]',
+        '.vkui-padding.vkuiRootComponent__host',
+        '[data-testid="video_page_owner"]',
+    ];
+    const ACTION_TESTIDS = '[data-testid="video_page_like_button"],[data-testid="video_page_share_button"],[data-testid="video_add_to_bookmarks_action"]';
+    function markVkActionBar() {
+        try {
+            const anchors = document.querySelectorAll(ACTION_TESTIDS);
+            for (let i = 0; i < anchors.length; i++) {
+                let p = anchors[i].parentElement;
+                for (let depth = 0; p && depth < 7; depth++, p = p.parentElement) {
+                    if (p.querySelectorAll(ACTION_TESTIDS).length >= 2) {
+                        p.setAttribute('data-plllay-vk-actions', '1');
+                        break;
+                    }
+                }
+            }
+        } catch (e) {}
+    }
     const SHADOW_HIDE = [
         '.wrapper-bottom',
         '.overlay-container',
@@ -173,10 +194,8 @@
       .vkuiModalCard__host, .vkuiModalCardBase__container,
       .vkuiModalRoot__host { background-color: #000 !important; }
       ${HIDE.join(',\n')} { display: none !important; }
-      html:not(.plllay-vk-chrome-open) .vkuiPanelHeader__host,
-      html:not(.plllay-vk-chrome-open) [data-testid="header_back"],
-      html:not(.plllay-vk-chrome-open) .vkui-padding.vkuiRootComponent__host,
-      html:not(.plllay-vk-chrome-open) [data-testid="video_page_owner"] { display: none !important; }
+      html:not(.plllay-vk-chrome-open) ${REVEAL_BARS.join(',\n      html:not(.plllay-vk-chrome-open) ')} { display: none !important; }
+      html:not(.plllay-vk-chrome-open) [data-plllay-vk-actions] { display: none !important; }
       html[${RATIO_ATTR}="4:3"] ${ASPECT_HOST} {
         aspect-ratio: 4 / 3 !important; height: auto !important; max-height: none !important;
         --vkui_internal--aspect_ratio: 1.3333333333333333 !important;
@@ -487,6 +506,7 @@
         hideVkNativeChrome();
         removeRecommendations();
         scanShadowStyles();
+        markVkActionBar();
         getVideo();
     }
     function schedule() {
@@ -504,6 +524,7 @@
         hideVkNativeChrome();
         removeRecommendations();
         scanShadowStyles();
+        markVkActionBar();
         getVideo();
         if (!observer) {
             observer = new MutationObserver(schedule);
@@ -511,8 +532,7 @@
         }
         if (!reapplyTimer) {
             reapplyTimer = setInterval(function () { if (active) schedule(); }, 1500);
-        }
-        apply();    }
+        }        apply();    }
 
     function deactivate() {
         if (!active) return;
@@ -547,6 +567,17 @@
     let chromeOpen = false;
     let chromeTimer = null;
     let swipeStartX = null, swipeStartY = null;
+    function inSwipeZone(target, y) {
+        try {
+            if (target && target.closest && target.closest('#plllay-vk-controls')) return false;
+            const wrap = document.querySelector(PLAYER_WRAP);
+            if (wrap) {
+                const r = wrap.getBoundingClientRect();
+                if (y >= r.top - 8 && y <= r.bottom + 8) return true;
+            }
+        } catch (e) {}
+        return y < 220;
+    }
     function showVkChrome() {
         if (!active) return;
         chromeOpen = true;
@@ -570,7 +601,7 @@
         const dx = e.touches[0].clientX - swipeStartX;
         const dy = e.touches[0].clientY - swipeStartY;
         if (Math.abs(dy) < 60 || Math.abs(dy) < Math.abs(dx)) return;
-        if (dy > 0 && swipeStartY < 180 && !chromeOpen) showVkChrome();
+        if (dy > 0 && !chromeOpen && inSwipeZone(e.target, swipeStartY)) showVkChrome();
         else if (dy < 0 && chromeOpen) hideVkChrome();
     }, { passive: true });
     document.addEventListener('touchend', function () { swipeStartX = null; swipeStartY = null; }, { passive: true });
