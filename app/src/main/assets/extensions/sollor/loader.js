@@ -2,7 +2,7 @@
 (function () {
     'use strict';
 
-    const SOLLOR_VER = '12.55';
+    const SOLLOR_VER = '12.56';
     const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
     const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
     const STORAGE_PREFIX = 'sollor_';

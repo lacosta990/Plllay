@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.55';
+window.__sollorLoaded = '12.56';
 
 
 // ============================================================
@@ -1792,10 +1792,12 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
     const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
     const fsV = fsEl ? findVideoIn(fsEl) : null;
     const pageMode = isVkVideoPage();
+    const preferred = window.__plllayPageVideo;
+    const pageVideoReady = !!(pageMode && preferred && preferred.isConnected);
     const pageAction = pageMode && {
       toggle_play: 1, seek_fwd: 1, seek_back: 1, seek_frac: 1, mute: 1, play: 1, pause: 1
     }[action];
-    if (!ALWAYS[action] && !(fsEl && fsV) && !pageAction) {
+    if (!ALWAYS[action] && !(fsEl && fsV) && !pageAction && !pageVideoReady) {
       if (String(action).indexOf('scrub_') === 0) {
         sLog('scrub guard reject ' + action + ' fs=' + (fsEl ? 1 : 0) + ' v=' + (fsV ? 1 : 0));
       }
@@ -1816,8 +1818,7 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
       return scrubTarget(value, action === 'scrub_target_i', value2);
     }
     sLog('нажато: ' + action + (value != null ? ' (' + value + ')' : ''));
-    const preferred = window.__plllayPageVideo;
-    const video = (pageMode && preferred && preferred.isConnected) ? preferred : findVideo();
+    const video = pageVideoReady ? preferred : findVideo();
     sLog('видео: ' + (video ? ('найдено, ' + (video.videoWidth || '?') + 'x' + (video.videoHeight || '?') +
       ', ' + (video.paused ? 'пауза' : 'играет')) : 'не найдено') + (video && video.getRootNode() !== document ? ', в shadow DOM' : ''));
 

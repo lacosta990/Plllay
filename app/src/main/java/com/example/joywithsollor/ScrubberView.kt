@@ -586,7 +586,6 @@ class ScrubberView @JvmOverloads constructor(
     }
 
     private fun scheduleSeek() {
-        if (instantMode && dragging) return
         if (seekImmediate) {
             expectedSeek = position
             expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs

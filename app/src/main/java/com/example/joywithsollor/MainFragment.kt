@@ -686,8 +686,12 @@ class MainFragment : Fragment() {
             gestureStartPos = scrubberView?.position ?: 0.0
             scrubWasInertia = false
             SLog.d(TAG, "SCRUB start id=" + scrubGestureSeq + " pos=" + gestureStartPos)
-            startScrubHeartbeat()
-            sendVideoValue("scrub_begin", scrubGestureSeq.toFloat())
+            if (!scrubberInstantMode) {
+                startScrubHeartbeat()
+                sendVideoValue("scrub_begin", scrubGestureSeq.toFloat())
+            } else {
+                stopScrubHeartbeat()
+            }
             targetSeekFrac = null
             view?.postOnAnimation(syncBarsRunnable)
             scrubberOverlay?.visibility = View.VISIBLE
@@ -735,7 +739,7 @@ class MainFragment : Fragment() {
                             " vel=" + String.format("%.2f", vel) + " inertia=" + inInertia)
                 }
                 // Как в 11.63: target 40мс и нативная скорость для инерции.
-                if (nowMs - lastScrubSendAt >= 40) {
+                if (!scrubberInstantMode && nowMs - lastScrubSendAt >= 40) {
                     lastScrubSendAt = nowMs
                     val act = requireActivity() as? MainActivity
                     val actName = if (inInertia) "scrub_target_i" else "scrub_target"
@@ -758,9 +762,20 @@ class MainFragment : Fragment() {
                 SLog.d(TAG, "GESTURE dur=" + dtMs + "ms delta=" + String.format("%.1f", deltaSec) +
                         "s speed=" + String.format("%.1f", speed) + "s/s durVideo=" + String.format("%.0f", dur))
             }
+            if (scrubberInstantMode) {
+                val frac = pendingSeekFrac
+                if (frac != null && (scrubberView?.duration ?: 0.0) > 0.0) {
+                    targetSeekFrac = frac
+                    targetSeekAt = System.currentTimeMillis()
+                    SLog.d(TAG, "instant seek commit=$frac")
+                    (requireActivity() as? MainActivity)
+                        ?.let { sendVideoValue("seek_frac", frac.toFloat()) }
+                }
+                pendingSeekFrac = null
+            }
             // Rate-превью: финальный seek решает page по buffered.
-            val ratePreview = lastScrubMode == "rate" ||
-                (lastScrubMode.isEmpty() && endPos > gestureStartPos)
+            val ratePreview = !scrubberInstantMode && (lastScrubMode == "rate" ||
+                (lastScrubMode.isEmpty() && endPos > gestureStartPos))
             val frac = pendingSeekFrac
             if (ratePreview) {
                 if (frac != null) sendVideoValue("scrub_end", frac.toFloat()) else sendVideo("scrub_end")
@@ -770,7 +785,7 @@ class MainFragment : Fragment() {
                 scrubberView?.cancelExpectedSeek()
                 targetSeekFrac = null
                 targetSeekAt = 0L
-            } else {
+            } else if (!scrubberInstantMode) {
                 sendVideo("scrub_end")
                 if (frac != null && (scrubberView?.duration ?: 0.0) > 0.0) {
                     targetSeekFrac = frac
