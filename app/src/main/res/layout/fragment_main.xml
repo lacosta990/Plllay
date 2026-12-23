@@ -82,9 +82,9 @@
         <FrameLayout android:id="@+id/vkPageOverlay" android:layout_width="match_parent"
             android:layout_height="wrap_content" android:layout_gravity="bottom"
             android:layout_marginStart="12dp" android:layout_marginEnd="12dp"
-            android:layout_marginBottom="12dp" android:visibility="gone">
+            android:layout_marginBottom="8dp" android:visibility="gone">
             <FrameLayout android:id="@+id/vkPagePanel" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:background="@drawable/bg_vk_page_panel"
+                android:layout_height="118dp" android:background="@drawable/bg_vk_page_panel"
                 android:clipToOutline="true" android:padding="8dp">
                 <ImageView android:id="@+id/vkPageBackdrop" android:layout_width="match_parent"
                     android:layout_height="match_parent" android:scaleType="centerCrop"

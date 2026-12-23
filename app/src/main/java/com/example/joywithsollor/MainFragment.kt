@@ -968,6 +968,15 @@ class MainFragment : Fragment() {
             o.alpha = 1f
             return
         }
+        val d = resources.displayMetrics.density
+        val bottom = if (isBarsHidden) (16 + 48 + 8) * d else 8 * d
+        (o.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            val target = bottom.toInt()
+            if (lp.bottomMargin != target) {
+                lp.bottomMargin = target
+                o.layoutParams = lp
+            }
+        }
         if (o.visibility != View.VISIBLE) {
             o.visibility = View.VISIBLE
             o.alpha = 0f
@@ -1603,6 +1612,7 @@ class MainFragment : Fragment() {
         isBarsHidden = target == 1
         logUi("stage=$target")
         applyBars()
+        updateVkPageOverlayVisibility()
         renderIcons()
         if (target == 1) revealControls(videoPaused == false) else revealControls(false)
     }
