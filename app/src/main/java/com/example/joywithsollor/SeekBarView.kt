@@ -17,8 +17,8 @@ class SeekBarView @JvmOverloads constructor(
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
     private val bufferPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF }
     private val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = 0xFF6C6F7E.toInt()
-        strokeWidth = 1.5f * density
+        color = 0xFF17171A.toInt()
+        strokeWidth = 2f * density
     }
     private val h = 4 * density
 
@@ -55,8 +55,8 @@ class SeekBarView @JvmOverloads constructor(
         val w = width * progress.toFloat()
         canvas.drawRect(0f, cy - h / 2f, w, cy + h / 2f, fillPaint)
         if (markers.isNotEmpty() && width > 1) {
-            val top = cy - 8f * density
-            val bottom = cy + 1f * density
+            val top = cy - h / 2f
+            val bottom = cy + h / 2f
             for (m in markers) {
                 val x = width * m.coerceIn(0f, 1f)
                 canvas.drawLine(x, top, x, bottom, markerPaint)

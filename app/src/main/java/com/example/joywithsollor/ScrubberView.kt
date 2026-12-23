@@ -264,7 +264,8 @@ class ScrubberView @JvmOverloads constructor(
 
             if (dragging) {
                 val dtSec = (if (dt <= 0L) 16L else dt.coerceAtMost(50L)) / 1000.0
-                val maxStep = (if (dragTargetPos >= position) dragForwardMaxSec else dragBackwardMaxSec) * dtSec
+                val maxStep = if (instantMode) Double.MAX_VALUE
+                    else (if (dragTargetPos >= position) dragForwardMaxSec else dragBackwardMaxSec) * dtSec
                 if (dragTargetPos != position) {
                     val oldDragPos = position
                     position = (position + (dragTargetPos - position).coerceIn(-maxStep, maxStep))
@@ -492,7 +493,8 @@ class ScrubberView @JvmOverloads constructor(
                 // вперёд быстрее, чем rate-режим успевает за ней.
                 val dtSec = (if (lastFrameAt == 0L) 16L else (SystemClock.uptimeMillis() - lastFrameAt))
                     .coerceIn(1L, 100L) / 1000.0
-                val maxStep = (if (dragTargetPos >= position) dragForwardMaxSec else dragBackwardMaxSec) * dtSec
+                val maxStep = if (instantMode) Double.MAX_VALUE
+                    else (if (dragTargetPos >= position) dragForwardMaxSec else dragBackwardMaxSec) * dtSec
                 val oldMovePos = position
                 position = (position + (dragTargetPos - position).coerceIn(-maxStep, maxStep))
                     .coerceIn(0.0, duration)
@@ -512,13 +514,13 @@ class ScrubberView @JvmOverloads constructor(
                 velocityTracker = null
                 val forward = v < 0f
                 val maxInertia = (if (forward) maxForwardSec else maxBackwardSec) * pxPerSecond
-                val clamped = v.coerceIn(-maxInertia, maxInertia)
-                if (!instantMode && abs(clamped) > inertiaMinPxPerSec) {
+                val clamped = if (instantMode) v else v.coerceIn(-maxInertia, maxInertia)
+                if (abs(clamped) > inertiaMinPxPerSec) {
                     inertiaUniform = false
                     inertiaLate = false
                     inertiaProfileActive = false
                     val sign = if (clamped < 0f) 1f else -1f
-                    if (useFastSlowFast) {
+                    if (useFastSlowFast && !instantMode) {
                         val v0Sec = abs(clamped) / pxPerSecond
                         val stopSec = stopSpeedSec
                         val lambda = -60.0 * Math.log(inertiaFriction.toDouble())

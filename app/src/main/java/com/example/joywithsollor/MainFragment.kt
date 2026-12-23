@@ -72,9 +72,9 @@ class MainFragment : Fragment() {
     private var barsRestoreButton: ImageButton? = null
     private var scrubModeButton: ImageButton? = null
     private var playPanelOverlay: View? = null
-    private var playPanel: View? = null
-    private var playPanelBackdrop: ImageView? = null
     private var playPanelTimecodes: ImageButton? = null
+    private var playPanelNextTc: ImageButton? = null
+    private var playPanelMute: ImageButton? = null
     private var playPanelRatio: TextView? = null
     private var playPanelPlay: ImageButton? = null
     private var playPanelRewind: TextView? = null
@@ -85,6 +85,9 @@ class MainFragment : Fragment() {
     private var playPanelRemaining: TextView? = null
     private var playPanelProgress: SeekBarView? = null
     private var playPanelRatioIndex = 0
+    private var playPanelTcSec: List<Double> = emptyList()
+    private var playPanelDur: Double = 0.0
+    private var playPanelPos: Double = 0.0
     private val playPanelRatios = listOf("16:9", "4:3", "5:4")
 
     private var controlPlay: ImageButton? = null
@@ -419,9 +422,9 @@ class MainFragment : Fragment() {
         scrubModeButton = content.findViewById(R.id.scrubModeButton)
 
         playPanelOverlay = content.findViewById(R.id.playPanelOverlay)
-        playPanel = content.findViewById(R.id.playPanel)
-        playPanelBackdrop = content.findViewById(R.id.playPanelBackdrop)
         playPanelTimecodes = content.findViewById(R.id.playPanelTimecodes)
+        playPanelNextTc = content.findViewById(R.id.playPanelNextTc)
+        playPanelMute = content.findViewById(R.id.playPanelMute)
         playPanelRatio = content.findViewById(R.id.playPanelRatio)
         playPanelPlay = content.findViewById(R.id.playPanelPlay)
         playPanelRewind = content.findViewById(R.id.playPanelRewind)
@@ -646,6 +649,14 @@ class MainFragment : Fragment() {
             view?.postDelayed({ dispatchNativeTap(80f, 80f) }, 140L)
         }
         playPanelTimecodes?.setOnClickListener { sendVideo("vk_timecodes") }
+        playPanelMute?.setOnClickListener { sendVideo("mute") }
+        playPanelNextTc?.setOnClickListener {
+            val dur = playPanelDur
+            val next = playPanelTcSec.firstOrNull { it > playPanelPos + 0.5 }
+            if (dur > 0.0 && next != null) {
+                sendVideoValue("seek_frac", (next / dur).toFloat())
+            }
+        }
         playPanelRatio?.setOnClickListener {
             playPanelRatioIndex = (playPanelRatioIndex + 1) % playPanelRatios.size
             playPanelRatio?.text = playPanelRatios[playPanelRatioIndex]
@@ -654,7 +665,6 @@ class MainFragment : Fragment() {
         playPanelProgress?.onSeek = { frac, up ->
             if (up) sendVideoValue("seek_frac", frac.toFloat())
         }
-        playPanelProgress?.lineBottomInset = 8f * resources.displayMetrics.density
 
         controlPlay?.setOnClickListener { traceTap("controlPlay"); sendVideo("play-pause") }
         controlRewind?.setOnClickListener { SLog.d(TAG, "tap rewind"); sendVideo("rewind") }
@@ -1008,7 +1018,7 @@ class MainFragment : Fragment() {
             return
         }
         val d = resources.displayMetrics.density
-        val bottom = if (isBarsHidden) (16 + 48) * d else 0f
+        val bottom = if (isBarsHidden) (16 + 48 + 8) * d else 16 * d
         (o.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             val target = bottom.toInt()
             if (lp.bottomMargin != target) {
@@ -1016,44 +1026,10 @@ class MainFragment : Fragment() {
                 o.layoutParams = lp
             }
         }
+        o.alpha = 1f
         if (o.visibility != View.VISIBLE) {
             o.visibility = View.VISIBLE
-            o.alpha = 0f
-            playPanelBackdrop?.alpha = 0f
-            o.postDelayed({ capturePlayPanelBackdrop() }, 80L)
         }
-    }
-
-    private fun capturePlayPanelBackdrop() {
-        val o = playPanelOverlay ?: return
-        val p = playPanel ?: return
-        val bd = playPanelBackdrop ?: return
-        val act = activity ?: return
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) { o.alpha = 1f; return }
-        if (o.visibility != View.VISIBLE || p.width <= 0 || p.height <= 0) { o.alpha = 1f; return }
-        val loc = IntArray(2)
-        p.getLocationInWindow(loc)
-        val bmp = try {
-            Bitmap.createBitmap(p.width, p.height, Bitmap.Config.ARGB_8888)
-        } catch (e: Throwable) { o.alpha = 1f; return }
-        try {
-            bd.alpha = 0f
-            o.alpha = 0f
-            PixelCopy.request(
-                act.window,
-                Rect(loc[0], loc[1], loc[0] + p.width, loc[1] + p.height),
-                bmp,
-                { result ->
-                    if (result == PixelCopy.SUCCESS && o.visibility == View.VISIBLE) {
-                        bd.setImageBitmap(bmp)
-                        bd.alpha = 0.68f
-                        bd.setRenderEffect(RenderEffect.createBlurEffect(30f, 30f, Shader.TileMode.CLAMP))
-                    }
-                    o.alpha = 1f
-                },
-                Handler(Looper.getMainLooper())
-            )
-        } catch (e: Throwable) { o.alpha = 1f }
     }
 
     /**
@@ -1081,28 +1057,46 @@ class MainFragment : Fragment() {
         duration: Double,
         position: Double,
         paused: Boolean?,
+        muted: Boolean?,
         ratio: String,
         buffered: Double,
         timecodes: org.json.JSONArray?
     ) {
         val dur = if (duration.isFinite() && duration > 0.0) duration else 0.0
         val pos = if (dur > 0.0) position.coerceIn(0.0, dur) else 0.0
+        playPanelDur = dur
+        playPanelPos = pos
         playPanelElapsed?.text = TimeFormat.format(pos)
         playPanelRemaining?.text = if (dur > 0.0) "-" + TimeFormat.format(dur - pos) else "-0:00"
         playPanelProgress?.progress = if (dur > 0.0) (pos / dur).coerceIn(0.0, 1.0) else 0.0
         playPanelProgress?.buffered = if (dur > 0.0) buffered.coerceIn(0.0, 1.0) else 0.0
         val marks = ArrayList<Float>()
+        val tcs = ArrayList<Double>()
         if (dur > 0.0 && timecodes != null) {
             for (i in 0 until timecodes.length()) {
                 val sec = timecodes.optDouble(i, -1.0)
-                if (sec >= 0.0 && sec <= dur) marks.add((sec / dur).toFloat().coerceIn(0f, 1f))
+                if (sec >= 0.0 && sec <= dur) {
+                    tcs.add(sec)
+                    marks.add((sec / dur).toFloat().coerceIn(0f, 1f))
+                }
             }
         }
+        playPanelTcSec = tcs
         playPanelProgress?.markers = marks
         playPanelTimecodes?.let { btn ->
             val enabled = marks.isNotEmpty()
             btn.isEnabled = enabled
             btn.alpha = if (enabled) 1f else 0.35f
+        }
+        playPanelNextTc?.let { btn ->
+            val hasNext = dur > 0.0 && tcs.any { it > pos + 0.5 }
+            btn.isEnabled = hasNext
+            btn.alpha = if (hasNext) 1f else 0.35f
+        }
+        if (muted != null) {
+            playPanelMute?.setImageResource(
+                if (muted) R.drawable.ic_volume_off_material_24px else R.drawable.ic_volume_up_material_24px
+            )
         }
         if (paused != null) {
             playPanelPlay?.setImageResource(
@@ -1173,7 +1167,7 @@ class MainFragment : Fragment() {
         val hg = if (left) Gravity.START else Gravity.END
 
         val off = if (clear) dp(60) else 0
-        val btnSize = dp(40)
+        val btnSize = dp(32)
         val btnBottom = dp(8)
         val containerH = scrubberOverlay?.height ?: view?.height ?: 0
         (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
@@ -1233,7 +1227,7 @@ class MainFragment : Fragment() {
             lp.leftMargin = if (left) seekFar else seekNear
             lp.rightMargin = if (left) seekNear else seekFar
             lp.topMargin = 0
-            lp.bottomMargin = dp(36)
+            lp.bottomMargin = dp(24)
             seekBar?.layoutParams = lp
         }
 
@@ -1372,6 +1366,7 @@ class MainFragment : Fragment() {
             duration,
             position,
             if (json.has("paused")) json.optBoolean("paused") else null,
+            if (json.has("muted")) json.optBoolean("muted") else null,
             json.optString("ratio", ""),
             json.optDouble("bufferedFrac", 0.0),
             json.optJSONArray("timecodes")

@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.56';
+window.__sollorLoaded = '12.57';
 
 
 // ============================================================
@@ -2074,6 +2074,7 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
       const pageMode = isVkVideoPage();
       if (!pageMode && !(document.fullscreenElement || document.webkitFullscreenElement)) return;
     } catch (e) {}
+    try { skipVkAd(); } catch (e) {}
     try {
       const nowL = Date.now();
       if (nowL - lastEmitLog > 3000) {
@@ -2184,6 +2185,35 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
       };
       document.dispatchEvent(new CustomEvent('sollor-state', { detail: detail }));
       /* diagnostics disabled */
+    } catch (e) {}
+  }
+
+  let vkAdSkipAt = 0;
+  function skipVkAd() {
+    if (!isVkVideoPage()) return;
+    const now = Date.now();
+    if (now - vkAdSkipAt < 500) return;
+    vkAdSkipAt = now;
+    try {
+      const main = window.__plllayPageVideo || window.__sollorStateVideo;
+      if (!main || !main.isConnected) return;
+      const all = deepQuery('video');
+      for (let i = 0; i < all.length; i++) {
+        const v = all[i];
+        if (!v || v === main || !v.isConnected) continue;
+        if (v.paused) continue;
+        const dur = Number(v.duration);
+        if (!isFinite(dur) || dur <= 0) continue;
+        if (v.currentTime < dur - 0.15) {
+          try { v.muted = true; } catch (e) {}
+          try { v.currentTime = Math.max(0, dur - 0.05); } catch (e) {}
+          try {
+            const p = v.play();
+            if (p && p.catch) p.catch(function () {});
+          } catch (e) {}
+          try { sLog('VK ad skipped t=' + v.currentTime.toFixed(1) + '/' + dur.toFixed(1)); } catch (e) {}
+        }
+      }
     } catch (e) {}
   }
 
