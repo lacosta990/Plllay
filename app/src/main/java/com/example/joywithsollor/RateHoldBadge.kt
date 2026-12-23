@@ -18,7 +18,7 @@ class RateHoldBadge(private val activity: Activity) {
     private var button: ImageButton? = null
     private var oldImageAlpha = 255
 
-    fun show(playButton: ImageButton?) {
+    fun show(playButton: ImageButton?, onClick: (() -> Unit)? = null) {
         hide()
         val b = playButton ?: return
         val decor = activity.window?.decorView as? ViewGroup ?: return
@@ -33,9 +33,10 @@ class RateHoldBadge(private val activity: Activity) {
             setTypeface(typeface, Typeface.BOLD)
             includeFontPadding = false
             background = null
-            isClickable = false
+            isClickable = onClick != null
             isFocusable = false
         }
+        if (onClick != null) tv.setOnClickListener { onClick() }
         val lp = FrameLayout.LayoutParams(b.width, b.height).apply {
             leftMargin = loc[0]
             topMargin = loc[1]

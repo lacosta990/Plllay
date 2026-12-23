@@ -30,6 +30,7 @@ class LocalPlayerFragment : Fragment() {
     private var elapsedText: TextView? = null
     private var remainingText: TextView? = null
     private var rateHoldActive = false
+    private var rateHoldLatched = false
     private var rateBadge: RateHoldBadge? = null
 
     // MPVLib присылает свойства из своего потока. Любые TextView/View-обновления
@@ -285,6 +286,10 @@ class LocalPlayerFragment : Fragment() {
 
         listOf(R.id.localPlay, R.id.localFsPlay).forEach { id ->
             view.findViewById<ImageButton>(id)?.setOnClickListener {
+                if (rateHoldLatched) {
+                    endLocalRateHold()
+                    return@setOnClickListener
+                }
                 autoplayAfterSeek = false
                 val paused = mpvLib?.getPropertyBoolean("pause") ?: false
                 mpvLib?.setPropertyBoolean("pause", !paused)
@@ -992,8 +997,9 @@ class LocalPlayerFragment : Fragment() {
     }
 
     override fun onStop() {
-        if (rateHoldActive) {
+        if (rateHoldActive || rateHoldLatched) {
             rateHoldActive = false
+            rateHoldLatched = false
             runCatching { mpvLib?.setPropertyDouble("speed", 1.0) }
             rateBadge?.hide()
         }
@@ -1119,22 +1125,41 @@ class LocalPlayerFragment : Fragment() {
         button.setOnLongClickListener {
             if (rateHoldActive) return@setOnLongClickListener true
             rateHoldActive = true
+            rateHoldLatched = false
             // x2 и без изменения mute: звук не глушим
             mpvLib?.setPropertyDouble("speed", 2.0)
             mpvLib?.setPropertyBoolean("pause", false)
-            rateBadge?.show(play)
+            rateBadge?.show(play) { if (rateHoldActive && rateHoldLatched) endLocalRateHold() }
             true
         }
-        button.setOnTouchListener { _, ev ->
+        button.setOnTouchListener { v, ev ->
             if (ev.actionMasked == android.view.MotionEvent.ACTION_DOWN) revealLocalClear()
-            if (rateHoldActive && (ev.actionMasked == android.view.MotionEvent.ACTION_UP ||
-                    ev.actionMasked == android.view.MotionEvent.ACTION_CANCEL)) {
-                rateHoldActive = false
-                mpvLib?.setPropertyDouble("speed", 1.0)
-                rateBadge?.hide()
+            when (ev.actionMasked) {
+                android.view.MotionEvent.ACTION_UP -> {
+                    if (rateHoldActive && !rateHoldLatched) {
+                        val inside = ev.x >= 0f && ev.y >= 0f &&
+                            ev.x <= v.width && ev.y <= v.height
+                        if (inside) endLocalRateHold()
+                        else {
+                            rateHoldLatched = true
+                            SLog.d("MPV", "LOCAL_RATE latch")
+                        }
+                    }
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    if (rateHoldActive && !rateHoldLatched) endLocalRateHold()
+                }
             }
             false
         }
+    }
+
+    private fun endLocalRateHold() {
+        if (!rateHoldActive && !rateHoldLatched) return
+        rateHoldActive = false
+        rateHoldLatched = false
+        runCatching { mpvLib?.setPropertyDouble("speed", 1.0) }
+        rateBadge?.hide()
     }
 
     private fun bindZoom(btn: ImageButton?) {
@@ -1277,8 +1302,9 @@ class LocalPlayerFragment : Fragment() {
     }
 
     override fun onDestroyView() {
-        if (rateHoldActive) {
+        if (rateHoldActive || rateHoldLatched) {
             rateHoldActive = false
+            rateHoldLatched = false
             runCatching { mpvLib?.setPropertyDouble("speed", 1.0) }
         }
         rateBadge?.hide()

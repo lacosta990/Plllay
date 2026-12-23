@@ -84,6 +84,9 @@ class ScrubberView @JvmOverloads constructor(
     var seekImmediate: Boolean = false
     var fullTouch: Boolean = false
 
+    /** Без инерции: двигаем полосу визуально, seek — один раз на отпускании. */
+    var instantMode: Boolean = false
+
     /** true, пока лента докатывается по инерции. */
     val inInertia: Boolean get() = inertiaRunning
     /** Текущая скорость инерции в секундах видео на секунду. */
@@ -510,7 +513,7 @@ class ScrubberView @JvmOverloads constructor(
                 val forward = v < 0f
                 val maxInertia = (if (forward) maxForwardSec else maxBackwardSec) * pxPerSecond
                 val clamped = v.coerceIn(-maxInertia, maxInertia)
-                if (abs(clamped) > inertiaMinPxPerSec) {
+                if (!instantMode && abs(clamped) > inertiaMinPxPerSec) {
                     inertiaUniform = false
                     inertiaLate = false
                     inertiaProfileActive = false
@@ -583,6 +586,7 @@ class ScrubberView @JvmOverloads constructor(
     }
 
     private fun scheduleSeek() {
+        if (instantMode && dragging) return
         if (seekImmediate) {
             expectedSeek = position
             expectedUntil = SystemClock.uptimeMillis() + expectedWindowMs

@@ -110,6 +110,67 @@ function createNativePort() {
     return nativePort;
 }
 
+function vkFindDescription(obj) {
+    if (!obj || typeof obj !== 'object') return '';
+    if (typeof obj.desc === 'string' && obj.desc && /\d{1,2}:\d{2}/.test(obj.desc)) return obj.desc;
+    try {
+        for (const k in obj) {
+            const r = vkFindDescription(obj[k]);
+            if (r) return r;
+        }
+    } catch (e) {}
+    return '';
+}
+
+function vkParseTimecodes(html) {
+    const map = {};
+    if (!html) return [];
+    const text = String(html)
+        .replace(/<br\s*\/?>/gi, '\n')
+        .replace(/<[^>]+>/g, '')
+        .replace(/&nbsp;/gi, ' ');
+    const re = /(?:^|[\r\n])[^\d\r\n]{0,4}(\d{1,2}):(\d{2})(?::(\d{2}))?(?=\s)/g;
+    let m;
+    while ((m = re.exec(text)) !== null) {
+        const sec = m[3] !== undefined
+            ? (parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseInt(m[3], 10))
+            : (parseInt(m[1], 10) * 60 + parseInt(m[2], 10));
+        if (!map[sec]) map[sec] = true;
+    }
+    return Object.keys(map).map(Number).sort((a, b) => a - b);
+}
+
+async function vkFetchTimecodes(videoId) {
+    if (!videoId) return [];
+    try {
+        const body = 'act=show&al=1&video=' + encodeURIComponent(videoId);
+        const res = await fetch('https://vk.com/al_video.php', {
+            method: 'POST',
+            credentials: 'omit',
+            referrer: 'https://vk.com/',
+            headers: {
+                'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+                'X-Requested-With': 'XMLHttpRequest'
+            },
+            body: body
+        });
+        if (!res || !res.ok) return [];
+        const buf = await res.arrayBuffer();
+        let text;
+        try {
+            text = new TextDecoder('windows-1251').decode(buf);
+        } catch (e) {
+            text = new TextDecoder('utf-8').decode(buf);
+        }
+        const data = JSON.parse(text);
+        const tcs = vkParseTimecodes(vkFindDescription(data));
+        return tcs;
+    } catch (e) {
+        console.log('[sollor-bg] VK timecodes fetch failed: ' + e);
+        return [];
+    }
+}
+
 browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!message) return false;
 
@@ -151,6 +212,15 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === 'AVATAR') {
         try { if (nativePort) nativePort.postMessage({ type: 'AVATAR', url: message.url || '' }); } catch (e) {}
         sendResponse({ ok: true });
+        return true;
+    }
+
+    if (message.type === 'VK_TIMECODES_FETCH') {
+        vkFetchTimecodes(message.videoId).then(function (tcs) {
+            sendResponse({ ok: true, timecodes: tcs || [] });
+        }).catch(function (e) {
+            sendResponse({ ok: false, timecodes: [] });
+        });
         return true;
     }
 

@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.54';
+window.__sollorLoaded = '12.55';
 
 
 // ============================================================
@@ -59,6 +59,81 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
       const h = location.hostname;
       return /(^|\.)vkvideo\.ru$/.test(h) || (/(^|\.)vk\.com$/.test(h) && String(location.pathname || '').startsWith('/video-'));
     } catch (e) { return false; }
+  }
+
+  let vkTcAt = 0, vkTcUrl = '', vkTcList = [];
+  document.addEventListener('sollor-vk-timecodes', function (e) {
+    try {
+      const d = e && e.detail;
+      if (Array.isArray(d)) {
+        window.__plllayVkTimecodes = d.map(function (x) { return Number(x); });
+      }
+    } catch (err) {}
+  });
+
+  function parseVkTime(t) {
+    try {
+      const m = String(t || '').match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
+      if (!m) return null;
+      return (parseInt(m[1] || 0, 10) * 3600) + (parseInt(m[2] || 0, 10) * 60) + parseInt(m[3] || 0, 10);
+    } catch (e) { return null; }
+  }
+  function getVkTimecodes() {
+    if (!isVkVideoPage()) return [];
+    try {
+      const attr = document.documentElement.getAttribute('data-plllay-vk-timecodes');
+      if (attr) {
+        const parsed = JSON.parse(attr);
+        if (Array.isArray(parsed)) {
+          window.__plllayVkTimecodes = parsed.map(function (x) { return Number(x); });
+        }
+      }
+    } catch (e) {}
+    const injected = window.__plllayVkTimecodes;
+    if (Array.isArray(injected) && injected.length) {
+      const seen = {};
+      const out = [];
+      injected.forEach(function (x) {
+        const n = Number(x);
+        if (!isFinite(n) || seen[n]) return;
+        seen[n] = true;
+        out.push(n);
+      });
+      out.sort(function (a, b) { return a - b; });
+      return out;
+    }
+    const now = Date.now();
+    if (vkTcUrl === location.pathname && now - vkTcAt < 1500) return vkTcList;
+    const map = {};
+    try {
+      document.querySelectorAll('a[href*="?t="], a[href*="&t="]').forEach(function (a) {
+        const href = a.getAttribute('href') || '';
+        const m = href.match(/[?&]t=([^&#]+)/);
+        if (!m) return;
+        const sec = parseVkTime(decodeURIComponent(m[1]));
+        if (sec === null || map[sec]) return;
+        map[sec] = true;
+      });
+      // VK description хранит таймкоды обычным текстом "00:00 ..." (до открытия
+      // родного окна описания они ещё не <a>). Разбираем скрытый description.
+      const desc = document.querySelector('[data-testid="video_page_description"]') ||
+        document.querySelector('[class*="video_page_description" i]');
+      const text = desc ? (desc.innerText || desc.textContent || '') : '';
+      if (text) {
+        const re = /(?:^|[\r\n])[^\d\r\n]{0,4}(\d{1,2}):(\d{2})(?::(\d{2}))?(?=\s)/g;
+        let m;
+        while ((m = re.exec(text)) !== null) {
+          const sec = m[3] !== undefined
+            ? (parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseInt(m[3], 10))
+            : (parseInt(m[1], 10) * 60 + parseInt(m[2], 10));
+          if (!map[sec]) map[sec] = true;
+        }
+      }
+    } catch (e) {}
+    vkTcList = Object.keys(map).map(function (x) { return Number(x); }).sort(function (a, b) { return a - b; });
+    vkTcUrl = location.pathname;
+    vkTcAt = now;
+    return vkTcList;
   }
 
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
@@ -2083,6 +2158,7 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
           try { return document.documentElement.getAttribute('data-plllay-vk-ratio') || '16:9'; }
           catch (e) { return '16:9'; }
         })(),
+        timecodes: getVkTimecodes(),
         orientation: (function () {
           var p = window.__sollorOrientProbe;
           if (!p) return null;

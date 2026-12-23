@@ -515,6 +515,29 @@
         setTimeout(function () { pending = false; apply(); }, 200);
     }
 
+    let vkTcRequested = '';
+    function requestVkTimecodes() {
+        try {
+            const m = String(location.pathname || '').match(/video(-?\d+_\d+)/);
+            if (!m) return;
+            const id = m[1];
+            if (!id || id === vkTcRequested) return;
+            vkTcRequested = id;
+            const pw = pageWindow();
+            browser.runtime.sendMessage({ type: 'VK_TIMECODES_FETCH', videoId: id }).then(function (r) {
+                if (r && r.timecodes && r.timecodes.length) {
+                    try { pw.__plllayVkTimecodes = r.timecodes; } catch (e) {}
+                    try { document.documentElement.setAttribute('data-plllay-vk-timecodes', JSON.stringify(r.timecodes)); } catch (e) {}
+                    try { document.dispatchEvent(new CustomEvent('sollor-vk-timecodes', { detail: r.timecodes })); } catch (e) {}
+                } else {
+                    try { pw.__plllayVkTimecodes = []; } catch (e) {}
+                    try { document.documentElement.setAttribute('data-plllay-vk-timecodes', '[]'); } catch (e) {}
+                    try { document.dispatchEvent(new CustomEvent('sollor-vk-timecodes', { detail: [] })); } catch (e) {}
+                }
+            }).catch(function () {});
+        } catch (e) {}
+    }
+
     let active = false;
     function activate() {
         if (active || !isVideoPage()) return;
@@ -526,6 +549,7 @@
         scanShadowStyles();
         markVkActionBar();
         getVideo();
+        requestVkTimecodes();
         if (!observer) {
             observer = new MutationObserver(schedule);
             try { observer.observe(document.body || document.documentElement, { childList: true, subtree: true }); } catch (e) {}
@@ -544,6 +568,7 @@
         const st = document.getElementById(STYLE_ID); if (st) st.remove();
         const c = document.getElementById(CONTROLS_ID); if (c) c.remove();
         controls = null;
+        try { const pw = pageWindow(); if (pw) pw.__plllayVkTimecodes = []; } catch (e) {}
         boundListeners.forEach(([ev, fn]) => { try { boundVideo && boundVideo.removeEventListener(ev, fn); } catch (e) {} });
         boundListeners = [];
         boundVideo = null;
@@ -553,10 +578,44 @@
         if (isVideoPage()) activate(); else deactivate();
     }
 
+    function openVkDescription() {
+        try {
+            const visible = function (el) {
+                try {
+                    const r = el.getBoundingClientRect();
+                    return r.width > 0 && r.height > 0;
+                } catch (e) { return false; }
+            };
+            const clickable = document.querySelectorAll('button, [role="button"], [tabindex]');
+            for (let i = 0; i < clickable.length; i++) {
+                const el = clickable[i];
+                const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+                if (/^(More|Ещё|Show more|Показать полностью)$/i.test(text) && visible(el)) {
+                    el.click();
+                    return true;
+                }
+            }
+            const nodes = document.querySelectorAll('*');
+            for (let i = 0; i < nodes.length; i++) {
+                const el = nodes[i];
+                if (el.children && el.children.length) continue;
+                const text = (el.textContent || '').replace(/\s+/g, ' ').trim();
+                if (!/^(More|Ещё|Show more|Показать полностью)$/i.test(text) || !visible(el)) continue;
+                const target = el.closest('button, [role="button"], [tabindex]') ||
+                    el.parentElement || el;
+                target.click();
+                return true;
+            }
+        } catch (e) {}
+        return false;
+    }
+
     document.addEventListener('plllay-vk-ui-command', function (e) {
         const d = e.detail || {};
         if (d.action === 'vk_quality') {
             openNativeMenu('settings-btn', 0);
+        } else if (d.action === 'vk_timecodes') {
+            openVkDescription();
         } else if (d.action === 'vk_ratio') {
             const idx = Number(d.value);
             const r = RATIOS[idx] || RATIOS[0];

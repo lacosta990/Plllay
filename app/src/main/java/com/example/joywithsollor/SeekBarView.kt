@@ -15,10 +15,26 @@ class SeekBarView @JvmOverloads constructor(
     private val density = resources.displayMetrics.density
     private val fillPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFFE2104C.toInt() }
     private val trackPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x33FFFFFF }
+    private val bufferPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0x66FFFFFF }
+    private val markerPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFF6C6F7E.toInt()
+        strokeWidth = 1.5f * density
+    }
     private val h = 4 * density
 
     var progress: Double = 0.0
         set(value) { field = value.coerceIn(0.0, 1.0); invalidate() }
+
+    var buffered: Double = 0.0
+        set(value) { field = value.coerceIn(0.0, 1.0); invalidate() }
+
+    /** Доли 0..1, где рисуем отметки таймкодов. */
+    var markers: List<Float> = emptyList()
+        set(value) { field = value; invalidate() }
+
+    /** Сдвиг линии вверх от низа вью; для play panel линия на нижней границе панели. */
+    var lineBottomInset: Float = 0f
+        set(value) { field = value; invalidate() }
 
     /** Доля 0..1, куда пользователь ткнул или дотянул. */
     var onSeek: ((Double, Boolean) -> Unit)? = null   // (доля, отпускание)
@@ -32,10 +48,20 @@ class SeekBarView @JvmOverloads constructor(
 
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
-        val cy = height / 2f
+        val cy = if (lineBottomInset > 0f) height - lineBottomInset else height / 2f
         canvas.drawRect(0f, cy - h / 2f, width.toFloat(), cy + h / 2f, trackPaint)
+        val bw = width * buffered.toFloat()
+        if (buffered > 0.0) canvas.drawRect(0f, cy - h / 2f, bw, cy + h / 2f, bufferPaint)
         val w = width * progress.toFloat()
         canvas.drawRect(0f, cy - h / 2f, w, cy + h / 2f, fillPaint)
+        if (markers.isNotEmpty() && width > 1) {
+            val top = cy - 8f * density
+            val bottom = cy + 1f * density
+            for (m in markers) {
+                val x = width * m.coerceIn(0f, 1f)
+                canvas.drawLine(x, top, x, bottom, markerPaint)
+            }
+        }
         // защита от нулевой ширины на первом кадре раскладки
         if (width <= 1) return
         val r = thumbR.coerceAtMost(width / 2f)

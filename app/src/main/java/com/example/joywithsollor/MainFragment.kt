@@ -70,20 +70,22 @@ class MainFragment : Fragment() {
     private var reloadButton: ImageButton? = null
     private var barsToggleButton: ImageButton? = null
     private var barsRestoreButton: ImageButton? = null
-    private var vkPageOverlay: View? = null
-    private var vkPagePanel: View? = null
-    private var vkPageBackdrop: ImageView? = null
-    private var vkPageRatio: TextView? = null
-    private var vkPagePlay: ImageButton? = null
-    private var vkPageRewind: TextView? = null
-    private var vkPageForward: TextView? = null
-    private var vkPageQuality: TextView? = null
-    private var vkPageFullscreen: ImageButton? = null
-    private var vkPageElapsed: TextView? = null
-    private var vkPageRemaining: TextView? = null
-    private var vkPageProgress: SeekBarView? = null
-    private var vkPageRatioIndex = 0
-    private val vkRatios = listOf("16:9", "4:3", "5:4")
+    private var scrubModeButton: ImageButton? = null
+    private var playPanelOverlay: View? = null
+    private var playPanel: View? = null
+    private var playPanelBackdrop: ImageView? = null
+    private var playPanelTimecodes: ImageButton? = null
+    private var playPanelRatio: TextView? = null
+    private var playPanelPlay: ImageButton? = null
+    private var playPanelRewind: TextView? = null
+    private var playPanelForward: TextView? = null
+    private var playPanelQuality: TextView? = null
+    private var playPanelFullscreen: ImageButton? = null
+    private var playPanelElapsed: TextView? = null
+    private var playPanelRemaining: TextView? = null
+    private var playPanelProgress: SeekBarView? = null
+    private var playPanelRatioIndex = 0
+    private val playPanelRatios = listOf("16:9", "4:3", "5:4")
 
     private var controlPlay: ImageButton? = null
     private var controlRewind: ImageButton? = null
@@ -109,6 +111,7 @@ class MainFragment : Fragment() {
     /** Цель перемотки: держим маркер, пока плеер не подтвердит. */
     private var targetSeekFrac: Double? = null
     private var targetSeekAt: Long = 0L
+    private var scrubberInstantMode: Boolean = false
 
     /** Пока скраббер тянется/крутится — двигаем полосы за ним (без запросов). */
     private val syncBarsRunnable = object : Runnable {
@@ -227,8 +230,9 @@ class MainFragment : Fragment() {
     }
 
     override fun onStop() {
-        if (rateHoldActive) {
+        if (rateHoldActive || rateHoldLatched) {
             rateHoldActive = false
+            rateHoldLatched = false
             rateBadge?.hide()
             sendVideo("rate_hold_end")
         }
@@ -236,6 +240,8 @@ class MainFragment : Fragment() {
     }
 
     override fun onDestroyView() {
+        rateHoldActive = false
+        rateHoldLatched = false
         rateBadge?.hide()
         rateBadge = null
         (activity as? MainActivity)?.onVideoError = null
@@ -266,7 +272,7 @@ class MainFragment : Fragment() {
             applyResponsiveLayout()
             applyBars()
             renderIcons()
-            updateVkPageOverlayVisibility()
+            updatePlayPanelVisibility()
         }
         if (isPageFullscreen && prefs.getBoolean("cover", false)) {
             coverVideoId = ""
@@ -385,6 +391,18 @@ class MainFragment : Fragment() {
                     android.widget.Toast.LENGTH_SHORT).show()
             }
         }
+        favButton?.setOnLongClickListener {
+            val tab = viewModel.getActiveTab()
+            val cur = tab?.url.orEmpty()
+            if (cur.isNotBlank() && Favorites.containsNorm(requireContext(), cur)) {
+                val icon = currentAvatar()
+                Pinned.set(requireContext(), cur, tab?.title.orEmpty(), icon)
+                refreshPinned()
+                SLog.d(TAG, "FAV long press -> pin url=$cur")
+                android.widget.Toast.makeText(requireContext(), "Закреплено", android.widget.Toast.LENGTH_SHORT).show()
+            }
+            true
+        }
         urlBar = content.findViewById(R.id.urlBar)
         videoArea = content.findViewById(R.id.videoArea)
         navBar = content.findViewById(R.id.navBar)
@@ -398,19 +416,21 @@ class MainFragment : Fragment() {
         reloadButton = content.findViewById(R.id.reloadScriptsButton)
         barsToggleButton = content.findViewById(R.id.barsToggleButton)
         barsRestoreButton = content.findViewById(R.id.barsRestoreButton)
+        scrubModeButton = content.findViewById(R.id.scrubModeButton)
 
-        vkPageOverlay = content.findViewById(R.id.vkPageOverlay)
-        vkPagePanel = content.findViewById(R.id.vkPagePanel)
-        vkPageBackdrop = content.findViewById(R.id.vkPageBackdrop)
-        vkPageRatio = content.findViewById(R.id.vkPageRatio)
-        vkPagePlay = content.findViewById(R.id.vkPagePlay)
-        vkPageRewind = content.findViewById(R.id.vkPageRewind)
-        vkPageForward = content.findViewById(R.id.vkPageForward)
-        vkPageQuality = content.findViewById(R.id.vkPageQuality)
-        vkPageFullscreen = content.findViewById(R.id.vkPageFullscreen)
-        vkPageElapsed = content.findViewById(R.id.vkPageElapsed)
-        vkPageRemaining = content.findViewById(R.id.vkPageRemaining)
-        vkPageProgress = content.findViewById(R.id.vkPageProgress)
+        playPanelOverlay = content.findViewById(R.id.playPanelOverlay)
+        playPanel = content.findViewById(R.id.playPanel)
+        playPanelBackdrop = content.findViewById(R.id.playPanelBackdrop)
+        playPanelTimecodes = content.findViewById(R.id.playPanelTimecodes)
+        playPanelRatio = content.findViewById(R.id.playPanelRatio)
+        playPanelPlay = content.findViewById(R.id.playPanelPlay)
+        playPanelRewind = content.findViewById(R.id.playPanelRewind)
+        playPanelForward = content.findViewById(R.id.playPanelForward)
+        playPanelQuality = content.findViewById(R.id.playPanelQuality)
+        playPanelFullscreen = content.findViewById(R.id.playPanelFullscreen)
+        playPanelElapsed = content.findViewById(R.id.playPanelElapsed)
+        playPanelRemaining = content.findViewById(R.id.playPanelRemaining)
+        playPanelProgress = content.findViewById(R.id.playPanelProgress)
 
         controlPlay = content.findViewById(R.id.controlPlay)
         controlRewind = content.findViewById(R.id.controlRewind)
@@ -420,6 +440,7 @@ class MainFragment : Fragment() {
         controlFit = content.findViewById(R.id.controlFit)
         controlZoom = content.findViewById(R.id.controlZoom)
         scrubberView = content.findViewById(R.id.scrubberView)
+        scrubModeButton?.setOnClickListener { setScrubberInstantMode(!scrubberInstantMode) }
         scrubberView?.useFastSlowFast = true
         scrubberView?.profileMaxDurationSec = 2.0f
         videoProgress = content.findViewById(R.id.videoProgress)
@@ -615,22 +636,25 @@ class MainFragment : Fragment() {
         barsToggleButton?.setOnClickListener { setBarsStage(1) }
         barsRestoreButton?.setOnClickListener { setBarsStage(0) }
 
-        vkPagePlay?.setOnClickListener { sendVideo("play-pause") }
-        vkPageRewind?.setOnClickListener { sendVideoValue("rewind", 15f) }
-        vkPageForward?.setOnClickListener { sendVideoValue("forward", 15f) }
-        vkPageQuality?.setOnClickListener { sendVideo("vk_quality") }
-        vkPageFullscreen?.setOnClickListener {
+        playPanelPlay?.setOnClickListener { sendVideo("play-pause") }
+        playPanelRewind?.setOnClickListener { sendVideoValue("rewind", 15f) }
+        playPanelForward?.setOnClickListener { sendVideoValue("forward", 15f) }
+        bindRateHold(playPanelForward, playPanelPlay)
+        playPanelQuality?.setOnClickListener { sendVideo("vk_quality") }
+        playPanelFullscreen?.setOnClickListener {
             sendVideo("vk_fs_prepare")
             view?.postDelayed({ dispatchNativeTap(80f, 80f) }, 140L)
         }
-        vkPageRatio?.setOnClickListener {
-            vkPageRatioIndex = (vkPageRatioIndex + 1) % vkRatios.size
-            vkPageRatio?.text = vkRatios[vkPageRatioIndex]
-            sendVideoValue("vk_ratio", vkPageRatioIndex.toFloat())
+        playPanelTimecodes?.setOnClickListener { sendVideo("vk_timecodes") }
+        playPanelRatio?.setOnClickListener {
+            playPanelRatioIndex = (playPanelRatioIndex + 1) % playPanelRatios.size
+            playPanelRatio?.text = playPanelRatios[playPanelRatioIndex]
+            sendVideoValue("vk_ratio", playPanelRatioIndex.toFloat())
         }
-        vkPageProgress?.onSeek = { frac, up ->
+        playPanelProgress?.onSeek = { frac, up ->
             if (up) sendVideoValue("seek_frac", frac.toFloat())
         }
+        playPanelProgress?.lineBottomInset = 8f * resources.displayMetrics.density
 
         controlPlay?.setOnClickListener { traceTap("controlPlay"); sendVideo("play-pause") }
         controlRewind?.setOnClickListener { SLog.d(TAG, "tap rewind"); sendVideo("rewind") }
@@ -959,8 +983,8 @@ class MainFragment : Fragment() {
         return u.contains("vkvideo.ru/video-") || u.contains("vk.com/video-")
     }
 
-    private fun updateVkPageOverlayVisibility() {
-        val o = vkPageOverlay ?: return
+    private fun updatePlayPanelVisibility() {
+        val o = playPanelOverlay ?: return
         val show = !isPageFullscreen && !isLandscape &&
             isVkVideoUrl(viewModel.getActiveTab()?.url.orEmpty())
         if (!show) {
@@ -969,7 +993,7 @@ class MainFragment : Fragment() {
             return
         }
         val d = resources.displayMetrics.density
-        val bottom = if (isBarsHidden) (16 + 48 + 8) * d else 8 * d
+        val bottom = if (isBarsHidden) (16 + 48) * d else 0f
         (o.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             val target = bottom.toInt()
             if (lp.bottomMargin != target) {
@@ -980,28 +1004,29 @@ class MainFragment : Fragment() {
         if (o.visibility != View.VISIBLE) {
             o.visibility = View.VISIBLE
             o.alpha = 0f
-            vkPageBackdrop?.alpha = 0f
-            o.postDelayed({ captureVkPageBackdrop() }, 80L)
+            playPanelBackdrop?.alpha = 0f
+            o.postDelayed({ capturePlayPanelBackdrop() }, 80L)
         }
     }
 
-    private fun captureVkPageBackdrop() {
-        val o = vkPageOverlay ?: return
-        val bd = vkPageBackdrop ?: return
+    private fun capturePlayPanelBackdrop() {
+        val o = playPanelOverlay ?: return
+        val p = playPanel ?: return
+        val bd = playPanelBackdrop ?: return
         val act = activity ?: return
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) { o.alpha = 1f; return }
-        if (o.visibility != View.VISIBLE || o.width <= 0 || o.height <= 0) { o.alpha = 1f; return }
+        if (o.visibility != View.VISIBLE || p.width <= 0 || p.height <= 0) { o.alpha = 1f; return }
         val loc = IntArray(2)
-        o.getLocationInWindow(loc)
+        p.getLocationInWindow(loc)
         val bmp = try {
-            Bitmap.createBitmap(o.width, o.height, Bitmap.Config.ARGB_8888)
+            Bitmap.createBitmap(p.width, p.height, Bitmap.Config.ARGB_8888)
         } catch (e: Throwable) { o.alpha = 1f; return }
         try {
             bd.alpha = 0f
             o.alpha = 0f
             PixelCopy.request(
                 act.window,
-                Rect(loc[0], loc[1], loc[0] + o.width, loc[1] + o.height),
+                Rect(loc[0], loc[1], loc[0] + p.width, loc[1] + p.height),
                 bmp,
                 { result ->
                     if (result == PixelCopy.SUCCESS && o.visibility == View.VISIBLE) {
@@ -1037,22 +1062,43 @@ class MainFragment : Fragment() {
         }
     }
 
-    private fun updateVkPageOverlayState(duration: Double, position: Double, paused: Boolean?, ratio: String) {
+    private fun updatePlayPanelState(
+        duration: Double,
+        position: Double,
+        paused: Boolean?,
+        ratio: String,
+        buffered: Double,
+        timecodes: org.json.JSONArray?
+    ) {
         val dur = if (duration.isFinite() && duration > 0.0) duration else 0.0
         val pos = if (dur > 0.0) position.coerceIn(0.0, dur) else 0.0
-        vkPageElapsed?.text = TimeFormat.format(pos)
-        vkPageRemaining?.text = if (dur > 0.0) "-" + TimeFormat.format(dur - pos) else "-0:00"
-        vkPageProgress?.progress = if (dur > 0.0) (pos / dur).coerceIn(0.0, 1.0) else 0.0
+        playPanelElapsed?.text = TimeFormat.format(pos)
+        playPanelRemaining?.text = if (dur > 0.0) "-" + TimeFormat.format(dur - pos) else "-0:00"
+        playPanelProgress?.progress = if (dur > 0.0) (pos / dur).coerceIn(0.0, 1.0) else 0.0
+        playPanelProgress?.buffered = if (dur > 0.0) buffered.coerceIn(0.0, 1.0) else 0.0
+        val marks = ArrayList<Float>()
+        if (dur > 0.0 && timecodes != null) {
+            for (i in 0 until timecodes.length()) {
+                val sec = timecodes.optDouble(i, -1.0)
+                if (sec >= 0.0 && sec <= dur) marks.add((sec / dur).toFloat().coerceIn(0f, 1f))
+            }
+        }
+        playPanelProgress?.markers = marks
+        playPanelTimecodes?.let { btn ->
+            val enabled = marks.isNotEmpty()
+            btn.isEnabled = enabled
+            btn.alpha = if (enabled) 1f else 0.35f
+        }
         if (paused != null) {
-            vkPagePlay?.setImageResource(
+            playPanelPlay?.setImageResource(
                 if (paused) R.drawable.ic_play_arrow_24px else R.drawable.ic_pause_24px
             )
         }
         if (ratio.isNotBlank()) {
-            val idx = vkRatios.indexOf(ratio)
+            val idx = playPanelRatios.indexOf(ratio)
             if (idx >= 0) {
-                vkPageRatioIndex = idx
-                vkPageRatio?.text = vkRatios[idx]
+                playPanelRatioIndex = idx
+                playPanelRatio?.text = playPanelRatios[idx]
             }
         }
     }
@@ -1111,15 +1157,28 @@ class MainFragment : Fragment() {
         val left = barsOnLeft
         val hg = if (left) Gravity.START else Gravity.END
 
+        val off = if (clear) dp(60) else 0
+        val btnSize = dp(40)
+        val btnBottom = dp(8)
+        val containerH = scrubberOverlay?.height ?: view?.height ?: 0
         (sv.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             lp.width = dp(160)
-            lp.height = ViewGroup.LayoutParams.MATCH_PARENT
+            lp.height = if (containerH > 0) (containerH - btnSize - btnBottom).coerceAtLeast(dp(120))
+                        else ViewGroup.LayoutParams.MATCH_PARENT
             lp.gravity = hg or Gravity.TOP
             // в clear view скраббер не должен накладываться на оверлейный бар (56dp + 4dp)
-            val off = if (clear) dp(60) else 0
             lp.leftMargin = if (left) off else 0
             lp.rightMargin = if (left) 0 else off
             sv.layoutParams = lp
+        }
+        (scrubModeButton?.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
+            lp.width = btnSize
+            lp.height = btnSize
+            lp.gravity = Gravity.BOTTOM or hg
+            lp.bottomMargin = btnBottom
+            lp.leftMargin = if (left) off else 0
+            lp.rightMargin = if (left) 0 else off
+            scrubModeButton?.layoutParams = lp
         }
         sv.sideLeft = left
 
@@ -1294,13 +1353,15 @@ class MainFragment : Fragment() {
             sendVideo("cover_on")
         }
         val position = json.optDouble("position", 0.0)
-        updateVkPageOverlayState(
+        updatePlayPanelState(
             duration,
             position,
             if (json.has("paused")) json.optBoolean("paused") else null,
-            json.optString("ratio", "")
+            json.optString("ratio", ""),
+            json.optDouble("bufferedFrac", 0.0),
+            json.optJSONArray("timecodes")
         )
-        updateVkPageOverlayVisibility()
+        updatePlayPanelVisibility()
         sv.duration = if (duration.isFinite()) duration else 0.0
         if (position.isFinite()) sv.onPlayerPosition(position)
         // Вертикальная полоска обновляется на КАЖДОМ пакете состояния,
@@ -1452,6 +1513,7 @@ class MainFragment : Fragment() {
             isBarsHidden = false
         }
         isPageFullscreen = fs
+        if (fs) setScrubberInstantMode(false)
         iconsInit = false
         pendingPaused = null
         pendingMuted = null
@@ -1468,7 +1530,7 @@ class MainFragment : Fragment() {
         fsEnteredAt = if (fs) System.currentTimeMillis() else 0L
         onFullscreenChanged(fs)
         applyBars()
-        updateVkPageOverlayVisibility()
+        updatePlayPanelVisibility()
         if (fs) applyOverlayLayout() else renderOverlays()
         view?.post { pulseGeckoResize() }
     }
@@ -1592,6 +1654,17 @@ class MainFragment : Fragment() {
         urlInput?.layoutDirection = View.LAYOUT_DIRECTION_LTR
     }
 
+    private fun setScrubberInstantMode(instant: Boolean) {
+        scrubberInstantMode = instant
+        scrubberView?.instantMode = instant
+        scrubModeButton?.setImageResource(
+            if (instant) R.drawable.ic_keyboard_double_arrow_down_24px
+            else R.drawable.ic_swipe_vertical_24px
+        )
+        scrubModeButton?.contentDescription =
+            if (instant) "Instant seek" else "Inertia scroll"
+    }
+
     /** 0 — обычный вид, 1 — скрыто всё. */
     private fun setBarsStage(stage: Int) {
         val target = if (stage == 1) 1 else 0
@@ -1612,7 +1685,7 @@ class MainFragment : Fragment() {
         isBarsHidden = target == 1
         logUi("stage=$target")
         applyBars()
-        updateVkPageOverlayVisibility()
+        updatePlayPanelVisibility()
         renderIcons()
         if (target == 1) revealControls(videoPaused == false) else revealControls(false)
     }
@@ -2001,6 +2074,7 @@ class MainFragment : Fragment() {
     private var orientationSiteRequested: Boolean = false
     private var lastScrubMode: String = ""
     private var rateHoldActive: Boolean = false
+    private var rateHoldLatched: Boolean = false
     private var rateBadge: RateHoldBadge? = null
     private var mediaSessionFullscreen: Boolean = false
     private var mediaSessionW: Int = 0
@@ -2064,6 +2138,7 @@ class MainFragment : Fragment() {
             t.session.setActive(t.session === tab.session)
         }
         if (tab.id != lastActiveTabId) {
+            if (rateHoldActive || rateHoldLatched) endRateHold()
             // Выводим страницу из фулскрина ДО переключения, иначе при
             // возврате плеер будет в фулскрине, а интерфейс — с адресной строкой.
             if (isPageFullscreen) {
@@ -2104,7 +2179,7 @@ class MainFragment : Fragment() {
         refreshFavorites()
         if (!isPageFullscreen) sendVideo("show_player_ui")
         updateBack()
-        updateVkPageOverlayVisibility()
+        updatePlayPanelVisibility()
     }
 
     private fun installBack() {
@@ -2418,7 +2493,7 @@ class MainFragment : Fragment() {
         if (urlInput?.hasFocus() != true) urlInput?.setText(url)
         refreshFavorites()
         refreshPinned()
-        updateVkPageOverlayVisibility()
+        updatePlayPanelVisibility()
     }
 
     /** В фулскрин-ландскейпе новые вкладки открываем уже в портрете. */
@@ -2429,31 +2504,54 @@ class MainFragment : Fragment() {
         }
     }
 
-    /** Удержание forward: только x2, без mute; play/pause временно показывает «x2». */
-    private fun bindRateHold(button: ImageButton?, playButton: ImageButton?) {
+    /** Удержание forward: x2; если отпустить вне кнопки — скорость остаётся x2. */
+    private fun bindRateHold(button: View?, playButton: ImageButton?) {
         if (button == null) return
         button.setOnLongClickListener {
             if (rateHoldActive) return@setOnLongClickListener true
             rateHoldActive = true
+            rateHoldLatched = false
             SLog.d(TAG, "RATE_HOLD start 2 (fixed)")
-            rateBadge?.show(playButton)
+            rateBadge?.show(playButton) { if (rateHoldActive && rateHoldLatched) endRateHold() }
             sendVideoValue("rate_hold_start", 2f)
             true
         }
-        button.setOnTouchListener { _, event ->
-            if (rateHoldActive &&
-                (event.actionMasked == android.view.MotionEvent.ACTION_UP ||
-                 event.actionMasked == android.view.MotionEvent.ACTION_CANCEL)) {
-                rateHoldActive = false
-                rateBadge?.hide()
-                SLog.d(TAG, "RATE_HOLD end")
-                sendVideo("rate_hold_end")
+        button.setOnTouchListener { v, event ->
+            when (event.actionMasked) {
+                android.view.MotionEvent.ACTION_UP -> {
+                    if (rateHoldActive && !rateHoldLatched) {
+                        val inside = event.x >= 0f && event.y >= 0f &&
+                            event.x <= v.width && event.y <= v.height
+                        if (inside) {
+                            endRateHold()
+                        } else {
+                            rateHoldLatched = true
+                            SLog.d(TAG, "RATE_HOLD latch (released outside)")
+                        }
+                    }
+                }
+                android.view.MotionEvent.ACTION_CANCEL -> {
+                    if (rateHoldActive && !rateHoldLatched) endRateHold()
+                }
             }
             false
         }
     }
 
+    private fun endRateHold() {
+        if (!rateHoldActive && !rateHoldLatched) return
+        rateHoldActive = false
+        rateHoldLatched = false
+        rateBadge?.hide()
+        SLog.d(TAG, "RATE_HOLD end")
+        sendVideo("rate_hold_end")
+    }
+
     private fun sendVideo(action: String) {
+        if (action == "play-pause" && rateHoldLatched) {
+            endRateHold()
+            return
+        }
         traceTap("send:$action")
         when (action) {
             "play-pause" -> {
@@ -2506,7 +2604,7 @@ class MainFragment : Fragment() {
             R.id.controlPlay, R.id.controlRewind, R.id.controlForward,
             R.id.controlMute, R.id.controlFullscreen, R.id.controlFit,
             R.id.fsPlay, R.id.fsRewind, R.id.fsForward,
-            R.id.fsCover, R.id.fsFullscreen, R.id.fsZoom
+            R.id.fsCover, R.id.fsFullscreen, R.id.fsZoom, R.id.scrubModeButton
         ).forEach { id -> (content.findViewById<ImageButton>(id))?.imageTintList = list }
     }
 
