@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.51';
+window.__sollorLoaded = '12.52';
 
 
 // ============================================================
@@ -53,6 +53,13 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
 
   const QS = new URLSearchParams(location.search);
   const DISABLED = QS.get('sollor') === 'off';
+
+  function isVkVideoPage() {
+    try {
+      const h = location.hostname;
+      return /(^|\.)vkvideo\.ru$/.test(h) || (/(^|\.)vk\.com$/.test(h) && String(location.pathname || '').startsWith('/video-'));
+    } catch (e) { return false; }
+  }
 
   const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
   const formatTime = (t) => {
@@ -1666,18 +1673,62 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
     if (video) rateHoldStats(video, 'end');
   }
 
+  let vkFsTrigger = null;
+  function prepareVkFullscreenTrigger() {
+    try {
+      if (vkFsTrigger && vkFsTrigger.isConnected) {
+        vkFsTrigger.style.pointerEvents = 'auto';
+        setTimeout(function () { if (vkFsTrigger) vkFsTrigger.style.pointerEvents = 'none'; }, 900);
+        return;
+      }
+      const b = document.createElement('button');
+      b.id = 'plllay-vk-fs-trigger';
+      b.type = 'button';
+      b.setAttribute('aria-hidden', 'true');
+      b.style.cssText = 'position:fixed;left:0;top:0;width:96px;height:96px;opacity:0;' +
+        'background:transparent;border:0;padding:0;margin:0;z-index:2147483647;pointer-events:auto;';
+      b.addEventListener('click', function (e) {
+        try {
+          e.preventDefault();
+          const pref = window.__plllayPageVideo;
+          const v = (pref && pref.isConnected) ? pref : findVideo();
+          if (v) {
+            const req = v.requestFullscreen || v.webkitRequestFullscreen;
+            if (req) {
+              const r = req.call(v);
+              if (r && typeof r.catch === 'function') r.catch(function () {});
+              lockOrientationForVideo(v);
+            }
+          }
+        } catch (err) {}
+        try { b.style.pointerEvents = 'none'; } catch (err) {}
+      });
+      (document.documentElement || document.body).appendChild(b);
+      vkFsTrigger = b;
+      setTimeout(function () { if (vkFsTrigger) vkFsTrigger.style.pointerEvents = 'none'; }, 900);
+    } catch (e) {}
+  }
+
   // Публичный вход: вызывается из content.js (расширения)
   window.__sollorExecuteVideoCommand = function (action, value, value2) {
     // Управляем только видео в фулскрине. Команды приходят broadcast'ом во
     // все фреймы, поэтому остальные просто игнорируют их.
-    const ALWAYS = { fullscreen: 1, hide_player_ui: 1, show_player_ui: 1, cover_on: 1, cover_off: 1, pause: 1, scrub_heartbeat: 1 };
+    const ALWAYS = { fullscreen: 1, hide_player_ui: 1, show_player_ui: 1, cover_on: 1, cover_off: 1, pause: 1, scrub_heartbeat: 1, vk_fs_prepare: 1 };
     const fsEl = document.fullscreenElement || document.webkitFullscreenElement;
     const fsV = fsEl ? findVideoIn(fsEl) : null;
-    if (!ALWAYS[action] && !(fsEl && fsV)) {
+    const pageMode = isVkVideoPage();
+    const pageAction = pageMode && {
+      toggle_play: 1, seek_fwd: 1, seek_back: 1, seek_frac: 1, mute: 1, play: 1, pause: 1
+    }[action];
+    if (!ALWAYS[action] && !(fsEl && fsV) && !pageAction) {
       if (String(action).indexOf('scrub_') === 0) {
         sLog('scrub guard reject ' + action + ' fs=' + (fsEl ? 1 : 0) + ' v=' + (fsV ? 1 : 0));
       }
       return { ok: false, reason: 'не в фулскрине' };
+    }
+    if (action === 'vk_fs_prepare') {
+      prepareVkFullscreenTrigger();
+      return { ok: true };
     }
     if (action === 'scrub_heartbeat') {
       scrubCtl.lastAliveAt = performance.now();
@@ -1690,7 +1741,8 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
       return scrubTarget(value, action === 'scrub_target_i', value2);
     }
     sLog('нажато: ' + action + (value != null ? ' (' + value + ')' : ''));
-    const video = findVideo();
+    const preferred = window.__plllayPageVideo;
+    const video = (pageMode && preferred && preferred.isConnected) ? preferred : findVideo();
     sLog('видео: ' + (video ? ('найдено, ' + (video.videoWidth || '?') + 'x' + (video.videoHeight || '?') +
       ', ' + (video.paused ? 'пауза' : 'играет')) : 'не найдено') + (video && video.getRootNode() !== document ? ', в shadow DOM' : ''));
 
@@ -1941,9 +1993,10 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
   let lastEmitLog = 0;
 
   function emitState() {
-    // Вне fullscreen состояние нативу не нужно; не сканируем DOM впустую.
+    // Вне fullscreen состояние нужно только для страничного VK-оверлея.
     try {
-      if (!(document.fullscreenElement || document.webkitFullscreenElement)) return;
+      const pageMode = isVkVideoPage();
+      if (!pageMode && !(document.fullscreenElement || document.webkitFullscreenElement)) return;
     } catch (e) {}
     try {
       const nowL = Date.now();
@@ -1959,11 +2012,6 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
     // Фоновая вкладка не должна поставлять состояние: иначе скраббер
     // показывает чужое видео на страницах без плеера.
     try { if (document.visibilityState === 'hidden') return; } catch (e) {}
-
-    // Вне fullscreen состояние нативу не нужно; не сканируем DOM впустую.
-    try {
-      if (!(document.fullscreenElement || document.webkitFullscreenElement)) return;
-    } catch (e) {}
 
     // Главное: состояние берём с ТОГО видео, которое реально играет.
     // Плееры часто держат в DOM несколько <video>, и «первое» может быть
@@ -2010,9 +2058,11 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
       if (fe) fsV = findVideoIn(fe);
     } catch (e) {}
     if (fsV) v = fsV;
+    const pref = window.__plllayPageVideo;
+    if (!fsV && pref && pref.isConnected) v = pref;
     if (!v) { try { v = findVideo(); } catch (e) {} }
     if (!v || v.tagName !== 'VIDEO' || !v.isConnected) return;
-    if (!fsV) return;
+    if (!fsV && !isVkVideoPage()) return;
     try {
       window.__sollorStateVideo = v;
       const detail = {
@@ -2029,6 +2079,10 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
         mse: isMseVideo(v),
         videoWidth: Number(v.videoWidth) || 0,
         videoHeight: Number(v.videoHeight) || 0,
+        ratio: (function () {
+          try { return document.documentElement.getAttribute('data-plllay-vk-ratio') || '16:9'; }
+          catch (e) { return '16:9'; }
+        })(),
         orientation: (function () {
           var p = window.__sollorOrientProbe;
           if (!p) return null;

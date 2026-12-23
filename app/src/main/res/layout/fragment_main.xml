@@ -78,6 +78,71 @@
             android:layout_width="160dp" android:layout_height="match_parent"
             android:layout_gravity="end"/>
     </FrameLayout>
+
+        <FrameLayout android:id="@+id/vkPageOverlay" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_gravity="bottom"
+            android:layout_marginStart="12dp" android:layout_marginEnd="12dp"
+            android:layout_marginBottom="12dp" android:visibility="gone">
+            <FrameLayout android:id="@+id/vkPagePanel" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:background="@drawable/bg_vk_page_panel"
+                android:clipToOutline="true" android:padding="8dp">
+                <ImageView android:id="@+id/vkPageBackdrop" android:layout_width="match_parent"
+                    android:layout_height="match_parent" android:scaleType="centerCrop"
+                    android:alpha="0" android:contentDescription="@null"/>
+                <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+                    android:orientation="vertical">
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="52dp"
+                        android:orientation="horizontal" android:gravity="center_vertical">
+                        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+                            android:layout_weight="1" android:orientation="horizontal"
+                            android:gravity="end|center_vertical">
+                            <TextView android:id="@+id/vkPageRatio" android:layout_width="44dp"
+                                android:layout_height="44dp" android:background="@drawable/bg_circle"
+                                android:gravity="center" android:text="16:9" android:textColor="#FFFFFF"
+                                android:textSize="12sp" android:textStyle="bold"/>
+                            <TextView android:id="@+id/vkPageRewind" android:layout_width="44dp"
+                                android:layout_height="44dp" android:background="@drawable/bg_circle"
+                                android:gravity="center" android:text="-15" android:textColor="#FFFFFF"
+                                android:textSize="12sp" android:textStyle="bold"/>
+                        </LinearLayout>
+                        <ImageButton android:id="@+id/vkPagePlay" android:layout_width="52dp"
+                            android:layout_height="52dp" android:layout_marginStart="2dp"
+                            android:layout_marginEnd="2dp" android:background="@drawable/bg_circle"
+                            android:src="@drawable/ic_play_arrow_24px" app:tint="@color/icon_tint"
+                            android:scaleType="centerInside"/>
+                        <LinearLayout android:layout_width="0dp" android:layout_height="match_parent"
+                            android:layout_weight="1" android:orientation="horizontal"
+                            android:gravity="start|center_vertical">
+                            <TextView android:id="@+id/vkPageForward" android:layout_width="44dp"
+                                android:layout_height="44dp" android:background="@drawable/bg_circle"
+                                android:gravity="center" android:text="+15" android:textColor="#FFFFFF"
+                                android:textSize="12sp" android:textStyle="bold"/>
+                            <TextView android:id="@+id/vkPageQuality" android:layout_width="44dp"
+                                android:layout_height="44dp" android:background="@drawable/bg_circle"
+                                android:gravity="center" android:text="HD" android:textColor="#FFFFFF"
+                                android:textSize="12sp" android:textStyle="bold"/>
+                            <ImageButton android:id="@+id/vkPageFullscreen" android:layout_width="44dp"
+                                android:layout_height="44dp" android:background="@drawable/bg_circle"
+                                android:src="@drawable/ic_fullscreen_24px" app:tint="@color/icon_tint"
+                                android:scaleType="centerInside"/>
+                        </LinearLayout>
+                    </LinearLayout>
+                    <LinearLayout android:layout_width="match_parent" android:layout_height="18dp"
+                        android:orientation="horizontal">
+                        <TextView android:id="@+id/vkPageElapsed" android:layout_width="0dp"
+                            android:layout_height="match_parent" android:layout_weight="1"
+                            android:gravity="start|center_vertical" android:includeFontPadding="false"
+                            android:text="0:00" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
+                        <TextView android:id="@+id/vkPageRemaining" android:layout_width="0dp"
+                            android:layout_height="match_parent" android:layout_weight="1"
+                            android:gravity="end|center_vertical" android:includeFontPadding="false"
+                            android:text="-0:00" android:textColor="#CCFFFFFF" android:textSize="12sp"/>
+                    </LinearLayout>
+                    <com.example.joywithsollor.SeekBarView android:id="@+id/vkPageProgress"
+                        android:layout_width="match_parent" android:layout_height="32dp"/>
+                </LinearLayout>
+            </FrameLayout>
+        </FrameLayout>
         </FrameLayout>
 
         <!-- Строка адреса: 48dp, без нижнего паддинга, поле во всю высоту -->

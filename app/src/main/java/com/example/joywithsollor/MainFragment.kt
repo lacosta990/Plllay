@@ -1,12 +1,22 @@
 package com.example.joywithsollor
 
 import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.Rect
+import android.graphics.RenderEffect
+import android.graphics.Shader
+import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
 import android.util.Log
 import android.view.Gravity
 import android.view.LayoutInflater
+import android.view.MotionEvent
 import android.view.View
 import android.view.ViewGroup
+import android.view.PixelCopy
 import android.view.WindowInsets
 import android.view.inputmethod.EditorInfo
 import android.widget.EditText
@@ -17,6 +27,7 @@ import androidx.core.view.WindowCompat
 import androidx.fragment.app.Fragment
 import androidx.lifecycle.ViewModelProvider
 import android.widget.ImageButton
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import org.mozilla.geckoview.GeckoResult
@@ -59,6 +70,20 @@ class MainFragment : Fragment() {
     private var reloadButton: ImageButton? = null
     private var barsToggleButton: ImageButton? = null
     private var barsRestoreButton: ImageButton? = null
+    private var vkPageOverlay: View? = null
+    private var vkPagePanel: View? = null
+    private var vkPageBackdrop: ImageView? = null
+    private var vkPageRatio: TextView? = null
+    private var vkPagePlay: ImageButton? = null
+    private var vkPageRewind: TextView? = null
+    private var vkPageForward: TextView? = null
+    private var vkPageQuality: TextView? = null
+    private var vkPageFullscreen: ImageButton? = null
+    private var vkPageElapsed: TextView? = null
+    private var vkPageRemaining: TextView? = null
+    private var vkPageProgress: SeekBarView? = null
+    private var vkPageRatioIndex = 0
+    private val vkRatios = listOf("16:9", "4:3", "5:4")
 
     private var controlPlay: ImageButton? = null
     private var controlRewind: ImageButton? = null
@@ -241,6 +266,7 @@ class MainFragment : Fragment() {
             applyResponsiveLayout()
             applyBars()
             renderIcons()
+            updateVkPageOverlayVisibility()
         }
         if (isPageFullscreen && prefs.getBoolean("cover", false)) {
             coverVideoId = ""
@@ -372,6 +398,19 @@ class MainFragment : Fragment() {
         reloadButton = content.findViewById(R.id.reloadScriptsButton)
         barsToggleButton = content.findViewById(R.id.barsToggleButton)
         barsRestoreButton = content.findViewById(R.id.barsRestoreButton)
+
+        vkPageOverlay = content.findViewById(R.id.vkPageOverlay)
+        vkPagePanel = content.findViewById(R.id.vkPagePanel)
+        vkPageBackdrop = content.findViewById(R.id.vkPageBackdrop)
+        vkPageRatio = content.findViewById(R.id.vkPageRatio)
+        vkPagePlay = content.findViewById(R.id.vkPagePlay)
+        vkPageRewind = content.findViewById(R.id.vkPageRewind)
+        vkPageForward = content.findViewById(R.id.vkPageForward)
+        vkPageQuality = content.findViewById(R.id.vkPageQuality)
+        vkPageFullscreen = content.findViewById(R.id.vkPageFullscreen)
+        vkPageElapsed = content.findViewById(R.id.vkPageElapsed)
+        vkPageRemaining = content.findViewById(R.id.vkPageRemaining)
+        vkPageProgress = content.findViewById(R.id.vkPageProgress)
 
         controlPlay = content.findViewById(R.id.controlPlay)
         controlRewind = content.findViewById(R.id.controlRewind)
@@ -575,6 +614,23 @@ class MainFragment : Fragment() {
         }
         barsToggleButton?.setOnClickListener { setBarsStage(1) }
         barsRestoreButton?.setOnClickListener { setBarsStage(0) }
+
+        vkPagePlay?.setOnClickListener { sendVideo("play-pause") }
+        vkPageRewind?.setOnClickListener { sendVideoValue("rewind", 15f) }
+        vkPageForward?.setOnClickListener { sendVideoValue("forward", 15f) }
+        vkPageQuality?.setOnClickListener { sendVideo("vk_quality") }
+        vkPageFullscreen?.setOnClickListener {
+            sendVideo("vk_fs_prepare")
+            view?.postDelayed({ dispatchNativeTap(80f, 80f) }, 140L)
+        }
+        vkPageRatio?.setOnClickListener {
+            vkPageRatioIndex = (vkPageRatioIndex + 1) % vkRatios.size
+            vkPageRatio?.text = vkRatios[vkPageRatioIndex]
+            sendVideoValue("vk_ratio", vkPageRatioIndex.toFloat())
+        }
+        vkPageProgress?.onSeek = { frac, up ->
+            if (up) sendVideoValue("seek_frac", frac.toFloat())
+        }
 
         controlPlay?.setOnClickListener { traceTap("controlPlay"); sendVideo("play-pause") }
         controlRewind?.setOnClickListener { SLog.d(TAG, "tap rewind"); sendVideo("rewind") }
@@ -898,6 +954,100 @@ class MainFragment : Fragment() {
         revealControls(playing)
     }
 
+    private fun isVkVideoUrl(url: String): Boolean {
+        val u = url.lowercase()
+        return u.contains("vkvideo.ru/video-") || u.contains("vk.com/video-")
+    }
+
+    private fun updateVkPageOverlayVisibility() {
+        val o = vkPageOverlay ?: return
+        val show = !isPageFullscreen && !isLandscape &&
+            isVkVideoUrl(viewModel.getActiveTab()?.url.orEmpty())
+        if (!show) {
+            o.visibility = View.GONE
+            o.alpha = 1f
+            return
+        }
+        if (o.visibility != View.VISIBLE) {
+            o.visibility = View.VISIBLE
+            o.alpha = 0f
+            vkPageBackdrop?.alpha = 0f
+            o.postDelayed({ captureVkPageBackdrop() }, 80L)
+        }
+    }
+
+    private fun captureVkPageBackdrop() {
+        val o = vkPageOverlay ?: return
+        val bd = vkPageBackdrop ?: return
+        val act = activity ?: return
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) { o.alpha = 1f; return }
+        if (o.visibility != View.VISIBLE || o.width <= 0 || o.height <= 0) { o.alpha = 1f; return }
+        val loc = IntArray(2)
+        o.getLocationInWindow(loc)
+        val bmp = try {
+            Bitmap.createBitmap(o.width, o.height, Bitmap.Config.ARGB_8888)
+        } catch (e: Throwable) { o.alpha = 1f; return }
+        try {
+            bd.alpha = 0f
+            o.alpha = 0f
+            PixelCopy.request(
+                act.window,
+                Rect(loc[0], loc[1], loc[0] + o.width, loc[1] + o.height),
+                bmp,
+                { result ->
+                    if (result == PixelCopy.SUCCESS && o.visibility == View.VISIBLE) {
+                        bd.setImageBitmap(bmp)
+                        bd.alpha = 0.68f
+                        bd.setRenderEffect(RenderEffect.createBlurEffect(30f, 30f, Shader.TileMode.CLAMP))
+                    }
+                    o.alpha = 1f
+                },
+                Handler(Looper.getMainLooper())
+            )
+        } catch (e: Throwable) { o.alpha = 1f }
+    }
+
+    /**
+     * Настоящий touch в GeckoView: нужен только для входа в fullscreen по
+     * нативному button. Браузер разрешает requestFullscreen лишь из
+     * короткого user gesture; message из расширения таким не является.
+     * Палец попадает в tiny transparent trigger на странице.
+     */
+    private fun dispatchNativeTap(x: Float, y: Float) {
+        val gv = geckoView ?: return
+        val now = SystemClock.uptimeMillis()
+        val down = MotionEvent.obtain(now, now, MotionEvent.ACTION_DOWN, x, y, 0)
+        val up = MotionEvent.obtain(now, now + 30, MotionEvent.ACTION_UP, x, y, 0)
+        try {
+            gv.dispatchTouchEvent(down)
+            gv.dispatchTouchEvent(up)
+        } catch (e: Throwable) {
+        } finally {
+            down.recycle()
+            up.recycle()
+        }
+    }
+
+    private fun updateVkPageOverlayState(duration: Double, position: Double, paused: Boolean?, ratio: String) {
+        val dur = if (duration.isFinite() && duration > 0.0) duration else 0.0
+        val pos = if (dur > 0.0) position.coerceIn(0.0, dur) else 0.0
+        vkPageElapsed?.text = TimeFormat.format(pos)
+        vkPageRemaining?.text = if (dur > 0.0) "-" + TimeFormat.format(dur - pos) else "-0:00"
+        vkPageProgress?.progress = if (dur > 0.0) (pos / dur).coerceIn(0.0, 1.0) else 0.0
+        if (paused != null) {
+            vkPagePlay?.setImageResource(
+                if (paused) R.drawable.ic_play_arrow_24px else R.drawable.ic_pause_24px
+            )
+        }
+        if (ratio.isNotBlank()) {
+            val idx = vkRatios.indexOf(ratio)
+            if (idx >= 0) {
+                vkPageRatioIndex = idx
+                vkPageRatio?.text = vkRatios[idx]
+            }
+        }
+    }
+
     private fun updateSeekTimes(duration: Double, position: Double) {
         val dur = if (duration.isFinite() && duration > 0.0) duration else 0.0
         val pos = if (dur > 0.0) position.coerceIn(0.0, dur) else 0.0
@@ -1135,6 +1285,13 @@ class MainFragment : Fragment() {
             sendVideo("cover_on")
         }
         val position = json.optDouble("position", 0.0)
+        updateVkPageOverlayState(
+            duration,
+            position,
+            if (json.has("paused")) json.optBoolean("paused") else null,
+            json.optString("ratio", "")
+        )
+        updateVkPageOverlayVisibility()
         sv.duration = if (duration.isFinite()) duration else 0.0
         if (position.isFinite()) sv.onPlayerPosition(position)
         // Вертикальная полоска обновляется на КАЖДОМ пакете состояния,
@@ -1302,6 +1459,7 @@ class MainFragment : Fragment() {
         fsEnteredAt = if (fs) System.currentTimeMillis() else 0L
         onFullscreenChanged(fs)
         applyBars()
+        updateVkPageOverlayVisibility()
         if (fs) applyOverlayLayout() else renderOverlays()
         view?.post { pulseGeckoResize() }
     }
@@ -1936,6 +2094,7 @@ class MainFragment : Fragment() {
         refreshFavorites()
         if (!isPageFullscreen) sendVideo("show_player_ui")
         updateBack()
+        updateVkPageOverlayVisibility()
     }
 
     private fun installBack() {
@@ -2249,6 +2408,7 @@ class MainFragment : Fragment() {
         if (urlInput?.hasFocus() != true) urlInput?.setText(url)
         refreshFavorites()
         refreshPinned()
+        updateVkPageOverlayVisibility()
     }
 
     /** В фулскрин-ландскейпе новые вкладки открываем уже в портрете. */

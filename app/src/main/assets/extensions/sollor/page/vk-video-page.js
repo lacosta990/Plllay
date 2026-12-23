@@ -487,10 +487,7 @@
         hideVkNativeChrome();
         removeRecommendations();
         scanShadowStyles();
-        if (!controls) createControls();
-        bindVideo();
-        updateControls();
-        updateControlsVisibility();
+        getVideo();
     }
     function schedule() {
         if (pending) return;
@@ -507,13 +504,10 @@
         hideVkNativeChrome();
         removeRecommendations();
         scanShadowStyles();
-        createControls();
+        getVideo();
         if (!observer) {
             observer = new MutationObserver(schedule);
             try { observer.observe(document.body || document.documentElement, { childList: true, subtree: true }); } catch (e) {}
-        }
-        if (!uiTimer) {
-            uiTimer = setInterval(function () { if (active) { bindVideo(); updateControls(); } }, 500);
         }
         if (!reapplyTimer) {
             reapplyTimer = setInterval(function () { if (active) schedule(); }, 1500);
@@ -538,6 +532,17 @@
     function onUrl() {
         if (isVideoPage()) activate(); else deactivate();
     }
+
+    document.addEventListener('plllay-vk-ui-command', function (e) {
+        const d = e.detail || {};
+        if (d.action === 'vk_quality') {
+            openNativeMenu('settings-btn', 0);
+        } else if (d.action === 'vk_ratio') {
+            const idx = Number(d.value);
+            const r = RATIOS[idx] || RATIOS[0];
+            applyRatio(r.id);
+        }
+    });
 
     let chromeOpen = false;
     let chromeTimer = null;
@@ -578,7 +583,5 @@
         onUrl();
     }, 800);
     window.addEventListener('popstate', onUrl);
-    document.addEventListener('fullscreenchange', updateControlsVisibility, true);
-    document.addEventListener('webkitfullscreenchange', updateControlsVisibility, true);
     onUrl();
 })();

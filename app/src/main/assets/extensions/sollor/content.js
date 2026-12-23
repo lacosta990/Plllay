@@ -12,6 +12,7 @@ const VIDEO_ACTIONS = {
     'rate_hold_end': 'rate_hold_end',
     'mute': 'mute',
     'fullscreen': 'fullscreen',
+    'vk_fs_prepare': 'vk_fs_prepare',
     'cover_on': 'cover_on',
     'hide_player_ui': 'hide_player_ui',
     'show_player_ui': 'show_player_ui',
@@ -29,7 +30,7 @@ const VIDEO_ACTIONS = {
     'scrub_end': 'scrub_end'
 };
 
-const SOLLOR_VER = '12.51';
+const SOLLOR_VER = '12.52';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
@@ -169,6 +170,13 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.type === 'SOLLOR_VIDEO') {
+        if (message.action === 'vk_quality' || message.action === 'vk_ratio') {
+            document.dispatchEvent(new CustomEvent('plllay-vk-ui-command', {
+                detail: { action: message.action, value: message.value }
+            }));
+            sendResponse({ ok: true });
+            return true;
+        }
         const action = VIDEO_ACTIONS[message.action];
         if (!action) {
             log('НЕИЗВЕСТНОЕ действие: ' + message.action);
