@@ -184,7 +184,9 @@ class MainActivity : AppCompatActivity() {
                 "prefs:\n" +
                 "  dom.screenorientation.allow-lock: true\n" +
                 "  media.videocontrols.enabled: false\n" +
-                "  media.videocontrols.always.enabled: false\n"
+                "  media.videocontrols.always.enabled: false\n" +
+                "  media.autoplay.default: 0\n" +
+                "  media.autoplay.blocking_policy: 0\n"
             )
         }
         val settingsBuilder = GeckoRuntimeSettings.Builder()

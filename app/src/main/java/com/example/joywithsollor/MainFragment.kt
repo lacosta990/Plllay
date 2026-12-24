@@ -1837,7 +1837,6 @@ class MainFragment : Fragment() {
             setBottomMargin(barsToggleButton, if (land) dp(8) else 0)
             reloadButton?.visibility = if (land) View.GONE else View.VISIBLE
             localFilesButton?.visibility = View.GONE
-            pinButton?.visibility = View.GONE
             navSpacer?.let { sp ->
                 val lp = sp.layoutParams as? LinearLayout.LayoutParams
                 if (lp != null) {
@@ -2311,6 +2310,20 @@ class MainFragment : Fragment() {
     }
 
     private fun attachDelegates(session: GeckoSession, tabId: Long) {
+        session.permissionDelegate = object : GeckoSession.PermissionDelegate {
+            override fun onContentPermissionRequest(
+                session: GeckoSession,
+                perm: GeckoSession.PermissionDelegate.ContentPermission
+            ): GeckoResult<Int> {
+                return when (perm.permission) {
+                    GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_AUDIBLE,
+                    GeckoSession.PermissionDelegate.PERMISSION_AUTOPLAY_INAUDIBLE ->
+                        GeckoResult.fromValue(GeckoSession.PermissionDelegate.ContentPermission.VALUE_ALLOW)
+                    else -> super.onContentPermissionRequest(session, perm)
+                        ?: GeckoResult.fromValue(GeckoSession.PermissionDelegate.ContentPermission.VALUE_PROMPT)
+                }
+            }
+        }
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
             override fun onPageStart(s: GeckoSession, url: String) {
                 SLog.d(TAG, "PAGE_START tab=" + tabId + " url=" + url)
