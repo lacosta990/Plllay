@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.57';
+window.__sollorLoaded = '12.58';
 
 
 // ============================================================
@@ -66,11 +66,37 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
     try {
       const d = e && e.detail;
       if (Array.isArray(d)) {
-        window.__plllayVkTimecodes = d.map(function (x) { return Number(x); });
+        window.__plllayVkTimecodes = normTimecodeList(d);
       }
     } catch (err) {}
   });
 
+  function normTimecode(x) {
+    if (x === null || x === undefined) return null;
+    if (typeof x === 'number' || typeof x === 'string') {
+      const n = Number(x);
+      return isFinite(n) ? { time: n, text: '' } : null;
+    }
+    if (typeof x === 'object') {
+      const n = Number(x.time != null ? x.time : (x.t != null ? x.t : x.seconds));
+      if (!isFinite(n)) return null;
+      return { time: n, text: String(x.text != null ? x.text : (x.label != null ? x.label : '')) };
+    }
+    return null;
+  }
+  function normTimecodeList(arr) {
+    const out = [];
+    const seen = {};
+    if (!Array.isArray(arr)) return out;
+    arr.forEach(function (x) {
+      const n = normTimecode(x);
+      if (!n || seen[n.time]) return;
+      seen[n.time] = true;
+      out.push(n);
+    });
+    out.sort(function (a, b) { return a.time - b.time; });
+    return out;
+  }
   function parseVkTime(t) {
     try {
       const m = String(t || '').match(/^(?:(\d+)h)?(?:(\d+)m)?(?:(\d+)s)?$/);
@@ -84,71 +110,51 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
       const attr = document.documentElement.getAttribute('data-plllay-vk-timecodes');
       if (attr) {
         const parsed = JSON.parse(attr);
-        if (Array.isArray(parsed)) {
-          window.__plllayVkTimecodes = parsed.map(function (x) { return Number(x); });
-        }
+        if (Array.isArray(parsed)) window.__plllayVkTimecodes = normTimecodeList(parsed);
       }
     } catch (e) {}
-    const injected = window.__plllayVkTimecodes;
-    if (Array.isArray(injected) && injected.length) {
-      const seen = {};
-      const out = [];
-      injected.forEach(function (x) {
-        const n = Number(x);
-        if (!isFinite(n) || seen[n]) return;
-        seen[n] = true;
-        out.push(n);
-      });
-      out.sort(function (a, b) { return a - b; });
-      return out;
-    }
+    const injected = normTimecodeList(window.__plllayVkTimecodes);
+    if (injected.length) return injected;
     const now = Date.now();
     if (vkTcUrl === location.pathname && now - vkTcAt < 1500) return vkTcList;
     const map = {};
+    function put(sec, label) {
+      if (sec === null || !isFinite(sec)) return;
+      const text = String(label || '').replace(/\s+/g, ' ').trim();
+      if (!map[sec] || (!map[sec].text && text)) map[sec] = { time: sec, text: text };
+    }
     try {
       document.querySelectorAll('a[href*="?t="], a[href*="&t="]').forEach(function (a) {
         const href = a.getAttribute('href') || '';
         const m = href.match(/[?&]t=([^&#]+)/);
         if (!m) return;
         const sec = parseVkTime(decodeURIComponent(m[1]));
-        if (sec === null || map[sec]) return;
-        map[sec] = true;
+        if (sec === null) return;
+        let label = (a.textContent || '').trim();
+        if (a.nextSibling && a.nextSibling.nodeType === 3) label += ' ' + a.nextSibling.nodeValue;
+        put(sec, label);
       });
-      // VK description хранит таймкоды обычным текстом "00:00 ..." (до открытия
-      // родного окна описания они ещё не <a>). Разбираем скрытый description.
       const desc = document.querySelector('[data-testid="video_page_description"]') ||
         document.querySelector('[class*="video_page_description" i]');
       const text = desc ? (desc.innerText || desc.textContent || '') : '';
       if (text) {
-        const re = /(?:^|[\r\n])[^\d\r\n]{0,4}(\d{1,2}):(\d{2})(?::(\d{2}))?(?=\s)/g;
-        let m;
-        while ((m = re.exec(text)) !== null) {
+        const lines = text.split(/\r?\n/);
+        for (let i = 0; i < lines.length; i++) {
+          const m = lines[i].match(/^\s*[^\d\s]{0,4}\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s+(.*)$/);
+          if (!m) continue;
           const sec = m[3] !== undefined
             ? (parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseInt(m[3], 10))
             : (parseInt(m[1], 10) * 60 + parseInt(m[2], 10));
-          if (!map[sec]) map[sec] = true;
+          put(sec, m[4]);
         }
       }
     } catch (e) {}
-    vkTcList = Object.keys(map).map(function (x) { return Number(x); }).sort(function (a, b) { return a - b; });
+    vkTcList = Object.keys(map).map(function (k) { return map[k]; })
+      .sort(function (a, b) { return a.time - b.time; });
     vkTcUrl = location.pathname;
     vkTcAt = now;
     return vkTcList;
   }
-
-  const clamp = (v, min, max) => Math.max(min, Math.min(max, v));
-  const formatTime = (t) => {
-    if (!t || Number.isNaN(t) || t < 0) return '0:00';
-    const m = Math.floor(t / 60);
-    const s = Math.floor(t % 60);
-    return `${m}:${String(s).padStart(2, '0')}`;
-  };
-
-  // ===== ВИЗУАЛЬНЫЙ ЛОГ =====
-  let toastEl = null;
-  // ===== CSS =====
-
-  // Кнопка play самого плеера VK дублирует нашу — скрываем всегда.
 
   function deepQuery(sel, root) {
     const out = [];

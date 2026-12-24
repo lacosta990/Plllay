@@ -122,22 +122,35 @@ function vkFindDescription(obj) {
     return '';
 }
 
+function vkDecodeEntities(s) {
+    return String(s || '')
+        .replace(/&nbsp;/gi, ' ')
+        .replace(/&quot;/gi, '"')
+        .replace(/&#39;|&apos;/gi, "'")
+        .replace(/&lt;/gi, '<')
+        .replace(/&gt;/gi, '>')
+        .replace(/&amp;/gi, '&')
+        .replace(/&#(\d+);/g, function (_, n) { return String.fromCharCode(parseInt(n, 10)); });
+}
+
 function vkParseTimecodes(html) {
     const map = {};
     if (!html) return [];
-    const text = String(html)
+    const text = vkDecodeEntities(String(html)
         .replace(/<br\s*\/?>/gi, '\n')
-        .replace(/<[^>]+>/g, '')
-        .replace(/&nbsp;/gi, ' ');
-    const re = /(?:^|[\r\n])[^\d\r\n]{0,4}(\d{1,2}):(\d{2})(?::(\d{2}))?(?=\s)/g;
-    let m;
-    while ((m = re.exec(text)) !== null) {
+        .replace(/<[^>]+>/g, ''));
+    const lines = text.split(/\r?\n/);
+    for (let i = 0; i < lines.length; i++) {
+        const m = lines[i].match(/^\s*[^\d\s]{0,4}\s*(\d{1,2}):(\d{2})(?::(\d{2}))?\s+(.*)$/);
+        if (!m) continue;
         const sec = m[3] !== undefined
             ? (parseInt(m[1], 10) * 3600 + parseInt(m[2], 10) * 60 + parseInt(m[3], 10))
             : (parseInt(m[1], 10) * 60 + parseInt(m[2], 10));
-        if (!map[sec]) map[sec] = true;
+        const label = String(m[4] || '').replace(/\s+/g, ' ').trim();
+        if (!map[sec] || (!map[sec].text && label)) map[sec] = { time: sec, text: label };
     }
-    return Object.keys(map).map(Number).sort((a, b) => a - b);
+    return Object.keys(map).map(function (k) { return map[k]; })
+        .sort(function (a, b) { return a.time - b.time; });
 }
 
 async function vkFetchTimecodes(videoId) {

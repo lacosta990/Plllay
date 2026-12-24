@@ -72,8 +72,9 @@ class MainFragment : Fragment() {
     private var barsRestoreButton: ImageButton? = null
     private var scrubModeButton: ImageButton? = null
     private var playPanelOverlay: View? = null
-    private var playPanelTimecodes: ImageButton? = null
-    private var playPanelNextTc: ImageButton? = null
+    private var playPanelTimecodeField: View? = null
+    private var playPanelTimecodeName: TextView? = null
+    private var playPanelNextTc: TextView? = null
     private var playPanelMute: ImageButton? = null
     private var playPanelRatio: TextView? = null
     private var playPanelPlay: ImageButton? = null
@@ -86,6 +87,7 @@ class MainFragment : Fragment() {
     private var playPanelProgress: SeekBarView? = null
     private var playPanelRatioIndex = 0
     private var playPanelTcSec: List<Double> = emptyList()
+    private var playPanelTcTexts: List<String> = emptyList()
     private var playPanelDur: Double = 0.0
     private var playPanelPos: Double = 0.0
     private val playPanelRatios = listOf("16:9", "4:3", "5:4")
@@ -422,7 +424,8 @@ class MainFragment : Fragment() {
         scrubModeButton = content.findViewById(R.id.scrubModeButton)
 
         playPanelOverlay = content.findViewById(R.id.playPanelOverlay)
-        playPanelTimecodes = content.findViewById(R.id.playPanelTimecodes)
+        playPanelTimecodeField = content.findViewById(R.id.playPanelTimecodeField)
+        playPanelTimecodeName = content.findViewById(R.id.playPanelTimecodeName)
         playPanelNextTc = content.findViewById(R.id.playPanelNextTc)
         playPanelMute = content.findViewById(R.id.playPanelMute)
         playPanelRatio = content.findViewById(R.id.playPanelRatio)
@@ -648,7 +651,8 @@ class MainFragment : Fragment() {
             sendVideo("vk_fs_prepare")
             view?.postDelayed({ dispatchNativeTap(80f, 80f) }, 140L)
         }
-        playPanelTimecodes?.setOnClickListener { sendVideo("vk_timecodes") }
+        playPanelTimecodeField?.setOnClickListener { sendVideo("vk_timecodes") }
+        playPanelNextTc?.text = if (isRussianLocale()) "Далее" else "Next"
         playPanelMute?.setOnClickListener { sendVideo("mute") }
         playPanelNextTc?.setOnClickListener {
             val dur = playPanelDur
@@ -1018,7 +1022,7 @@ class MainFragment : Fragment() {
             return
         }
         val d = resources.displayMetrics.density
-        val bottom = if (isBarsHidden) (16 + 48 + 8) * d else 16 * d
+        val bottom = if (isBarsHidden) (16 + 48 + 8) * d else 24 * d
         (o.layoutParams as? FrameLayout.LayoutParams)?.let { lp ->
             val target = bottom.toInt()
             if (lp.bottomMargin != target) {
@@ -1053,6 +1057,14 @@ class MainFragment : Fragment() {
         }
     }
 
+    private fun isRussianLocale(): Boolean {
+        return try {
+            val lang = if (Build.VERSION.SDK_INT >= 24)
+                resources.configuration.locales[0].language else resources.configuration.locale.language
+            lang.equals("ru", ignoreCase = true)
+        } catch (e: Throwable) { false }
+    }
+
     private fun updatePlayPanelState(
         duration: Double,
         position: Double,
@@ -1072,21 +1084,43 @@ class MainFragment : Fragment() {
         playPanelProgress?.buffered = if (dur > 0.0) buffered.coerceIn(0.0, 1.0) else 0.0
         val marks = ArrayList<Float>()
         val tcs = ArrayList<Double>()
+        val tct = ArrayList<String>()
         if (dur > 0.0 && timecodes != null) {
             for (i in 0 until timecodes.length()) {
-                val sec = timecodes.optDouble(i, -1.0)
+                val item = timecodes.opt(i)
+                val sec = if (item is org.json.JSONObject) {
+                    item.optDouble("time", -1.0)
+                } else {
+                    timecodes.optDouble(i, -1.0)
+                }
+                val label = if (item is org.json.JSONObject) item.optString("text", "") else ""
                 if (sec >= 0.0 && sec <= dur) {
                     tcs.add(sec)
+                    tct.add(label)
                     marks.add((sec / dur).toFloat().coerceIn(0f, 1f))
                 }
             }
         }
         playPanelTcSec = tcs
+        playPanelTcTexts = tct
         playPanelProgress?.markers = marks
-        playPanelTimecodes?.let { btn ->
-            val enabled = marks.isNotEmpty()
-            btn.isEnabled = enabled
-            btn.alpha = if (enabled) 1f else 0.35f
+        val tcPlaceholder = if (isRussianLocale()) "Таймкоды" else "Timecodes"
+        var currentTcName = ""
+        for (i in tcs.indices) {
+            if (tcs[i] <= pos + 0.5 && tct.getOrElse(i) { "" }.isNotBlank()) currentTcName = tct[i]
+        }
+        if (currentTcName.isBlank() && tcs.isNotEmpty()) {
+            currentTcName = tct.firstOrNull { it.isNotBlank() } ?: ""
+        }
+        playPanelTimecodeName?.text = if (tcs.isNotEmpty()) {
+            currentTcName.ifBlank { tcPlaceholder }
+        } else {
+            tcPlaceholder
+        }
+        playPanelTimecodeField?.let { field ->
+            val enabled = tcs.isNotEmpty()
+            field.isEnabled = enabled
+            field.alpha = if (enabled) 1f else 0.35f
         }
         playPanelNextTc?.let { btn ->
             val hasNext = dur > 0.0 && tcs.any { it > pos + 0.5 }
