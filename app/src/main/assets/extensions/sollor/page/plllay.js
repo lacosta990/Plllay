@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.58';
+window.__sollorLoaded = '12.59';
 
 
 // ============================================================
@@ -2207,7 +2207,6 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
       for (let i = 0; i < all.length; i++) {
         const v = all[i];
         if (!v || v === main || !v.isConnected) continue;
-        if (v.paused) continue;
         const dur = Number(v.duration);
         if (!isFinite(dur) || dur <= 0) continue;
         if (v.currentTime < dur - 0.15) {

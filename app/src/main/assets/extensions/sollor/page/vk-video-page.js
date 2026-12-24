@@ -28,7 +28,12 @@
         '[data-testid="player-overlay-container"]',
         '[class*="PlaylistSnackbar__snackbarWrapper"]',
         '[data-testid="playlist_modal_snackbar"]',
-        '.vkuiSeparator__in'
+        '.vkuiSeparator__in',
+        '.playButton',
+        '.playButtonBackground',
+        '[class*="playButtonBackground" i]',
+        '[data-testid="unstarted-thumb"]',
+        '[class*="unstarted" i]'
     ];
     const REVEAL_BARS = [
         '.vkuiPanelHeader__host',
@@ -56,7 +61,20 @@
         '.overlay-container',
         '[data-testid="player_controls"]',
         '[class*="PlayerOverlayContainer"]',
-        '[data-testid="player-overlay-container"]'
+        '[data-testid="player-overlay-container"]',
+        '[data-testid="ad-container"]',
+        '.ads-container',
+        '.rb-adman-ad-actions',
+        '[data-testid="play-btn"]',
+        '[data-testid="btn-prev"]',
+        '[data-testid="btn-next"]',
+        '[data-testid="autoplay-next-toggle"]',
+        '[data-testid="qoe-btn"]',
+        '.playButton',
+        '.playButtonBackground',
+        '[class*="playButtonBackground" i]',
+        '[data-testid="unstarted-thumb"]',
+        '[class*="unstarted" i]'
     ];
     const STYLE_ID = 'plllay-vk-page-style';
     const SHADOW_STYLE_ID = 'plllay-vk-shadow-style';
@@ -247,13 +265,31 @@
         return SHADOW_HIDE.join(',\n') + ' { display:none !important; visibility:hidden !important; pointer-events:none !important; }';
     }
 
-    function scanShadowStyles() {
+    function vkShadowRoots() {
+        const out = [];
+        const seen = new Set();
+        const addHost = function (h) {
+            if (!h || seen.has(h)) return;
+            seen.add(h);
+            const sr = h.shadowRoot;
+            if (sr) out.push(sr);
+        };
         const c = getPlayer();
-        if (!c) return;
-        const list = [c, ...c.querySelectorAll('*')];
-        for (let i = 0; i < list.length; i++) {
-            const sr = list[i].shadowRoot;
-            if (!sr || sr.getElementById(SHADOW_STYLE_ID)) continue;
+        if (c) {
+            const list = [c, ...c.querySelectorAll('*')];
+            for (let i = 0; i < list.length; i++) addHost(list[i]);
+        }
+        try {
+            document.querySelectorAll('.shadow-root-container').forEach(addHost);
+        } catch (e) {}
+        return out;
+    }
+
+    function scanShadowStyles() {
+        const roots = vkShadowRoots();
+        for (let i = 0; i < roots.length; i++) {
+            const sr = roots[i];
+            if (sr.getElementById(SHADOW_STYLE_ID)) continue;
             try {
                 const st = document.createElement('style');
                 st.id = SHADOW_STYLE_ID;
@@ -280,13 +316,8 @@
 
     function hideVkNativeChrome() {
         hideInline(document, HIDE);
-        const c = getPlayer();
-        if (!c) return;
-        const all = [c, ...c.querySelectorAll('*')];
-        for (let i = 0; i < all.length; i++) {
-            const sr = all[i].shadowRoot;
-            if (sr) hideInline(sr, SHADOW_HIDE);
-        }
+        const roots = vkShadowRoots();
+        for (let i = 0; i < roots.length; i++) hideInline(roots[i], SHADOW_HIDE);
     }
 
     function removeRecommendations() {
