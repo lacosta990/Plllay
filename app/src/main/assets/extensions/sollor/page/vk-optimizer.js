@@ -128,6 +128,25 @@
         } catch (e) {}
     }
 
+    function hidePremiumPromo() {
+        try {
+            const all = Array.prototype.slice.call(document.querySelectorAll('*'));
+            let target = null;
+            for (let i = 0; i < all.length; i++) {
+                const el = all[i];
+                const text = String(el.innerText || '').replace(/\u00a0/g, ' ');
+                if (!/No ads with\s+VK\s+Video\s+Premium/i.test(text)) continue;
+                // Do not hide the page container: it also contains the video
+                // title/actions. The promo is a small flex row inside it.
+                if (text.length > 300) continue;
+                if (!target || text.length > String(target.innerText || '').length) target = el;
+            }
+            if (!target) return;
+            target.style.setProperty('display', 'none', 'important');
+            target.style.setProperty('visibility', 'hidden', 'important');
+        } catch (e) {}
+    }
+
     function hideText(text) {
         try {
             if (!document.body) return;
@@ -153,6 +172,7 @@
     function apply() {
         // Open in app и VK-промо убираем на всём VK.
         addStyleById('plllay-vk-app-style', GLOBAL_JUNK_CSS);
+        hidePremiumPromo();
         hideText();
         if (!isVideoPage()) return;
         // Тяжёлая оптимизация — только на видео.
