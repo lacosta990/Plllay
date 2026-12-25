@@ -130,20 +130,18 @@
 
     function hidePremiumPromo() {
         try {
-            const all = Array.prototype.slice.call(document.querySelectorAll('*'));
-            let target = null;
-            for (let i = 0; i < all.length; i++) {
-                const el = all[i];
+            // The promo is a small vkui padding row. Never hide its page/
+            // video container: media can keep playing audio inside a hidden
+            // ancestor, leaving a white page with sound.
+            const rows = document.querySelectorAll('[class*="vkui-padding-inline"]');
+            for (let i = 0; i < rows.length; i++) {
+                const el = rows[i];
                 const text = String(el.innerText || '').replace(/\u00a0/g, ' ');
-                if (!/No ads with\s+VK\s+Video\s+Premium/i.test(text)) continue;
-                // Do not hide the page container: it also contains the video
-                // title/actions. The promo is a small flex row inside it.
-                if (text.length > 300) continue;
-                if (!target || text.length > String(target.innerText || '').length) target = el;
+                if (text.length <= 160 && /No ads with\s+VK\s+Video\s+Premium/i.test(text)) {
+                    el.style.setProperty('display', 'none', 'important');
+                    el.style.setProperty('visibility', 'hidden', 'important');
+                }
             }
-            if (!target) return;
-            target.style.setProperty('display', 'none', 'important');
-            target.style.setProperty('visibility', 'hidden', 'important');
         } catch (e) {}
     }
 
