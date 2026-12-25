@@ -130,14 +130,25 @@
 
     function hidePremiumPromo() {
         try {
-            // The promo is a small vkui padding row. Never hide its page/
-            // video container: media can keep playing audio inside a hidden
-            // ancestor, leaving a white page with sound.
-            const rows = document.querySelectorAll('[class*="vkui-padding-inline"]');
+            // VK ships the same promo with two different generated class
+            // spellings. Hide only the small row, never the page/video card.
+            const rows = document.querySelectorAll(
+                '[class*="vkui-padding-inline"], [class*="paddingInline"]'
+            );
             for (let i = 0; i < rows.length; i++) {
                 const el = rows[i];
                 const text = String(el.innerText || '').replace(/\u00a0/g, ' ');
                 if (text.length <= 160 && /No ads with\s+VK\s+Video\s+Premium/i.test(text)) {
+                    el.style.setProperty('display', 'none', 'important');
+                    el.style.setProperty('visibility', 'hidden', 'important');
+                }
+            }
+            // Bottom "Open in app" promo bar.
+            const bars = document.querySelectorAll('[class*="marginBlockEnd"], [class*="AppPromo"], [class*="OpenInApp"]');
+            for (let i = 0; i < bars.length; i++) {
+                const el = bars[i];
+                const text = String(el.innerText || '').replace(/\u00a0/g, ' ');
+                if (text.length <= 120 && /Open\s*in\s*app\s*Close/i.test(text)) {
                     el.style.setProperty('display', 'none', 'important');
                     el.style.setProperty('visibility', 'hidden', 'important');
                 }

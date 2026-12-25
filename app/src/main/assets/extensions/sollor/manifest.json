@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "Sollor Player",
-  "version": "12.62",
+  "version": "12.63",
   "description": "Inject custom player controls",
   "applications": {
     "gecko": {
