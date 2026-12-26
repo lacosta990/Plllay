@@ -128,6 +128,61 @@
         } catch (e) {}
     }
 
+    function hidePremiumPaywall() {
+        try {
+            const closers = ['[aria-label="Закрыть"]', '[aria-label="Close"]', '[data-testid*="close" i]', '[data-testid*="Close" i]'];
+            function closeAndHide(dialog) {
+                let attempted = false;
+                for (let c = 0; c < closers.length && !attempted; c++) {
+                    const close = dialog.querySelector(closers[c]);
+                    if (close) { attempted = true; try { close.click(); } catch (e) {} }
+                }
+                if (!attempted) {
+                    const buttons = dialog.querySelectorAll('button, [role="button"]');
+                    for (let b = 0; b < buttons.length; b++) {
+                        const txt = String(buttons[b].innerText || '').trim();
+                        if (/^(закрыть|close|×|✕)$/i.test(txt)) { try { buttons[b].click(); } catch (e) {} break; }
+                    }
+                }
+                dialog.style.setProperty('display', 'none', 'important');
+                let p = dialog.parentElement;
+                for (let i = 0; i < 3 && p && p !== document.body; i++, p = p.parentElement) {
+                    const pt = String(p.innerText || '');
+                    if (pt.length > 1200) break;
+                    const cs = getComputedStyle(p);
+                    if (cs.position === 'fixed' || cs.position === 'absolute' ||
+                        /modal|overlay|portal|popup/i.test(String(p.className || ''))) {
+                        p.style.setProperty('display', 'none', 'important');
+                    }
+                }
+            }
+            const candidates = document.querySelectorAll(
+                '[role="dialog"], dialog[open], [aria-modal="true"], [class*="vkuiModal"], [class*="Modal"]'
+            );
+            for (let i = 0; i < candidates.length; i++) {
+                const text = String(candidates[i].innerText || '').replace(/\u00a0/g, ' ');
+                if (/Be Premium,\s*watch videos ad-free|Try 14\s*days free/i.test(text)) {
+                    closeAndHide(candidates[i]);
+                }
+            }
+            // Fallback when the modal has no role/class. Hide only a small
+            // container that contains the paywall title, never the page.
+            if (!document.querySelector('[data-ppl-paywall-hidden]')) {
+                const all = document.querySelectorAll('*');
+                for (let i = 0; i < all.length; i++) {
+                    const el = all[i];
+                    const t = String(el.innerText || '').replace(/\u00a0/g, ' ');
+                    if (!/Be Premium,\s*watch videos ad-free/i.test(t) || t.length > 500) continue;
+                    const r = el.getBoundingClientRect();
+                    if (r.width < 200 || r.height < 80) continue;
+                    closeAndHide(el);
+                    el.setAttribute('data-ppl-paywall-hidden', '1');
+                    break;
+                }
+            }
+        } catch (e) {}
+    }
+
     function hidePremiumPromo() {
         try {
             // VK ships the same promo with two different generated class
@@ -181,6 +236,7 @@
     function apply() {
         // Open in app и VK-промо убираем на всём VK.
         addStyleById('plllay-vk-app-style', GLOBAL_JUNK_CSS);
+        hidePremiumPaywall();
         hidePremiumPromo();
         hideText();
         if (!isVideoPage()) return;

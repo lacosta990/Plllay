@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.64';
+window.__sollorLoaded = '12.65';
 
 
 // ============================================================
@@ -674,15 +674,25 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
                   v.__sollorPrevOriginPrio = v.style.getPropertyPriority('transform-origin') || '';
                   v.__sollorZoomed = true;
                 }
+                // Start from an explicit scale(1), force a layout/style flush,
+                // then animate to 1.5. Without the initial numeric scale the
+                // computed start value is `none`, which animates as a jump.
                 v.style.setProperty('transform-origin', 'center center', 'important');
+                v.style.setProperty('transition', 'none', 'important');
+                v.style.setProperty('scale', '1', 'important');
+                v.style.setProperty('translate', '0% 0%', 'important');
+                v.getBoundingClientRect();
                 v.style.setProperty(
                   'transition',
                   'scale 350ms cubic-bezier(0.22, 1, 0.36, 1), translate 350ms cubic-bezier(0.22, 1, 0.36, 1)',
                   'important'
                 );
                 window.__sollorZoomState = { v: v, tx: 0, ty: 0, scale: zs, pendingStart: true };
-                v.style.setProperty('scale', String(zs), 'important');
-                v.style.setProperty('translate', '0% 0%', 'important');
+                requestAnimationFrame(function () {
+                  if (window.__sollorZoomState && window.__sollorZoomState.v === v) {
+                    v.style.setProperty('scale', String(zs), 'important');
+                  }
+                });
               }
               sLog('zoom -> ' + zs + ' videos=' + all.length);
             } else {
