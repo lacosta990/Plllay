@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.63';
+window.__sollorLoaded = '12.64';
 
 
 // ============================================================
@@ -636,11 +636,16 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
             if (st.pendingStart) {
               st.pendingStart = false;
             } else {
-              // короткий сглаживающий переход: без рывков, но и без отставания
-              st.v.style.transition = 'transform 70ms linear';
+              st.v.style.setProperty('transition', 'translate 70ms linear', 'important');
             }
-            st.v.style.transform =
-              'translate(' + st.tx + '%, ' + st.ty + '%) scale(' + st.scale + ')';
+            // VK pins the element transform with !important, so transform:
+            // scale(...) can compute as none. The individual transform
+            // properties scale/translate are separate and work reliably.
+            st.v.style.setProperty(
+              'translate',
+              st.tx + '% ' + st.ty + '%',
+              'important'
+            );
           } catch (e) {}
           return { ok: true };
         }
@@ -661,14 +666,23 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
               }
               if (v) {
                 if (!v.__sollorZoomed) {
-                  v.__sollorPrevTransform = v.style.transform || '';
-                  v.__sollorPrevOrigin = v.style.transformOrigin || '';
+                  v.__sollorPrevScale = v.style.getPropertyValue('scale');
+                  v.__sollorPrevScalePrio = v.style.getPropertyPriority('scale') || '';
+                  v.__sollorPrevTranslate = v.style.getPropertyValue('translate');
+                  v.__sollorPrevTranslatePrio = v.style.getPropertyPriority('translate') || '';
+                  v.__sollorPrevOrigin = v.style.getPropertyValue('transform-origin');
+                  v.__sollorPrevOriginPrio = v.style.getPropertyPriority('transform-origin') || '';
                   v.__sollorZoomed = true;
                 }
-                v.style.transformOrigin = 'center center';
-                v.style.transition = 'transform 350ms cubic-bezier(0.22, 1, 0.36, 1)';
+                v.style.setProperty('transform-origin', 'center center', 'important');
+                v.style.setProperty(
+                  'transition',
+                  'scale 350ms cubic-bezier(0.22, 1, 0.36, 1), translate 350ms cubic-bezier(0.22, 1, 0.36, 1)',
+                  'important'
+                );
                 window.__sollorZoomState = { v: v, tx: 0, ty: 0, scale: zs, pendingStart: true };
-                v.style.transform = 'translate(0%, 0%) scale(' + zs + ')';
+                v.style.setProperty('scale', String(zs), 'important');
+                v.style.setProperty('translate', '0% 0%', 'important');
               }
               sLog('zoom -> ' + zs + ' videos=' + all.length);
             } else {
@@ -676,9 +690,23 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
               for (let i = 0; i < all.length; i++) {
                 const v = all[i];
                 if (v.__sollorZoomed) {
-                  v.style.transition = 'transform 350ms cubic-bezier(0.22, 1, 0.36, 1)';
-                  v.style.transform = v.__sollorPrevTransform || '';
-                  v.style.transformOrigin = v.__sollorPrevOrigin || '';
+                  v.style.setProperty(
+                    'transition',
+                    'scale 350ms cubic-bezier(0.22, 1, 0.36, 1), translate 350ms cubic-bezier(0.22, 1, 0.36, 1)',
+                    'important'
+                  );
+                  v.style.removeProperty('scale');
+                  if (v.__sollorPrevScale) {
+                    v.style.setProperty('scale', v.__sollorPrevScale, v.__sollorPrevScalePrio || '');
+                  }
+                  v.style.removeProperty('translate');
+                  if (v.__sollorPrevTranslate) {
+                    v.style.setProperty('translate', v.__sollorPrevTranslate, v.__sollorPrevTranslatePrio || '');
+                  }
+                  v.style.removeProperty('transform-origin');
+                  if (v.__sollorPrevOrigin) {
+                    v.style.setProperty('transform-origin', v.__sollorPrevOrigin, v.__sollorPrevOriginPrio || '');
+                  }
                   v.__sollorZoomed = false;
                 }
               }
