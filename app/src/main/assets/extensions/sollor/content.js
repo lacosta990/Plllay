@@ -30,7 +30,7 @@ const VIDEO_ACTIONS = {
     'scrub_end': 'scrub_end'
 };
 
-const SOLLOR_VER = '12.65';
+const SOLLOR_VER = '12.66';
 const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
 const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
 const JS_URLS = [
@@ -170,6 +170,10 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.type === 'SOLLOR_VIDEO') {
+        if (message.action === 'ping') {
+            sendResponse({ ok: true });
+            return true;
+        }
         if (message.action === 'vk_quality' || message.action === 'vk_ratio' || message.action === 'vk_timecodes') {
             document.dispatchEvent(new CustomEvent('plllay-vk-ui-command', {
                 detail: { action: message.action, value: message.value }

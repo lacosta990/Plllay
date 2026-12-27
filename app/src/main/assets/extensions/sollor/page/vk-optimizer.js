@@ -165,21 +165,6 @@
                     closeAndHide(candidates[i]);
                 }
             }
-            // Fallback when the modal has no role/class. Hide only a small
-            // container that contains the paywall title, never the page.
-            if (!document.querySelector('[data-ppl-paywall-hidden]')) {
-                const all = document.querySelectorAll('*');
-                for (let i = 0; i < all.length; i++) {
-                    const el = all[i];
-                    const t = String(el.innerText || '').replace(/\u00a0/g, ' ');
-                    if (!/Be Premium,\s*watch videos ad-free/i.test(t) || t.length > 500) continue;
-                    const r = el.getBoundingClientRect();
-                    if (r.width < 200 || r.height < 80) continue;
-                    closeAndHide(el);
-                    el.setAttribute('data-ppl-paywall-hidden', '1');
-                    break;
-                }
-            }
         } catch (e) {}
     }
 

@@ -172,6 +172,11 @@ class MainFragment : Fragment() {
     private var zoomMoved = false
     private var zoomBaseTx = 0f
     private var crashed: Boolean = false
+    private val pageStartedAt = mutableMapOf<Long, Long>()
+    private var lastProbeTabId: Long = -1L
+    private var lastProbeAt: Long = 0L
+    private var recoveringTabId: Long = -1L
+    private var recoveringAt: Long = 0L
     private var progressOverlay: View? = null
     private var scrubberOverlay: View? = null
     private var fsOverlay: View? = null
@@ -211,6 +216,12 @@ class MainFragment : Fragment() {
         isBarsHidden = savedInstanceState?.getBoolean(KEY_HIDDEN, false) ?: false
         (activity as? MainActivity)?.onVideoError = { msg ->
             SLog.w(TAG, "video: " + msg)   // без системных уведомлений
+            if (msg.contains("Receiving end does not exist") ||
+                msg.contains("Could not establish connection")) {
+                view?.post {
+                    if (isAdded && isResumed) recoverDeadActiveTab()
+                }
+            }
         }
     }
 
@@ -232,6 +243,13 @@ class MainFragment : Fragment() {
         // начальное состояние пина/избранного (после возврата back из табов и т.п.)
         refreshPinned()
         refreshFavorites()
+    }
+
+    override fun onResume() {
+        super.onResume()
+        view?.postDelayed({
+            if (isAdded && isResumed) probeActiveTabIfStale(force = true)
+        }, 900L)
     }
 
     override fun onStop() {
@@ -637,6 +655,7 @@ class MainFragment : Fragment() {
                 }
             } else {
                 boundSession?.reload()
+                probeActiveTabIfStale(force = true)
             }
         }
         barsToggleButton?.setOnClickListener { setBarsStage(1) }
@@ -2223,6 +2242,9 @@ class MainFragment : Fragment() {
         if (!isPageFullscreen) sendVideo("show_player_ui")
         updateBack()
         updatePlayPanelVisibility()
+        view?.postDelayed({
+            if (isAdded && isResumed) probeActiveTabIfStale(force = false)
+        }, 700L)
     }
 
     private fun installBack() {
@@ -2327,6 +2349,7 @@ class MainFragment : Fragment() {
         session.progressDelegate = object : GeckoSession.ProgressDelegate {
             override fun onPageStart(s: GeckoSession, url: String) {
                 SLog.d(TAG, "PAGE_START tab=" + tabId + " url=" + url)
+                pageStartedAt[tabId] = SystemClock.elapsedRealtime()
                 if (isActive(tabId)) {
                     scrubberOverlay?.visibility = View.GONE
                     progressOverlay?.visibility = View.GONE
@@ -2602,6 +2625,40 @@ class MainFragment : Fragment() {
         rateBadge?.hide()
         SLog.d(TAG, "RATE_HOLD end")
         sendVideo("rate_hold_end")
+    }
+
+    /** Проверяет, жив ли content-script активной вкладки; зомби-сессию пересоздаёт. */
+    private fun probeActiveTabIfStale(force: Boolean) {
+        if (!isAdded || !isResumed) return
+        val tab = viewModel.getActiveTab() ?: return
+        if (tab.isLocal) return
+        val startedAt = pageStartedAt[tab.id] ?: return
+        val now = SystemClock.elapsedRealtime()
+        if (!force && now - startedAt < 4000L) return
+        if (lastProbeTabId == tab.id && now - lastProbeAt < 2500L) return
+        lastProbeTabId = tab.id
+        lastProbeAt = now
+        sendVideo("ping")
+    }
+
+    private fun recoverDeadActiveTab() {
+        if (!isAdded || !isResumed) return
+        val act = requireActivity() as? MainActivity ?: return
+        val idx = viewModel.activeIndex.value ?: return
+        val tab = viewModel.getActiveTab() ?: return
+        if (tab.isLocal) return
+        val now = SystemClock.elapsedRealtime()
+        if (recoveringTabId == tab.id && now - recoveringAt < 8000L) return
+        recoveringTabId = tab.id
+        recoveringAt = now
+        pageStartedAt.remove(tab.id)
+        SLog.w(TAG, "TAB_RECOVER id=" + tab.id + " url=" + tab.url)
+        if (viewModel.recreateTab(idx, act.runtime)) {
+            boundSession = null
+            bind(idx, true)
+        } else {
+            recoveringTabId = -1L
+        }
     }
 
     private fun sendVideo(action: String) {
