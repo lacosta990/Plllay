@@ -1,160 +1,248 @@
 # Plllay
 
-**A GeckoView-based Android browser with real video control.**
+**English** · [Русский](README.ru.md)
 
-Plllay is not a thin wrapper around a web view. It ships a native scrubber drawn on a
-Canvas, overlay control bars for fullscreen, and a page-side engine that drives video
-playback — including players that do not like being touched.
+Plllay completely reimagines how you watch video, offering new ways to control the process. Its interface is built around modern mobile screens, human anatomy and psychology.
+
+## Layout
+
+### Fullscreen
 
 <p align="center">
-  <img src="docs/screen-portrait.png" width="30%" alt="Portrait">
-  <img src="docs/screen-fullscreen.png" width="30%" alt="Fullscreen">
-  <img src="docs/screen-landscape.png" width="30%" alt="Landscape">
+  <img src="docs/scrubber-intro-en/images/fullscreen.png" width="100%" alt="Plllay landscape fullscreen with a video playing">
 </p>
 
+On modern screens, Full HD 16:9 video in fullscreen leaves black bars on the sides. We do not leave that space empty: video and browser controls live there. The action you need is always within reach, and the number of taps drops noticeably.
+
+### Switching hands
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/hand-left.png" width="100%" alt="Plllay landscape fullscreen with controls on the left">
+</p>
+
+The controls can be switched to the left hand. This is a permanent setting: it survives a restart. Screen rotation works even when auto-rotate is locked.
+
+### Clear View
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/clearview.png" width="100%" alt="Clearview in landscape fullscreen">
+</p>
+
+Want to immerse yourself in the story and forget about controls? Turn on Clearview. It hides browser panels while video controls stay familiar: they appear on tap and disappear again after 3 seconds.
+
+### Pan & Scan
+
+Everyone should be able to choose how they watch. For widescreen films like Digital IMAX, the black bars can be cropped and the content can fill the screen.
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/pan-scan-off.png" width="100%" alt="Pan & Scan off">
+</p>
+
+<p align="center"><em>Pan &amp; Scan off</em></p>
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/pan-scan-on.png" width="100%" alt="Pan & Scan on">
+</p>
+
+<p align="center"><em>Pan &amp; Scan on</em></p>
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/pan-scan-clearview.png" width="100%" alt="Clearview with Pan & Scan on">
+</p>
+
+<p align="center"><em>Clearview with Pan &amp; Scan on</em></p>
+
+### Zoom
+
+Zoom is a 1.5× digital zoom that activates while you hold the button. Hold — the frame zooms in; drag — move the focus; release — the full frame returns. It is not pinch-to-zoom and not a permanent setting: zoom exists while you hold the button.
+
+Feel like a director: zoom in on a face, a detail, or a moment you do not want to miss. In fullscreen, Zoom is in the control bar; in Clearview, it is in the side panel. In Clearview with hidden panels, zoom starts from the opposite side so your finger has room to move.
+
+Horizontally, the panning area at zoom is intentionally limited.
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/zoom-before.png" width="100%" alt="Before zoom">
+</p>
+
+<p align="center"><em>Before zoom</em></p>
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/zoom-after.png" width="100%" alt="Zoom 1.5×: focus shifted left">
+</p>
+
+<p align="center"><em>Zoom 1.5×: focus shifted left</em></p>
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/zoom-area.png" width="100%" alt="Magnification area">
+</p>
+
+<p align="center"><em>Magnification area</em></p>
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/zoom-bounds.png" width="100%" alt="Drag boundaries">
+</p>
+
+<p align="center"><em>Drag boundaries</em></p>
+
+## Controls
+
+### Scrubber and progress
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/scrubber.png" style="height:300px;width:auto;vertical-align:middle" alt="Scrubber and vertical progress bar">
+  <img src="docs/scrubber-intro-en/images/fullscreen.png" style="height:300px;width:auto;vertical-align:middle" alt="The same scrubber in fullscreen">
+</p>
+
+The scrubber is Plllay's heart. It is not a bar at the bottom but a vertical tape at the edge of the video: it shows not the whole film but a window of seconds around the current position. Playback control stays under your thumb.
+
+The vertical progress bar lives next to it. The scrubber is a time magnifier; the vertical progress shows where you are in the whole video. In normal fullscreen both are always visible.
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/clearview-faded.png" width="49%" alt="Clearview after 3 seconds without interaction: panels dim">
+</p>
+
+<p align="center"><em>Clearview after 3 seconds without interaction.</em></p>
+
+In Clearview the scrubber and vertical progress are not always visible: after 3 seconds without interaction, the scrubber, progress, side panel and mode button dim to 15%. A tap brings the panels back.
+
+### Two modes
+
+By default, playback uses the frame-preview mode — Inertia. Intermediate frames are shown while you move; average speed is x6. This limit is due to the computational power of mobile devices.
+
+For longer scrubbing, switch to the second mode — Jump. The scrubber moves faster, but without intermediate frames. This is convenient for long videos.
+
+The mode button sits at the video edge; in Clearview it shifts under the side panel.
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/mode-default.png" width="26%" alt="Scrubber with the default mode icon">
+  <img src="docs/scrubber-intro-en/images/mode-jump.png" width="26%" alt="Scrubber with the changed mode icon">
+</p>
+
+<p align="center"><em>Left: default icon. Right: changed icon.</em></p>
+
+### Vertical video
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/portrait.png" width="29%" alt="Portrait fullscreen">
+  <img src="docs/scrubber-intro-en/images/clearview-portrait.png" width="29%" alt="Portrait Clearview">
+</p>
+
+<p align="center"><em>Left: portrait fullscreen. Right: portrait Clearview.</em></p>
+
+The scrubber opens a new era for long vertical videos. In portrait fullscreen the tape stays at the edge, and control does not require rotating the phone. Long vertical clips, interviews and lectures become genuinely comfortable to watch and control.
+
+### Rewind buttons
+
+<p>Back <img src="docs/scrubber-intro-en/images/button-replay.png" width="40" style="vertical-align:middle" alt="Back"> — −10 seconds. Forward <img src="docs/scrubber-intro-en/images/button-forward.png" width="40" style="vertical-align:middle" alt="Forward"> — +30 seconds. We more often skip a chunk forward and go back a little.</p>
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/control-normal.png" style="height:300px;width:auto;vertical-align:middle" alt="Scrubber, control bar and vertical progress in the normal state">
+  <img src="docs/scrubber-intro-en/images/control-x2.png" style="height:300px;width:auto;vertical-align:middle" alt="Scrubber, control bar and vertical progress in the x2 state">
+</p>
+
+<p align="center"><em>Left: normal state. Right: x2.</em></p>
+
+### x2
+
+Holding forward enables x2. Release inside the button — speed returns to 1x. Move your finger outside the button and release — x2 stays on. The play button shows an `x2` badge.
+
+Reset: tap the `x2` badge or play. In that moment play does not pause; it returns playback to 1x.
+
+## Play Panel
+
+Play panel is a control panel that appears over the video in normal portrait. It is not a separate player and not tied to one platform: the panel is a layer connected to a service.
+
+In fullscreen it is replaced by the control bar, navigation and scrubber.
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/playpanel.png" width="88%" alt="Play panel: mute, ratio, ±15, play, quality, fullscreen, progress, timecode and Next">
+</p>
+
+<table>
+  <thead>
+    <tr><th>Element</th><th>What it does</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>mute</td><td>sound on/off</td></tr>
+    <tr><td>ratio</td><td>16:9 / 4:3 / 5:4</td></tr>
+    <tr><td>−15 / +15</td><td>rewind and forward</td></tr>
+    <tr><td>play/pause</td><td>play/pause; with x2 — an <code>x2</code> badge</td></tr>
+    <tr><td>quality</td><td>quality switch</td></tr>
+    <tr><td>fullscreen</td><td>enter fullscreen</td></tr>
+    <tr><td>progress</td><td>bar with timecode markers</td></tr>
+    <tr><td>elapsed / remaining</td><td>current and remaining time</td></tr>
+    <tr><td>timecode</td><td>current chapter; tap opens the list</td></tr>
+    <tr><td>Next</td><td>go to the next chapter</td></tr>
+  </tbody>
+</table>
+
+All elements serve a purpose. Nothing extra.
+
+Currently a limited number of services are supported, but the list is growing. The approach is modular: the panel and the service behaviour can be adapted and modified for a specific platform.
+
+This approach makes it possible to modify the services themselves: remove extra elements, switch aspect ratios, add timecodes and custom controls. The panel is not tied to one service.
+
+### Aspect ratios
+
+Aspect ratios switch directly from the panel: 16:9 → 4:3 → 5:4. The frame changes; the panel stays in place.
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/playpanel-ratio-169.png" width="31%" alt="Play panel, 16:9 aspect ratio">
+  <img src="docs/scrubber-intro-en/images/playpanel-ratio-43.png" width="31%" alt="Play panel, 4:3 aspect ratio">
+  <img src="docs/scrubber-intro-en/images/playpanel-ratio-54.png" width="31%" alt="Play panel, 5:4 aspect ratio">
+</p>
+
+<p align="center"><em>One video at 16:9, 4:3 and 5:4.</em></p>
+
+## Local files
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/local.png" width="34%" alt="Local player">
+  <img src="docs/scrubber-intro-en/images/tabs.png" width="34%" alt="Tabs screen with a local tab">
+</p>
+
+<p align="center"><em>Left: local player. Right: tabs screen with a local tab.</em></p>
+
+Local files open in the same screen as tabs: a file becomes a local tab.
+
+The local player has no narrow 48 dp touch strip: the tape works across the full width. Speeds are higher: up to 15× forward and 5× backward; limits are 15/5 seconds. Scrubbing is smooth in both directions — forward and backward.
+
+## Tabs
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/tabs-web.png" width="34%" alt="Tabs screen: web tabs, favorites, local files and extensions">
+  <img src="docs/scrubber-intro-en/images/tabs.png" width="34%" alt="Tabs screen with a local tab">
+</p>
+
+<p align="center"><em>Web tabs and a local tab in one screen.</em></p>
+
+<p align="center">
+  <img src="docs/scrubber-intro-en/images/extensions.png" width="34%" alt="Extensions screen: an installed extension">
+  <img src="docs/scrubber-intro-en/images/extensions-install.png" width="34%" alt="Extensions screen: an available extension">
+</p>
+
+<p align="center"><em>Installed and available extension.</em></p>
+
+Tabs are one screen for the web and local files.
+
+- Favorites sit at the top.
+- The list contains web tabs and local tabs; the active one is marked, the cross closes a tab.
+- At the bottom are local files and extensions; a new tab button sits on the right.
+- A local film opens as a local tab in the same screen.
+
+**Extensions.** The puzzle-piece button opens the extensions screen.
+
+- At the top are refresh catalog and update all.
+- The list contains cards with a name, version and description.
+- Installed extensions can be updated, deleted and toggled; available extensions can be installed.
+- The catalog currently contains uBlock Origin; the list is growing.
+
+The extensions screen shows an installed extension and an available one. An enabled extension works in the browser; a disabled one stays installed.
+
 ---
 
-## Features
+**Web version:** [docs/scrubber-intro-en/index.html](docs/scrubber-intro-en/index.html)
 
-### Native scrubber
-
-A vertical tape with one-second ticks and a marker, drawn on a `Canvas` — no DOM
-elements layered over the player.
-
-- 60 fps: position is interpolated between sparse state updates.
-- One seek per gesture, not a stream: nothing is sent while the finger is moving.
-- Seeks are expressed as a **fraction of duration**, so they never depend on which
-  duration the app or the player reports.
-- Fling inertia with decay: swipe up moves forward, velocity fades, a single final seek.
-- Catch-up window: the marker does not snap back while the player is still seeking —
-  including unbuffered ranges.
-- A timecode pill appears only while interacting.
-- The tape can sit on either edge; a nav-bar button flips it.
-
-### Bars and overlays
-
-| Mode | Bottom area |
-|---|---|
-| Portrait, normal | address bar + navigation |
-| Portrait, fullscreen | control bar + navigation |
-| Landscape, normal | navigation column |
-| Landscape, fullscreen | control column + navigation column |
-| "Hide everything" | video only; bars return via a floating button |
-
-In landscape fullscreen the control bar becomes an overlay above the video: a gradient
-scrim runs from transparent to 50% black, buttons are pinned to the top, and the restore
-button sits exactly where the "hide" button was.
-
-### Video control
-
-- play / pause, ±10 seconds, mute, fullscreen, cover.
-- Icons react instantly: the press is applied optimistically, and the player's
-  confirmation is awaited for up to 1.2 s — no flicker.
-- Cover (`object-fit: cover`) turns on when entering fullscreen or hidden mode, and the
-  previous state is restored on exit.
-- A 4 dp vertical progress indicator lives in its own layer at the right edge of the video.
-
-### Working with real sites
-
-- State is locked to a **single** video element: pages with several `<video>` tags no
-  longer produce jumping positions or flapping flags.
-- Video lookup walks **shadow DOM**, so players inside custom elements are found.
-- If strict matching finds nothing, the largest visible video is used as a fallback, and
-  ownership switches once an element reports a real duration.
-- Three command levels: direct `<video>` calls, synthetic key events, and player APIs
-  (JW Player, video.js, Plyr).
-- Inactive tabs are suspended so they do not decode video in the background.
-
-### Resilience
-
-- A content-process crash triggers an automatic reload.
-- Long-pressing the reload-scripts icon **recreates the tab session** — this recovers
-  tabs that no longer respond to a plain reload.
-- The extension port reconnects when the app returns from the background.
-- Switching tabs asks the page to leave fullscreen first, so UI and player never disagree.
-- Back in fullscreen exits fullscreen before navigating.
-
----
-
-## Architecture
-
-```
-Android app
-  MainActivity   GeckoRuntime, WebExtensionController, extension port
-  MainFragment   layout, bars, overlays, ScrubberView, TabsViewModel
-        ^ JSON over WebExtension.Port
-        v
-Bundled WebExtension (assets)
-  background.js  routes messages by tab and frame
-  content.js     forwards state and commands
-  loader.js      downloads external files and caches them
-        ^ CustomEvent / window API
-        v
-Page (sollor.js served from the server)
-  command engine L1/L2/L3
-  state pump
-```
-
-The app never drives the page directly: it talks to the extension, the extension talks to
-the injected script, and the script talks to the player. That layering is what makes
-players inside shadow DOM or iframes reachable at all.
-
----
-
-## Gestures and buttons
-
-| Action | Result |
-|---|---|
-| Drag along the scrubber strip | seek; the seek is applied when the finger settles |
-| Quick fling | inertia, one seek at the end |
-| Tap outside the strip | passes through to the page; only a 56 dp strip takes touches |
-| Scrubber-side button | moves the tape to the other edge |
-| "Hide everything" | hides bars and enables cover |
-| Long-press "reload scripts" | recreates the tab with the same URL |
-| Back while in fullscreen | leaves fullscreen |
-
----
-
-## Requirements
-
-- Android 7.0 (API 24) or newer
-- arm64-v8a
-- Building: JDK 17, Android SDK 34
-
-## Building
-
-```bash
-git clone git@github.com:lacosta990/PLLLAY.git
-cd PLLLAY
-./gradlew :app:assembleDebug
-```
-
-Release builds are signed with `sollor.keystore`; passwords come from environment
-variables `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`:
-
-```bash
-export KEYSTORE_PASSWORD='…'
-export KEY_ALIAS='sollor'
-export KEY_PASSWORD='…'
-./gradlew :app:assembleRelease
-```
-
-## Versioning
-
-- `versionCode` — an integer that must strictly increase with every release.
-- `versionName` — the version shown to users.
-- The bundled extension has its own version (`assets/extensions/sollor/manifest.json`).
-- The injected `sollor.js` is versioned and served separately; the on-device cache is
-  keyed by its URL.
-
-## Limitations
-
-- Control depends on the page: a closed shadow root or DRM can limit access to the video
-  element.
-- Fullscreen is initiated by the page; the app mirrors that state rather than forcing its own.
-- Some vendor ROMs stop background processes aggressively, so background playback depends
-  on system restrictions.
-
-## License
+**Technical details and build instructions:** [github/plllay.md](github/plllay.md)
 
 Released under the MIT License. See [LICENSE](LICENSE).

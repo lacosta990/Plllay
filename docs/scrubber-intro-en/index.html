@@ -1,0 +1,268 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Plllay — a new way to watch video: Layout, Controls, Play Panel, local files and tabs.">
+  <title>Plllay — a new way to watch video</title>
+  <style>
+    :root {
+      --bg: #0f0f11;
+      --panel: #17171a;
+      --line: #2a2a33;
+      --text: #f4f4f6;
+      --muted: #a8a8b3;
+      --accent: #e2104c;
+    }
+    * { box-sizing: border-box; }
+    html { background: var(--bg); }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+      font-size: 16px;
+      line-height: 1.6;
+      -webkit-font-smoothing: antialiased;
+    }
+    .top {
+      position: sticky;
+      top: 0;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 14px 24px;
+      background: rgba(15, 15, 17, .9);
+      backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+    }
+    .brand { font-weight: 800; letter-spacing: -.02em; }
+    .crumb { color: var(--muted); font-size: 13px; }
+    .readme {
+      margin-left: auto;
+      color: var(--accent);
+      text-decoration: none;
+      font-size: 13px;
+    }
+    .readme:hover { text-decoration: underline; }
+    .content a { color: var(--accent); text-decoration: none; }
+    .content a:hover { text-decoration: underline; }
+    .content { max-width: 940px; margin: 0 auto; padding: 48px 24px 64px; }
+    h1 {
+      margin: 0 0 18px;
+      font-size: clamp(30px, 4vw, 44px);
+      line-height: 1.12;
+      letter-spacing: -.03em;
+    }
+    h2 {
+      margin: 64px 0 18px;
+      padding-top: 28px;
+      border-top: 1px solid var(--line);
+      font-size: clamp(22px, 2.5vw, 30px);
+      line-height: 1.2;
+      letter-spacing: -.02em;
+    }
+    p { margin: 0 0 16px; color: var(--muted); }
+    strong { color: var(--text); font-weight: 650; }
+    em { color: var(--muted); }
+    code {
+      padding: 2px 6px;
+      border-radius: 6px;
+      background: var(--panel);
+      color: var(--text);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+      font-size: .92em;
+    }
+    ul { margin: 0 0 18px; padding-left: 22px; color: var(--muted); }
+    li { margin: 6px 0; }
+    li strong { color: var(--text); }
+    hr { border: 0; border-top: 1px solid var(--line); margin: 56px 0 28px; }
+    img { max-width: 100%; height: auto; border-radius: 14px; }
+    p[align="center"] { text-align: center; }
+    p[align="center"] img { margin: 6px 2px; vertical-align: top; }
+    p[align="center"] em { display: block; font-size: 13px; color: var(--muted); }
+    table { width: 100%; border-collapse: collapse; margin: 18px 0 24px; font-size: 14px; }
+    th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); text-align: left; vertical-align: top; }
+    th { color: var(--text); font-weight: 650; background: var(--panel); }
+    td { color: var(--muted); }
+    td code { white-space: nowrap; }
+    @media (max-width: 700px) {
+      .top { padding: 12px 16px; }
+      .content { padding: 28px 16px 48px; }
+      h2 { margin-top: 44px; padding-top: 22px; }
+      p[align="center"] img { width: 100% !important; }
+      p[align="center"] img + img { margin-top: 10px; }
+    }
+  </style>
+</head>
+<body>
+  <header class="top">
+    <span class="brand">Plllay</span>
+    <span class="crumb">Intro</span>
+    <a class="readme" href="README.md">README.md</a>
+  </header>
+  <main class="content">
+<h1>Plllay: a new way to watch video</h1>
+<p><a href="../scrubber-intro/README.md">Russian version</a></p>
+<p>Plllay completely reimagines how you watch video, offering new ways to control the process. Its interface is built around modern mobile screens, human anatomy and psychology.</p>
+<h2>Layout</h2>
+<h3>Fullscreen</h3>
+<p align="center">
+  <img src="images/fullscreen.png" width="100%" alt="Plllay landscape fullscreen with a video playing">
+</p>
+<p>On modern screens, Full HD 16:9 video in fullscreen leaves black bars on the sides. We do not leave that space empty: video and browser controls live there. The action you need is always within reach, and the number of taps drops noticeably.</p>
+<h3>Switching hands</h3>
+<p align="center">
+  <img src="images/hand-left.png" width="100%" alt="Plllay landscape fullscreen with controls on the left">
+</p>
+<p>The controls can be switched to the left hand. This is a permanent setting: it survives a restart. Screen rotation works even when auto-rotate is locked.</p>
+<h3>Clear View</h3>
+<p align="center">
+  <img src="images/clearview.png" width="100%" alt="Clearview in landscape fullscreen">
+</p>
+<p>Want to immerse yourself in the story and forget about controls? Turn on Clearview. It hides browser panels while video controls stay familiar: they appear on tap and disappear again after 3 seconds.</p>
+<h3>Pan & Scan</h3>
+<p>Everyone should be able to choose how they watch. For widescreen films like Digital IMAX, the black bars can be cropped and the content can fill the screen.</p>
+<p align="center">
+  <img src="images/pan-scan-off.png" width="100%" alt="Pan & Scan off">
+</p>
+<p align="center"><em>Pan &amp; Scan off</em></p>
+<p align="center">
+  <img src="images/pan-scan-on.png" width="100%" alt="Pan & Scan on">
+</p>
+<p align="center"><em>Pan &amp; Scan on</em></p>
+<p align="center">
+  <img src="images/pan-scan-clearview.png" width="100%" alt="Clearview with Pan & Scan on">
+</p>
+<p align="center"><em>Clearview with Pan &amp; Scan on</em></p>
+<h3>Zoom</h3>
+<p>Zoom is a 1.5× digital zoom that activates while you hold the button. Hold — the frame zooms in; drag — move the focus; release — the full frame returns. It is not pinch-to-zoom and not a permanent setting: zoom exists while you hold the button.</p>
+<p>Feel like a director: zoom in on a face, a detail, or a moment you do not want to miss. In fullscreen, Zoom is in the control bar; in Clearview, it is in the side panel. In Clearview with hidden panels, zoom starts from the opposite side so your finger has room to move.</p>
+<p>Horizontally, the panning area at zoom is intentionally limited.</p>
+<p align="center">
+  <img src="images/zoom-before.png" width="100%" alt="Before zoom">
+</p>
+<p align="center"><em>Before zoom</em></p>
+<p align="center">
+  <img src="images/zoom-after.png" width="100%" alt="Zoom 1.5×: focus shifted left">
+</p>
+<p align="center"><em>Zoom 1.5×: focus shifted left</em></p>
+<p align="center">
+  <img src="images/zoom-area.png" width="100%" alt="Magnification area">
+</p>
+<p align="center"><em>Magnification area</em></p>
+<p align="center">
+  <img src="images/zoom-bounds.png" width="100%" alt="Drag boundaries">
+</p>
+<p align="center"><em>Drag boundaries</em></p>
+<h2>Controls</h2>
+<h3>Scrubber and progress</h3>
+<p align="center">
+  <img src="images/scrubber.png" style="height:300px;width:auto;vertical-align:middle" alt="Scrubber and vertical progress bar">
+  <img src="images/fullscreen.png" style="height:300px;width:auto;vertical-align:middle" alt="The same scrubber in fullscreen">
+</p>
+<p>The scrubber is Plllay's heart. It is not a bar at the bottom but a vertical tape at the edge of the video: it shows not the whole film but a window of seconds around the current position. Playback control stays under your thumb.</p>
+<p>The vertical progress bar lives next to it. The scrubber is a time magnifier; the vertical progress shows where you are in the whole video. In normal fullscreen both are always visible.</p>
+<p align="center">
+  <img src="images/clearview-faded.png" width="49%" alt="Clearview after 3 seconds without interaction: panels dim">
+</p>
+<p align="center"><em>Clearview after 3 seconds without interaction.</em></p>
+<p>In Clearview the scrubber and vertical progress are not always visible: after 3 seconds without interaction, the scrubber, progress, side panel and mode button dim to 15%. A tap brings the panels back.</p>
+<h3>Two modes</h3>
+<p>By default, playback uses the frame-preview mode — Inertia. Intermediate frames are shown while you move; average speed is x6. This limit is due to the computational power of mobile devices.</p>
+<p>For longer scrubbing, switch to the second mode — Jump. The scrubber moves faster, but without intermediate frames. This is convenient for long videos.</p>
+<p>The mode button sits at the video edge; in Clearview it shifts under the side panel.</p>
+<p align="center">
+  <img src="images/mode-default.png" width="26%" alt="Scrubber with the default mode icon">
+  <img src="images/mode-jump.png" width="26%" alt="Scrubber with the changed mode icon">
+</p>
+<p align="center"><em>Left: default icon. Right: changed icon.</em></p>
+<h3>Vertical video</h3>
+<p align="center">
+  <img src="images/portrait.png" width="29%" alt="Portrait fullscreen">
+  <img src="images/clearview-portrait.png" width="29%" alt="Portrait Clearview">
+</p>
+<p align="center"><em>Left: portrait fullscreen. Right: portrait Clearview.</em></p>
+<p>The scrubber opens a new era for long vertical videos. In portrait fullscreen the tape stays at the edge, and control does not require rotating the phone. Long vertical clips, interviews and lectures become genuinely comfortable to watch and control.</p>
+<h3>Rewind buttons</h3>
+<p>Back <img src="images/button-replay.png" width="40" style="vertical-align:middle" alt="Back"> — −10 seconds. Forward <img src="images/button-forward.png" width="40" style="vertical-align:middle" alt="Forward"> — +30 seconds. We more often skip a chunk forward and go back a little.</p>
+<p align="center">
+  <img src="images/control-normal.png" style="height:300px;width:auto;vertical-align:middle" alt="Scrubber, control bar and vertical progress in the normal state">
+  <img src="images/control-x2.png" style="height:300px;width:auto;vertical-align:middle" alt="Scrubber, control bar and vertical progress in the x2 state">
+</p>
+<p align="center"><em>Left: normal state. Right: x2.</em></p>
+<h3>x2</h3>
+<p>Holding forward enables x2. Release inside the button — speed returns to 1x. Move your finger outside the button and release — x2 stays on. The play button shows an <code>x2</code> badge.</p>
+<p>Reset: tap the <code>x2</code> badge or play. In that moment play does not pause; it returns playback to 1x.</p>
+<h2>Play Panel</h2>
+<p>Play panel is a control panel that appears over the video in normal portrait. It is not a separate player and not tied to one platform: the panel is a layer connected to a service.</p>
+<p>In fullscreen it is replaced by the control bar, navigation and scrubber.</p>
+<p align="center">
+  <img src="images/playpanel.png" width="88%" alt="Play panel: mute, ratio, ±15, play, quality, fullscreen, progress, timecode and Next">
+</p>
+<table>
+  <thead>
+    <tr><th>Element</th><th>What it does</th></tr>
+  </thead>
+  <tbody>
+    <tr><td>mute</td><td>sound on/off</td></tr>
+    <tr><td>ratio</td><td>16:9 / 4:3 / 5:4</td></tr>
+    <tr><td>−15 / +15</td><td>rewind and forward</td></tr>
+    <tr><td>play/pause</td><td>play/pause; with x2 — an <code>x2</code> badge</td></tr>
+    <tr><td>quality</td><td>quality switch</td></tr>
+    <tr><td>fullscreen</td><td>enter fullscreen</td></tr>
+    <tr><td>progress</td><td>bar with timecode markers</td></tr>
+    <tr><td>elapsed / remaining</td><td>current and remaining time</td></tr>
+    <tr><td>timecode</td><td>current chapter; tap opens the list</td></tr>
+    <tr><td>Next</td><td>go to the next chapter</td></tr>
+  </tbody>
+</table>
+<p>All elements serve a purpose. Nothing extra.</p>
+<p>Currently a limited number of services are supported, but the list is growing. The approach is modular: the panel and the service behaviour can be adapted and modified for a specific platform.</p>
+<p>This approach makes it possible to modify the services themselves: remove extra elements, switch aspect ratios, add timecodes and custom controls. The panel is not tied to one service.</p>
+<h3>Aspect ratios</h3>
+<p>Aspect ratios switch directly from the panel: 16:9 → 4:3 → 5:4. The frame changes; the panel stays in place.</p>
+<p align="center">
+  <img src="images/playpanel-ratio-169.png" width="31%" alt="Play panel, 16:9 aspect ratio">
+  <img src="images/playpanel-ratio-43.png" width="31%" alt="Play panel, 4:3 aspect ratio">
+  <img src="images/playpanel-ratio-54.png" width="31%" alt="Play panel, 5:4 aspect ratio">
+</p>
+<p align="center"><em>One video at 16:9, 4:3 and 5:4.</em></p>
+<h2>Local files</h2>
+<p align="center">
+  <img src="images/local.png" width="34%" alt="Local player">
+  <img src="images/tabs.png" width="34%" alt="Tabs screen with a local tab">
+</p>
+<p align="center"><em>Left: local player. Right: tabs screen with a local tab.</em></p>
+<p>Local files open in the same screen as tabs: a file becomes a local tab.</p>
+<p>The local player has no narrow 48 dp touch strip: the tape works across the full width. Speeds are higher: up to 15× forward and 5× backward; limits are 15/5 seconds. Scrubbing is smooth in both directions — forward and backward.</p>
+<h2>Tabs</h2>
+<p align="center">
+  <img src="images/tabs-web.png" width="34%" alt="Tabs screen: web tabs, favorites, local files and extensions">
+  <img src="images/tabs.png" width="34%" alt="Tabs screen with a local tab">
+</p>
+<p align="center"><em>Web tabs and a local tab in one screen.</em></p>
+<p align="center">
+  <img src="images/extensions.png" width="34%" alt="Extensions screen: an installed extension">
+  <img src="images/extensions-install.png" width="34%" alt="Extensions screen: an available extension">
+</p>
+<p align="center"><em>Installed and available extension.</em></p>
+<p>Tabs are one screen for the web and local files.</p>
+<ul>
+<li>Favorites sit at the top.</li>
+<li>The list contains web tabs and local tabs; the active one is marked, the cross closes a tab.</li>
+<li>At the bottom are local files and extensions; a new tab button sits on the right.</li>
+<li>A local film opens as a local tab in the same screen.</li>
+</ul>
+<p><strong>Extensions.</strong> The puzzle-piece button opens the extensions screen.</p>
+<ul>
+<li>At the top are refresh catalog and update all.</li>
+<li>The list contains cards with a name, version and description.</li>
+<li>Installed extensions can be updated, deleted and toggled; available extensions can be installed.</li>
+<li>The catalog currently contains uBlock Origin; the list is growing.</li>
+</ul>
+<p>The extensions screen shows an installed extension and an available one. An enabled extension works in the browser; a disabled one stays installed.</p>
+  </main>
+</body>
+</html>

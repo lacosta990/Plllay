@@ -1,0 +1,29 @@
+:root {
+  --ui-black: #000000;
+  --ui-bg: #17171a;
+  --ui-tabs: #202020;
+  --ui-tab-card: #2a2a2e;
+  --ui-field: #252528;
+  --ui-fav-bg: #1b1b1e;
+  --ui-accent: #e2104c;
+  --ui-accent-2: #ff5d7b;
+  --ui-icon: #6c6f7e;
+  --ui-icon-clear: rgba(255, 255, 255, .75);
+  --ui-icon-disabled: rgba(108, 111, 126, .25);
+  --ui-white: #ffffff;
+  --ui-white-55: rgba(255, 255, 255, .55);
+  --ui-white-88: rgba(255, 255, 255, .88);
+  --ui-pressed: rgba(255, 255, 255, .2);
+  --ui-track: rgba(255, 255, 255, .2);
+  --ui-buffer: rgba(255, 255, 255, .4);
+  --ui-tab-dot: #8ab4f8;
+  --ui-cyan: #00e5ff;
+  --ui-fade-panel: #17171a;
+
+  --ui-status-h: 36px;
+  --ui-sysnav-h: 15px;
+  --ui-app-h: 781px;
+
+  --ui-font: "Roboto", "Noto Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  --ui-mono: "Roboto Mono", "SFMono-Regular", Menlo, Consolas, monospace;
+}

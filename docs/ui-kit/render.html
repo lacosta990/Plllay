@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UI kit render</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="ui-kit.css">
+</head>
+<body>
+  <div id="render-root" class="ui-render-root"></div>
+  <script src="icons.js"></script>
+  <script src="components.js"></script>
+  <script src="fixtures.js"></script>
+  <script>
+    (function () {
+      const id = new URLSearchParams(location.search).get('fixture');
+      document.body.insertAdjacentHTML('afterbegin', window.UI.sprite());
+      document.documentElement.style.margin = '0';
+      document.documentElement.style.padding = '0';
+      document.body.style.margin = '0';
+      document.body.style.padding = '0';
+      document.body.style.overflow = 'hidden';
+      if (!id) return;
+      const fixture = (window.UI_KIT_FIXTURES || []).find(function (f) { return f.id === id; });
+      if (!fixture) return;
+      document.title = id;
+      document.documentElement.style.background = fixture.background || '#000';
+      document.body.style.background = fixture.background || '#000';
+      document.getElementById('render-root').innerHTML = fixture.render();
+      window.__uiKitReady = true;
+    })();
+  </script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UI kit — components</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="ui-kit.css">
+</head>
+<body>
+  <main class="ui-kit">
+    <header class="ui-kit-head">
+      <h1 class="ui-kit-title">UI kit</h1>
+      <p class="ui-kit-sub">384 × 832dp: 1px = 1dp. Все размеры и цвета — в <code>tokens.css</code>. Каждый элемент можно отрендерить отдельно через <code>render.html?fixture=…</code>.</p>
+    </header>
+  </main>
+  <script src="icons.js"></script>
+  <script src="components.js"></script>
+  <script src="fixtures.js"></script>
+  <script>
+    (function () {
+      const root = document.querySelector('.ui-kit');
+      root.insertAdjacentHTML('afterbegin', window.UI.sprite());
+      const groups = [];
+      const map = {};
+      window.UI_KIT_FIXTURES.forEach(function (f) {
+        if (!map[f.group]) { map[f.group] = []; groups.push(f.group); }
+        map[f.group].push(f);
+      });
+      groups.forEach(function (group) {
+        const sec = document.createElement('section');
+        sec.className = 'ui-kit-group';
+        sec.innerHTML = '<h2 class="ui-kit-group-title">' + group + '</h2><div class="ui-kit-grid"></div>';
+        const grid = sec.querySelector('.ui-kit-grid');
+        map[group].forEach(function (f) {
+          const card = document.createElement('article');
+          card.className = 'ui-kit-card';
+          const maxW = 360, maxH = 470;
+          const scale = Math.min(1, maxW / f.width, maxH / f.height);
+          const stageW = Math.round(f.width * scale);
+          const stageH = Math.round(f.height * scale);
+          card.innerHTML = '<a class="ui-kit-card-stage" style="width:' + stageW + 'px;height:' + stageH + 'px" href="render.html?fixture=' + encodeURIComponent(f.id) + '" target="_blank" rel="noopener">' +
+            '<div class="ui-kit-card-frame" style="width:' + f.width + 'px;height:' + f.height + 'px;transform:scale(' + scale + ')"></div></a>' +
+            '<div class="ui-kit-card-meta"><span class="ui-kit-card-id">' + f.id + '</span><br>' + f.width + ' × ' + f.height + 'dp · ' + group + '</div>';
+          const frame = card.querySelector('.ui-kit-card-frame');
+          frame.style.background = f.background || '#000';
+          frame.innerHTML = f.render();
+          grid.appendChild(card);
+        });
+        root.appendChild(sec);
+      });
+    })();
+  </script>
+</body>
+</html>

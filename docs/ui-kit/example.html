@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>UI kit example</title>
+  <link rel="stylesheet" href="tokens.css">
+  <link rel="stylesheet" href="ui-kit.css">
+</head>
+<body>
+  <article class="ui-doc">
+    <section class="ui-doc-section">
+      <h2 class="ui-doc-h">Интерфейс</h2>
+      <p class="ui-doc-p">Сверху — адресная строка и избранное, снизу — навигация. На страницах видео в портрете над нижней панелью появляется play panel.</p>
+
+      <div class="ui-doc-figure">
+        <div id="figure-host" style="width:384px;max-width:100%"></div>
+        <div class="ui-doc-caption">Основной экран с play panel. 384 × 832dp; 1px = 1dp.</div>
+      </div>
+
+      <ul class="ui-doc-list">
+        <li>URL-поле: 44dp, сердце — 32dp.</li>
+        <li>Нижняя навигация: 64dp, кнопки 48dp.</li>
+        <li>Play panel: 360 × 114dp, радиус 12dp.</li>
+        <li>Иконки — из SVG-спрайта, исходные drawable-ресурсы.</li>
+      </ul>
+
+      <div class="ui-doc-note">Для изображения состояния достаточно вызвать компонент с другими опциями и отрендерить его через <code>render.html?fixture=…</code> или <code>render.mjs</code>.</div>
+      <div class="ui-doc-chips"><span class="ui-doc-chip">384 × 832dp</span><span class="ui-doc-chip">2.8125× = 1080 × 2340</span><span class="ui-doc-chip">без @media</span></div>
+    </section>
+  </article>
+
+  <script src="icons.js"></script>
+  <script src="components.js"></script>
+  <script>
+    document.body.insertAdjacentHTML('afterbegin', UI.sprite());
+    document.getElementById('figure-host').innerHTML = UI.mainScreen({
+      playPanel: {
+        playing: true,
+        muted: false,
+        timecodes: true,
+        next: true,
+        progress: .39,
+        buffered: .55,
+        markers: [.13, .27, .41, .57, .72, .86]
+      },
+      nav: { pin: true, pinLabel: 'VK' }
+    });
+  </script>
+</body>
+</html>
