@@ -26,3 +26,4 @@ release/signing.env
 # build artifacts
 app/release/
 .kotlin/
+release/github.token
