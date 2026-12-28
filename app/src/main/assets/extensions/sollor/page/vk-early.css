@@ -14,6 +14,8 @@ html, body, #spa_root, #spa_global_root, .vkui__root,
 [class*="recommend" i],
 [class*="related" i],
 [class*="similar" i],
+[class*="suggest" i],
+[data-testid*="suggest" i],
 [class*="comments" i],
 [id*="comments" i],
 [data-testid*="comment" i],
@@ -39,6 +41,15 @@ html, body, #spa_root, #spa_global_root, .vkui__root,
   pointer-events: none !important;
 }
 
+/* Фактический skeleton VK Video: отдельный контейнер и VKUI data-vkit. */
+#video_mobile_spa_layout_skeleton,
+[data-vkit-skeleton],
+[data-vkit-skeleton] *,
+[data-testid="loading-skeleton"],
+[data-testid="loading-skeleton"] * {
+  display: none !important;
+}
+
 /* Skeleton скрытых модулей не должен дорисовываться отдельно. */
 [class*="RecommendationSkeleton" i],
 [class*="CarouselSkeleton" i],
@@ -61,6 +72,9 @@ html, body, #spa_root, #spa_global_root, .vkui__root,
 #flush_skeleton_container *,
 #flush_skeleton_container *::before,
 #flush_skeleton_container *::after,
+[data-vkit-skeleton],
+[data-vkit-skeleton]::before,
+[data-vkit-skeleton]::after,
 [data-skeleton-slot],
 [data-skeleton-slot] *,
 [data-skeleton-slot]::before,

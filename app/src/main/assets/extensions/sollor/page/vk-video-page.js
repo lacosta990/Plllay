@@ -20,6 +20,8 @@
         '[class*="recommend" i]',
         '[class*="related" i]',
         '[class*="similar" i]',
+        '[class*="suggest" i]',
+        '[data-testid*="suggest" i]',
         '[class*="comments" i]',
         '[id*="comments" i]',
         '[data-testid*="comment" i]',
@@ -36,6 +38,9 @@
         '[class*="unstarted" i]'
     ];
     const SKELETON_HIDE = [
+        '#video_mobile_spa_layout_skeleton',
+        '[data-vkit-skeleton]',
+        '[data-testid="loading-skeleton"]',
         '[class*="RecommendationSkeleton" i]',
         '[class*="CarouselSkeleton" i]',
         '[class*="PromoSkeleton" i]',
@@ -49,6 +54,7 @@
     const SKELETON_CSS =
         '#flush_skeleton_container,#flush_skeleton_container::before,#flush_skeleton_container::after,#flush_skeleton_container *,' +
         '#flush_skeleton_container *::before,#flush_skeleton_container *::after,' +
+        '[data-vkit-skeleton],[data-vkit-skeleton]::before,[data-vkit-skeleton]::after,' +
         '[data-skeleton-slot],[data-skeleton-slot] *,' +
         '[data-skeleton-slot]::before,[data-skeleton-slot]::after,' +
         '[data-skeleton-slot] *::before,[data-skeleton-slot] *::after,' +
