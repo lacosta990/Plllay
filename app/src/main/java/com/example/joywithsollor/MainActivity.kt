@@ -624,6 +624,7 @@ class MainActivity : AppCompatActivity() {
             port.postMessage(msg)
             true
         } catch (e: Throwable) {
+            SLog.w(TAG, "PORT send failed: " + e.message)
             sollorPort = null
             onVideoError?.invoke("send error: ${e.message}")
             queuePortCommand(msg, action)

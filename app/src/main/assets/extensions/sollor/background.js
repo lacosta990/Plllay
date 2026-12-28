@@ -9,6 +9,31 @@ let reconnectAttempt = 0;
 let healthTimer = null;
 let lastNativeAt = 0;
 
+function refreshActiveTabId() {
+    try {
+        browser.tabs.query({ active: true, currentWindow: true }).then(function (tabs) {
+            if (tabs && tabs[0] && tabs[0].id != null) activeTabId = tabs[0].id;
+        }).catch(function () {});
+    } catch (e) {}
+}
+
+// Активная вкладка должна следовать за переключением вкладок, а не за
+// последним загрузившимся content-скриптом. Иначе команды плееру уходят
+// в старую/фоновую вкладку (например, в Google) и плеер «не работает».
+browser.tabs.onActivated.addListener(function (info) {
+    if (info && info.tabId != null) {
+        activeTabId = info.tabId;
+        if (fullscreenTabId != null && fullscreenTabId !== info.tabId) fullscreenTabId = null;
+    }
+});
+browser.tabs.onRemoved.addListener(function (tabId) {
+    if (tabId === activeTabId) activeTabId = null;
+    if (tabId === fullscreenTabId) fullscreenTabId = null;
+});
+browser.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
+    if (tab && tab.active && tabId != null) activeTabId = tabId;
+});
+
 function closeNativePort() {
     if (!nativePort) return;
     try { nativePort.disconnect(); } catch (e) {}
@@ -74,7 +99,8 @@ function createNativePort() {
             }
 
             if (message.type === 'TOGGLE_VIDEO') {
-                const targetTab = (message.tabId != null && message.tabId >= 0) ? message.tabId : (fullscreenTabId != null ? fullscreenTabId : activeTabId);
+                const targetTab = (message.tabId != null && message.tabId >= 0) ? message.tabId :
+                    ((fullscreenTabId != null && fullscreenTabId === activeTabId) ? fullscreenTabId : activeTabId);
                 if (targetTab == null) {
                     try { nativePort.postMessage({ type: 'VIDEO_STATE', error: 'no active tab' }); } catch (e) {}
                     return;
@@ -200,9 +226,10 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
 
     if (message.type === 'REGISTER_TAB') {
         if (sender && sender.tab && sender.tab.id != null) {
-            activeTabId = sender.tab.id;
+            // Фоновая вкладка не должна перехватывать управление у активной.
+            if (sender.tab.active === true) activeTabId = sender.tab.id;
             console.log('[sollor-bg] REGISTER_TAB tab=' + sender.tab.id +
-                        ' frame=' + (sender.frameId != null ? sender.frameId : '?'));
+                        ' active=' + (sender.tab.active === true));
         }
         sendResponse({ ok: true });
         return true;
@@ -240,8 +267,9 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === 'VIDEO_INFO') {
         if (!sender || !sender.tab || sender.tab.id == null) return false;
         try {
+            if (sender.tab.active === true) activeTabId = sender.tab.id;
             var fsState = !!(message.data && message.data.inFullscreen);
-            if (fsState) {
+            if (fsState && sender.tab.active === true) {
                 fullscreenTabId = sender.tab.id;
             } else if (fullscreenTabId === sender.tab.id) {
                 // Даём show_player_ui при выходе успеть уйти в ту же вкладку.
@@ -265,6 +293,7 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     return false;
 });
 
+refreshActiveTabId();
 createNativePort();
-browser.runtime.onInstalled.addListener(() => createNativePort());
+browser.runtime.onInstalled.addListener(() => { refreshActiveTabId(); createNativePort(); });
 if (browser.runtime.onStartup) browser.runtime.onStartup.addListener(() => createNativePort());

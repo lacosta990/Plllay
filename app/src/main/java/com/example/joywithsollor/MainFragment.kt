@@ -2197,7 +2197,13 @@ class MainFragment : Fragment() {
         // декодировать видео и не слать состояние. Делаем это на каждом
         // bind, иначе после смены вкладки можно остаться с «белой» сессией.
         viewModel.tabs.value.orEmpty().forEach { t ->
-            t.session.setActive(t.session === tab.session)
+            val active = t.session === tab.session
+            t.session.setActive(active)
+            // GeckoView не обновляет tab.active/onActivated сам: это обязан
+            // сделать хост через WebExtensionController. Без этого команды
+            // расширения не знают активную вкладку и уходят в никуда.
+            (activity as? MainActivity)?.runtime?.webExtensionController
+                ?.setTabActive(t.session, active)
         }
         if (tab.id != lastActiveTabId) {
             if (rateHoldActive || rateHoldLatched) endRateHold()
