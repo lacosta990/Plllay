@@ -745,7 +745,7 @@
     let currentUrl = location.href;
     let currentIsVideo = isVideoPage();
     let currentVideoPath = currentIsVideo ? location.pathname : '';
-    setInterval(function () {
+    function routeChanged() {
         if (location.href === currentUrl) return;
         const nextIsVideo = isVideoPage();
         const nextVideoPath = nextIsVideo ? location.pathname : '';
@@ -754,16 +754,17 @@
         currentUrl = location.href;
         currentIsVideo = nextIsVideo;
         currentVideoPath = nextVideoPath;
-        // VK — SPA. Переход с канала/ленты на видео без полной перезагрузки
-        // оставляет видео-слой чёрным: играет звук и идёт позиция, но кадр не
-        // привязывается к новому документу. Перезагружаем только при входе
-        // в видео (или смене одного видео на другое), а не на обычных SPA-переходах.
-        if (nextIsVideo && (!wasVideo || nextVideoPath !== oldVideoPath)) {
+        // VK — SPA. Вход на видео и выход обратно (например, к каналу) без
+        // полной перезагрузки оставляет видео-слой/страницу в чёрном состоянии:
+        // звук и позиция идут, но кадр и разметка не привязываются к новому route.
+        // Перезагружаем только при переходе на видео/с видео или смене видео.
+        if (wasVideo !== nextIsVideo || (nextIsVideo && nextVideoPath !== oldVideoPath)) {
             setTimeout(function () { location.reload(); }, 80);
             return;
         }
         onUrl();
-    }, 800);
-    window.addEventListener('popstate', onUrl);
+    }
+    setInterval(routeChanged, 800);
+    window.addEventListener('popstate', function () { setTimeout(routeChanged, 0); });
     onUrl();
 })();
