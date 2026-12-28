@@ -23,6 +23,7 @@ html, body, #spa_root, #spa_global_root, .vkui__root,
 [class*="PlayerOverlayContainer"],
 [data-testid="player-overlay-container"],
 [class*="PlaylistSnackbar__snackbarWrapper"],
+.vkuiSeparator__in,
 .vkuiPanelHeader__groupHost,
 [data-testid="playlist_modal_snackbar"],
 [class*="OpenInApp" i],
@@ -40,6 +41,20 @@ html, body, #spa_root, #spa_global_root, .vkui__root,
   display: none !important;
   visibility: hidden !important;
   pointer-events: none !important;
+}
+
+/* Страничный хром и панель действий тоже скрываем до первого кадра;
+   JS только переключает класс при свайпе. */
+html:not(.plllay-vk-chrome-open) .vkuiPanelHeader__host,
+html:not(.plllay-vk-chrome-open) .vkuiPanelHeader__groupHost,
+html:not(.plllay-vk-chrome-open) [data-testid="header_back"],
+html:not(.plllay-vk-chrome-open) .vkui-padding.vkuiRootComponent__host,
+html:not(.plllay-vk-chrome-open) [data-testid="video_page_owner"],
+html:not(.plllay-vk-chrome-open) [data-plllay-vk-actions],
+html:not(.plllay-vk-chrome-open) [data-testid="video_page_like_button"],
+html:not(.plllay-vk-chrome-open) [data-testid="video_page_share_button"],
+html:not(.plllay-vk-chrome-open) [data-testid="video_add_to_bookmarks_action"] {
+  display: none !important;
 }
 
 /* Фактический skeleton VK Video: отдельный контейнер и VKUI data-vkit. */

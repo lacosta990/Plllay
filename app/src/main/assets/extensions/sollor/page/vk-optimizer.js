@@ -213,6 +213,35 @@
         } catch (e) {}
     }
 
+    function hideFastPromos(root) {
+        try {
+            if (!root || root.nodeType !== 1) return;
+            const promoRe = /No ads with\s+VK\s+Video\s+Premium|14\s*days free/i;
+            const openRe = /Open\s*in\s*app\s*Close/i;
+            function hide(el) {
+                if (!el || el.nodeType !== 1) return;
+                try {
+                    el.style.setProperty('display', 'none', 'important');
+                    el.style.setProperty('visibility', 'hidden', 'important');
+                } catch (e) {}
+            }
+            function check(el) {
+                if (!el || el.nodeType !== 1) return;
+                let t = '';
+                try { t = String(el.innerText || el.textContent || '').replace(/\u00a0/g, ' '); } catch (e) { return; }
+                if (!t || t.length > 220) return;
+                if (promoRe.test(t)) { hide(el); return; }
+                if (openRe.test(t)) {
+                    const target = el.closest('a,button,[role="button"]') || el;
+                    hide(target);
+                }
+            }
+            check(root);
+            const list = root.querySelectorAll('[class*="paddingInline"], [class*="marginBlockEnd"], [class*="AppPromo"], [class*="OpenInApp"]');
+            for (let i = 0; i < list.length; i++) check(list[i]);
+        } catch (e) {}
+    }
+
     function isVideoPage() {
         return String(location.pathname || '').startsWith('/video-');
     }
@@ -238,9 +267,29 @@
         }, 250);
     }
 
-    const obs = new MutationObserver(schedule);
+    const obs = new MutationObserver(function (mutations) {
+        // Сначала быстро скрываем только что добавленные промо-строки:
+        // MutationObserver успевает до следующего кадра, в отличие от
+        // отложенного apply() на 250 мс.
+        try {
+            for (let i = 0; i < mutations.length; i++) {
+                const m = mutations[i];
+                if (m.addedNodes) {
+                    for (let j = 0; j < m.addedNodes.length; j++) {
+                        const n = m.addedNodes[j];
+                        if (n.nodeType === 1) hideFastPromos(n);
+                        else if (n.nodeType === 3 && n.parentElement) hideFastPromos(n.parentElement);
+                    }
+                }
+                if (m.type === 'characterData' && m.target && m.target.parentElement) {
+                    hideFastPromos(m.target.parentElement);
+                }
+            }
+        } catch (e) {}
+        schedule();
+    });
     try {
-        obs.observe(document.documentElement || document, { childList: true, subtree: true });
+        obs.observe(document.documentElement || document, { childList: true, subtree: true, characterData: true });
     } catch (e) {}
 
     document.addEventListener('fullscreenchange', schedule, true);
