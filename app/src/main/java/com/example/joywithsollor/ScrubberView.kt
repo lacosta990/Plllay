@@ -209,7 +209,7 @@ class ScrubberView @JvmOverloads constructor(
         inertiaUniform = true
         inertiaUniformStopAt = now + (durationSec * 1000.0).toLong()
         inertiaVelocity = (sign * 9.0f * pxPerSecond).toFloat()
-        android.util.Log.d("Sollor", "SCRUB inertia VK uniform speed=9.00 duration=" +
+        SLog.d("Sollor", "SCRUB inertia VK uniform speed=9.00 duration=" +
                 String.format("%.2f", durationSec) + "s")
         return true
     }
@@ -229,7 +229,7 @@ class ScrubberView @JvmOverloads constructor(
         inertiaLateStopAt = now + inertiaLateDurationMs
         inertiaLateV0Px = -clamped
         inertiaVelocity = -clamped
-        android.util.Log.d("Sollor", "SCRUB inertia late shelf: T=" +
+        SLog.d("Sollor", "SCRUB inertia late shelf: T=" +
                 String.format("%.2f", durationSec) + "s hold=50% p=4 v0=" +
                 String.format("%.2f", v0))
         return true
@@ -538,7 +538,7 @@ class ScrubberView @JvmOverloads constructor(
                             profileStopPx = stopSec * pxPerSecond
                             profileSign = sign
                             inertiaVelocity = sign * profileV0Px
-                            android.util.Log.d("Sollor", "SCRUB inertia fast-slow-fast T=" +
+                            SLog.d("Sollor", "SCRUB inertia fast-slow-fast T=" +
                                     String.format("%.2f", durSec) + "s scale=" +
                                     String.format("%.2f", scale) + " v0=" +
                                     String.format("%.2f", v0Sec))
@@ -547,7 +547,7 @@ class ScrubberView @JvmOverloads constructor(
                     if (!inertiaProfileActive) {
                         inertiaVelocity = -clamped   // свайп вверх (v<0) двигает вперёд
                     }
-                    if (!inertiaProfileActive) android.util.Log.d("Sollor", "SCRUB inertia maxF=" + maxForwardSec + " maxB=" + maxBackwardSec + " stop=" + stopSpeedSec + " friction=0.985445")
+                    if (!inertiaProfileActive) SLog.d("Sollor", "SCRUB inertia maxF=" + maxForwardSec + " maxB=" + maxBackwardSec + " stop=" + stopSpeedSec + " friction=0.985445")
                     inertiaRunning = true
                     lastInertiaSeekAt = SystemClock.uptimeMillis()
                     lastFrameAt = 0L

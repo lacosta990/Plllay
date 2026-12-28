@@ -1,12 +1,13 @@
-// loader.js — тонкий загрузчик plllay-слоёв.
+// loader.js — загрузчик page-скриптов с сервера.
+// В release-сборку page-движок не входит: он тянется из injection-v4
+// и кешируется в storage.local. Content scripts расширения остаются
+// локальными, потому что должны исполняться на document-start.
 (function () {
     'use strict';
 
-    const SOLLOR_VER = '12.72';
-    const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
-    const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
+    const SOLLOR_VER = '12.73';
+    const BASE = 'https://storage.yandexcloud.net/sollor/injection-v4';
     const STORAGE_PREFIX = 'sollor_';
-    const REFRESH = new URLSearchParams(location.search).get('sollor') === 'refresh';
 
     try { browser.runtime.sendMessage({ type: 'PING' }); } catch (e) {}
     // Верхний фрейм раз в 3 с проверяет native-порт: после сна телефона
@@ -37,48 +38,27 @@
         if (!r || !r.ok) throw new Error((r && r.error) || 'FETCH_FAILED');
         return r.text;
     }
-    async function fromLocal(rel) {
-        const r = await fetch(browser.runtime.getURL('page/' + rel) + '?v=' + SOLLOR_VER, { cache: 'no-store' });
-        if (!r.ok) throw new Error('HTTP ' + r.status);
-        return await r.text();
-    }
 
-    function insert(text, isCss, markerName, markerValue) {
+    function insert(text, markerName, markerValue) {
         try {
-            if (isCss) {
-                const st = document.createElement('style');
-                st.textContent = text;
-                (document.head || document.documentElement).appendChild(st);
-            } else {
-                const s = document.createElement('script');
-                if (markerName) s.setAttribute(markerName, markerValue || '1');
-                s.textContent = text;
-                (document.head || document.documentElement).appendChild(s);
-            }
+            const s = document.createElement('script');
+            if (markerName) s.setAttribute(markerName, markerValue || '1');
+            s.textContent = text;
+            (document.head || document.documentElement).appendChild(s);
         } catch (e) { console.warn('[Plllay] insert:', e); }
     }
 
-    async function injectLocal(rel, markerName, markerValue) {
+    async function injectRemote(rel, markerName, markerValue) {
+        const url = BASE + '/' + rel + '?v=' + SOLLOR_VER;
         try {
-            const text = await fromLocal(rel);
-            insert(text, false, markerName, markerValue);
+            let text = await readCached(url);
+            if (!text) {
+                text = await fromCloud(url);
+                await writeCached(url, text);
+            }
+            insert(text, markerName, markerValue);
         } catch (e) {
-            console.warn('[Plllay] не загрузилось:', rel, e);
-        }
-    }
-
-    async function loadCss() {
-        if (!REFRESH) {
-            const cached = await readCached(CSS_URL);
-            if (cached) { insert(cached, true); return; }
-        }
-        try {
-            const text = await fromCloud(CSS_URL);
-            await writeCached(CSS_URL, text);
-            insert(text, true);
-        } catch (e) {
-            const cached = await readCached(CSS_URL);
-            if (cached) insert(cached, true);
+            console.warn('[Plllay] не загрузилось с сервера:', rel, e);
         }
     }
 
@@ -88,7 +68,7 @@
         try {
             if (!document.querySelector(selector)) return;
             if (document.querySelector('script[data-plllay-adapter="' + kind + '"]')) return;
-            injectLocal('adapters/' + kind + '.js', 'data-plllay-adapter', kind);
+            injectRemote('adapters/' + kind + '.js', 'data-plllay-adapter', kind);
         } catch (e) {}
     }
     function maybeInjectAdapters() {
@@ -98,14 +78,11 @@
     }
 
     (async function () {
-        // CSS не блокирует запуск ядра.
-        try { loadCss(); } catch (e) {}
-
         // Порядок: детекция ориентации → ядро → жесты/таймкоды.
-        await injectLocal('orientation.js');
-        await injectLocal('plllay.js');
-        await injectLocal('gestures.js');
-        if (window === window.top) await injectLocal('pin-meta.js');
+        await injectRemote('orientation.js');
+        await injectRemote('plllay.js');
+        await injectRemote('gestures.js');
+        if (window === window.top) await injectRemote('pin-meta.js');
 
         maybeInjectAdapters();
         // SPA/ленивые плееры могут появиться позже.

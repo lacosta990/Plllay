@@ -213,6 +213,23 @@ async function vkFetchTimecodes(videoId) {
 browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (!message) return false;
 
+    if (message.type === 'FETCH_TEXT') {
+        const url = String(message.url || '');
+        if (!url) {
+            sendResponse({ ok: false, error: 'empty url' });
+            return true;
+        }
+        fetch(url).then(function (res) {
+            if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : '?'));
+            return res.text();
+        }).then(function (text) {
+            sendResponse({ ok: true, text: text });
+        }).catch(function (e) {
+            sendResponse({ ok: false, error: String(e && e.message || e) });
+        });
+        return true;
+    }
+
     if (message.type === 'PING') {
         // После сна/фона native-порт мог остаться в объекте, но быть мёртвым.
         if (nativePort && Date.now() - lastNativeAt > 9000) {

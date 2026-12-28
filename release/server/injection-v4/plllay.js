@@ -5,7 +5,7 @@
 // Нужен, чтобы content.js/приложение могли отличить
 // «скрипта нет вообще» от «скрипт есть, но API не виден».
 // ============================================================
-window.__sollorLoaded = '12.72';
+window.__sollorLoaded = '12.73';
 
 
 // ============================================================
@@ -51,8 +51,6 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
   const BUFFER_SAFETY_MS = 5000;
   const PLAYERJS_TIMEOUT_MS = 3000;
 
-  const QS = new URLSearchParams(location.search);
-  const DISABLED = QS.get('sollor') === 'off';
 
   function isVkVideoPage() {
     try {
@@ -2269,7 +2267,6 @@ window.Sollor.log('js', 'plllay.js ' + window.__sollorLoaded + ' загруже�
 
   function bootstrap() {
     try { sLog('bootstrap: start, readyState=' + document.readyState); } catch (e) {}
-    if (DISABLED) { try { sLog('bootstrap: disabled'); } catch (e) {} return; }
     
     // Показываем тост сразу, чтобы он висел, даже если плеер не найден
 

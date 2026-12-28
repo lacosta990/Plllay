@@ -410,7 +410,7 @@ class MainFragment : Fragment() {
                 SLog.d(TAG, "FAV toggle url=$cur added=$added")
                 refreshFavorites()
                 android.widget.Toast.makeText(requireContext(),
-                    if (added) "В избранное" else "Из избранного",
+                    if (added) "Added to favorites" else "Removed from favorites",
                     android.widget.Toast.LENGTH_SHORT).show()
             }
         }
@@ -422,7 +422,7 @@ class MainFragment : Fragment() {
                 Pinned.set(requireContext(), cur, tab?.title.orEmpty(), icon)
                 refreshPinned()
                 SLog.d(TAG, "FAV long press -> pin url=$cur")
-                android.widget.Toast.makeText(requireContext(), "Закреплено", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(requireContext(), "Pinned", android.widget.Toast.LENGTH_SHORT).show()
             }
             true
         }
@@ -671,7 +671,7 @@ class MainFragment : Fragment() {
             view?.postDelayed({ dispatchNativeTap(80f, 80f) }, 140L)
         }
         playPanelTimecodeField?.setOnClickListener { sendVideo("vk_timecodes") }
-        playPanelNextTc?.text = if (isRussianLocale()) "Далее" else "Next"
+        playPanelNextTc?.text = "Next"
         playPanelMute?.setOnClickListener { sendVideo("mute") }
         playPanelNextTc?.setOnClickListener {
             val dur = playPanelDur
@@ -1076,13 +1076,6 @@ class MainFragment : Fragment() {
         }
     }
 
-    private fun isRussianLocale(): Boolean {
-        return try {
-            val lang = if (Build.VERSION.SDK_INT >= 24)
-                resources.configuration.locales[0].language else resources.configuration.locale.language
-            lang.equals("ru", ignoreCase = true)
-        } catch (e: Throwable) { false }
-    }
 
     private fun updatePlayPanelState(
         duration: Double,
@@ -1123,7 +1116,7 @@ class MainFragment : Fragment() {
         playPanelTcSec = tcs
         playPanelTcTexts = tct
         playPanelProgress?.markers = marks
-        val tcPlaceholder = if (isRussianLocale()) "Таймкоды" else "Timecodes"
+        val tcPlaceholder = "Timecodes"
         var currentTcName = ""
         for (i in tcs.indices) {
             if (tcs[i] <= pos + 0.5 && tct.getOrElse(i) { "" }.isNotBlank()) currentTcName = tct[i]
@@ -2320,6 +2313,7 @@ class MainFragment : Fragment() {
         if (text.isEmpty()) return
         // Своя схема plllay:// — команда приложению, а не адрес страницы
         if (text.startsWith("plllay://", ignoreCase = true)) {
+            if (!BuildConfig.DEBUG) return
             SLog.d(TAG, "LOAD deeplink from urlbar: " + text)
             (activity as? MainActivity)?.handleDeepLinkUri(android.net.Uri.parse(text))
             urlInput?.setText("")

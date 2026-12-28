@@ -350,6 +350,8 @@ class MainActivity : AppCompatActivity() {
 
     /** Разбор plllay://… (вызывается и из адресной строки). */
     fun handleDeepLinkUri(uri: android.net.Uri?) {
+        // plllay:// — отладочная/тестовая команда, в release не работает.
+        if (!BuildConfig.DEBUG) return
         if (uri == null) return
         if (uri.scheme != "plllay") return
         val action = uri.host ?: return
@@ -361,18 +363,18 @@ class MainActivity : AppCompatActivity() {
                 prefs.edit().putString("new_tab_url", target).apply()
                 viewModel?.newTabUrl = target
                 SLog.d(TAG, "DEEPLINK set newTabUrl=$target")
-                android.widget.Toast.makeText(this, "Новая вкладка: $target", android.widget.Toast.LENGTH_SHORT).show()
+                android.widget.Toast.makeText(this, "New tab: $target", android.widget.Toast.LENGTH_SHORT).show()
             }
             "fav" -> {
                 if (!url.isNullOrBlank()) {
                     Favorites.add(this, url)
-                    toastFav("Добавлено в избранное")
+                    toastFav("Added to favorites")
                 }
             }
             "unfav" -> {
                 if (!url.isNullOrBlank()) {
                     Favorites.remove(this, url)
-                    toastFav("Удалено из избранного")
+                    toastFav("Removed from favorites")
                 }
             }
             "pin" -> {
@@ -382,13 +384,13 @@ class MainActivity : AppCompatActivity() {
                     val title = uri.getQueryParameter("title") ?: ""
                     Pinned.set(this, url, title, icon)
                     SLog.d(TAG, "DEEPLINK pin url=$url icon=$icon")
-                    notifyWeb("Закреплено")
+                    notifyWeb("Pinned")
                 }
             }
             "unpin" -> {
                 Pinned.clear(this)
                 SLog.d(TAG, "DEEPLINK unpin")
-                notifyWeb("Пин снят")
+                notifyWeb("Unpinned")
             }
             else -> SLog.d(TAG, "DEEPLINK unknown action=$action")
         }

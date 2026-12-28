@@ -30,17 +30,6 @@ const VIDEO_ACTIONS = {
     'scrub_end': 'scrub_end'
 };
 
-const SOLLOR_VER = '12.72';
-const BASE = 'https://storage.yandexcloud.net/sollor/injection-v3';
-const CSS_URL = BASE + '/sollor.css?v=' + SOLLOR_VER;
-const JS_URLS = [
-    BASE + '/ads.js?v=' + SOLLOR_VER,
-    BASE + '/cutter.js?v=' + SOLLOR_VER,
-    BASE + '/plus.js?v=' + SOLLOR_VER,
-    BASE + '/cleaner.js?v=' + SOLLOR_VER
-];
-const PREFIX = 'sollor_';
-
 function pageWindow() {
     try { return window.wrappedJSObject || window; } catch (e) { return window; }
 }
@@ -88,13 +77,6 @@ function executeVideo(action) {
     }
 }
 
-async function store(url) {
-    const res = await fetch(url);
-    if (!res.ok) throw new Error('HTTP ' + res.status);
-    const text = await res.text();
-    const o = {}; o[PREFIX + url] = text;
-    await browser.storage.local.set(o);
-}
 
 document.addEventListener('sollor-avatar', (e) => {
     try {
@@ -201,9 +183,12 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     if (message.type === 'RELOAD_SCRIPTS_IN_PAGE') {
         (async () => {
             try {
-                const urls = [CSS_URL].concat(JS_URLS);
-                for (const u of urls) await store(u);
-                sendResponse({ ok: true, count: urls.length });
+                const all = await browser.storage.local.get(null);
+                const keys = Object.keys(all || {}).filter(function (k) {
+                    return k.indexOf('sollor_') === 0;
+                });
+                if (keys.length) await browser.storage.local.remove(keys);
+                sendResponse({ ok: true, count: keys.length });
                 setTimeout(() => location.reload(), 200);
             } catch (e) {
                 sendResponse({ error: String(e) });
