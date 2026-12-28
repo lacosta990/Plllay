@@ -22,3 +22,7 @@ app/release/app/release/
 local.properties.local
 
 release/signing.env
+
+# build artifacts
+app/release/
+.kotlin/
