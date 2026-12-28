@@ -743,9 +743,25 @@
     document.addEventListener('touchcancel', function () { swipeStartX = null; swipeStartY = null; }, { passive: true });
 
     let currentUrl = location.href;
+    let currentIsVideo = isVideoPage();
+    let currentVideoPath = currentIsVideo ? location.pathname : '';
     setInterval(function () {
         if (location.href === currentUrl) return;
+        const nextIsVideo = isVideoPage();
+        const nextVideoPath = nextIsVideo ? location.pathname : '';
+        const wasVideo = currentIsVideo;
+        const oldVideoPath = currentVideoPath;
         currentUrl = location.href;
+        currentIsVideo = nextIsVideo;
+        currentVideoPath = nextVideoPath;
+        // VK — SPA. Переход с канала/ленты на видео без полной перезагрузки
+        // оставляет видео-слой чёрным: играет звук и идёт позиция, но кадр не
+        // привязывается к новому документу. Перезагружаем только при входе
+        // в видео (или смене одного видео на другое), а не на обычных SPA-переходах.
+        if (nextIsVideo && (!wasVideo || nextVideoPath !== oldVideoPath)) {
+            setTimeout(function () { location.reload(); }, 80);
+            return;
+        }
         onUrl();
     }, 800);
     window.addEventListener('popstate', onUrl);
