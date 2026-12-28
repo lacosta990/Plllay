@@ -23,6 +23,7 @@ html, body, #spa_root, #spa_global_root, .vkui__root,
 [class*="PlayerOverlayContainer"],
 [data-testid="player-overlay-container"],
 [class*="PlaylistSnackbar__snackbarWrapper"],
+.vkuiPanelHeader__groupHost,
 [data-testid="playlist_modal_snackbar"],
 [class*="OpenInApp" i],
 [class*="open-in-app" i],
@@ -46,7 +47,14 @@ html, body, #spa_root, #spa_global_root, .vkui__root,
 [data-vkit-skeleton],
 [data-vkit-skeleton] *,
 [data-testid="loading-skeleton"],
-[data-testid="loading-skeleton"] * {
+[data-testid="loading-skeleton"] *,
+[class*="Skeleton" i],
+[class*="Skeleton" i] *,
+[class*="Placeholder" i],
+[class*="Placeholder" i] *,
+[data-skeleton-slot],
+[data-skeleton-painted],
+[data-skeleton-screen] {
   display: none !important;
 }
 
