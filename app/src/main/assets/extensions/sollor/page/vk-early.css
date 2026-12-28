@@ -1,0 +1,99 @@
+/* VK video: статичная загрузка и раннее скрытие лишних модулей.
+   Файл подключается как content-script CSS на document-start, поэтому
+   рекомендации и промо не успевают мелькнуть до срабатывания JS. */
+
+html, body, #spa_root, #spa_global_root, .vkui__root,
+.vkuiAppRootStyleContainer__host {
+  background-color: #000 !important;
+}
+
+/* Модули, которые не показываем на странице видео. */
+[data-testid="video_page_recommendations_anchor"],
+[data-testid="video_page_related_video_list_container"],
+[data-testid="video_page_description"],
+[class*="recommend" i],
+[class*="related" i],
+[class*="similar" i],
+[class*="comments" i],
+[id*="comments" i],
+[data-testid*="comment" i],
+[class*="AppPromoButton"],
+[class*="PlayerOverlayContainer"],
+[data-testid="player-overlay-container"],
+[class*="PlaylistSnackbar__snackbarWrapper"],
+[data-testid="playlist_modal_snackbar"],
+[class*="OpenInApp" i],
+[class*="open-in-app" i],
+[class*="open_in_app" i],
+[class*="appPromo" i],
+[class*="app-promo" i],
+[class*="promo" i],
+[data-testid*="promo" i],
+.playButton,
+.playButtonBackground,
+[class*="playButtonBackground" i],
+[data-testid="unstarted-thumb"],
+[class*="unstarted" i] {
+  display: none !important;
+  visibility: hidden !important;
+  pointer-events: none !important;
+}
+
+/* Skeleton скрытых модулей не должен дорисовываться отдельно. */
+[class*="RecommendationSkeleton" i],
+[class*="CarouselSkeleton" i],
+[class*="PromoSkeleton" i],
+[class*="BannerSkeleton" i],
+[class*="AdSkeleton" i],
+[data-skeleton-slot*="recommend" i],
+[data-skeleton-slot*="related" i],
+[data-skeleton-slot*="promo" i],
+[data-skeleton-slot*="banner" i] {
+  display: none !important;
+}
+
+/* Для остающегося контента оставляем статичные заглушки, но убираем
+   shimmer. Скелетоны VK могут анимироваться как на самом элементе, так и
+   на псевдоэлементах/вложенных блоках. */
+#flush_skeleton_container,
+#flush_skeleton_container::before,
+#flush_skeleton_container::after,
+#flush_skeleton_container *,
+#flush_skeleton_container *::before,
+#flush_skeleton_container *::after,
+[data-skeleton-slot],
+[data-skeleton-slot] *,
+[data-skeleton-slot]::before,
+[data-skeleton-slot]::after,
+[data-skeleton-slot] *::before,
+[data-skeleton-slot] *::after,
+[data-skeleton-background],
+[data-skeleton-background]::before,
+[data-skeleton-background]::after,
+[data-skeleton-painted],
+[data-skeleton-painted] *,
+[data-skeleton-painted] *::before,
+[data-skeleton-painted] *::after,
+[data-skeleton-screen],
+[data-skeleton-screen] *,
+[data-skeleton-screen] *::before,
+[data-skeleton-screen] *::after,
+[class*="Skeleton" i],
+[class*="Skeleton" i] *,
+[class*="Skeleton" i]::before,
+[class*="Skeleton" i]::after,
+[class*="Skeleton" i] *::before,
+[class*="Skeleton" i] *::after,
+[class*="Placeholder" i],
+[class*="Placeholder" i] *,
+[class*="Placeholder" i]::before,
+[class*="Placeholder" i]::after,
+[class*="Placeholder" i] *::before,
+[class*="Placeholder" i] *::after,
+[class*="Shimmer" i],
+[class*="Shimmer" i] *,
+[class*="Shimmer" i] *::before,
+[class*="Shimmer" i] *::after {
+  animation: none !important;
+  transition: none !important;
+}

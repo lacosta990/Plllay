@@ -35,6 +35,37 @@
         '[data-testid="unstarted-thumb"]',
         '[class*="unstarted" i]'
     ];
+    const SKELETON_HIDE = [
+        '[class*="RecommendationSkeleton" i]',
+        '[class*="CarouselSkeleton" i]',
+        '[class*="PromoSkeleton" i]',
+        '[class*="BannerSkeleton" i]',
+        '[class*="AdSkeleton" i]',
+        '[data-skeleton-slot*="recommend" i]',
+        '[data-skeleton-slot*="related" i]',
+        '[data-skeleton-slot*="promo" i]',
+        '[data-skeleton-slot*="banner" i]'
+    ];
+    const SKELETON_CSS =
+        '#flush_skeleton_container,#flush_skeleton_container::before,#flush_skeleton_container::after,#flush_skeleton_container *,' +
+        '#flush_skeleton_container *::before,#flush_skeleton_container *::after,' +
+        '[data-skeleton-slot],[data-skeleton-slot] *,' +
+        '[data-skeleton-slot]::before,[data-skeleton-slot]::after,' +
+        '[data-skeleton-slot] *::before,[data-skeleton-slot] *::after,' +
+        '[data-skeleton-background],[data-skeleton-background]::before,[data-skeleton-background]::after,' +
+        '[data-skeleton-painted],[data-skeleton-painted] *,' +
+        '[data-skeleton-painted] *::before,[data-skeleton-painted] *::after,' +
+        '[data-skeleton-screen],[data-skeleton-screen] *,' +
+        '[data-skeleton-screen] *::before,[data-skeleton-screen] *::after,' +
+        '[class*="Skeleton" i],[class*="Skeleton" i] *,' +
+        '[class*="Skeleton" i]::before,[class*="Skeleton" i]::after,' +
+        '[class*="Skeleton" i] *::before,[class*="Skeleton" i] *::after,' +
+        '[class*="Placeholder" i],[class*="Placeholder" i] *,' +
+        '[class*="Placeholder" i]::before,[class*="Placeholder" i]::after,' +
+        '[class*="Placeholder" i] *::before,[class*="Placeholder" i] *::after,' +
+        '[class*="Shimmer" i],[class*="Shimmer" i] *,' +
+        '[class*="Shimmer" i] *::before,[class*="Shimmer" i] *::after' +
+        '{animation:none !important;transition:none !important}';
     const REVEAL_BARS = [
         '.vkuiPanelHeader__host',
         '[data-testid="header_back"]',
@@ -212,6 +243,8 @@
       .vkuiModalCard__host, .vkuiModalCardBase__container,
       .vkuiModalRoot__host { background-color: #000 !important; }
       ${HIDE.join(',\n')} { display: none !important; }
+      ${SKELETON_HIDE.join(',\n')} { display: none !important; }
+      ${SKELETON_CSS}
       html:not(.plllay-vk-chrome-open) ${REVEAL_BARS.join(',\n      html:not(.plllay-vk-chrome-open) ')} { display: none !important; }
       html:not(.plllay-vk-chrome-open) [data-plllay-vk-actions] { display: none !important; }
       html[${RATIO_ATTR}="4:3"] ${ASPECT_HOST} {
