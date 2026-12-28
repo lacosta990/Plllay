@@ -9,5 +9,9 @@
     "jw": "1.0",
     "videojs": "1.0",
     "plyr": "1.0"
-  }
+  },
+  "ads": "1.6",
+  "vkOptimizer": "1.0",
+  "vkVideoPage": "1.0",
+  "vkEarlyCss": "1.0"
 }

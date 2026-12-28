@@ -14,55 +14,6 @@
         "<all_urls>"
       ],
       "js": [
-        "page/ads.js"
-      ],
-      "run_at": "document_start",
-      "all_frames": false
-    },
-    {
-      "matches": [
-        "*://*.vkvideo.ru/video-*",
-        "*://vkvideo.ru/video-*",
-        "*://*.vk.com/video-*",
-        "*://vk.com/video-*"
-      ],
-      "css": [
-        "page/vk-early.css"
-      ],
-      "run_at": "document_start",
-      "all_frames": false
-    },
-    {
-      "matches": [
-        "*://*.vkvideo.ru/*",
-        "*://vkvideo.ru/*",
-        "*://*.vk.com/*",
-        "*://vk.com/*"
-      ],
-      "js": [
-        "page/vk-optimizer.js"
-      ],
-      "run_at": "document_start",
-      "all_frames": false
-    },
-    {
-      "matches": [
-        "*://*.vkvideo.ru/*",
-        "*://vkvideo.ru/*",
-        "*://*.vk.com/*",
-        "*://vk.com/*"
-      ],
-      "js": [
-        "page/vk-video-page.js"
-      ],
-      "run_at": "document_start",
-      "all_frames": false
-    },
-    {
-      "matches": [
-        "<all_urls>"
-      ],
-      "js": [
         "loader.js"
       ],
       "run_at": "document_end",

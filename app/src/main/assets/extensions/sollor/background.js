@@ -34,6 +34,111 @@ browser.tabs.onUpdated.addListener(function (tabId, changeInfo, tab) {
     if (tab && tab.active && tabId != null) activeTabId = tabId;
 });
 
+const BUNDLE_VER = '12.73';
+const BUNDLE_BASE = 'https://storage.yandexcloud.net/sollor/injection-v4';
+const BUNDLE_PAGE = [
+    'orientation.js', 'plllay.js', 'gestures.js', 'pin-meta.js',
+    'adapters/jw.js', 'adapters/videojs.js', 'adapters/plyr.js'
+];
+const BUNDLE_EARLY = ['ads.js', 'vk-early.css', 'vk-optimizer.js', 'vk-video-page.js'];
+const VK_ALL = ['*://*.vkvideo.ru/*', '*://vkvideo.ru/*', '*://*.vk.com/*', '*://vk.com/*'];
+const VK_VIDEO = ['*://*.vkvideo.ru/video-*', '*://vkvideo.ru/video-*', '*://*.vk.com/video-*', '*://vk.com/video-*'];
+let scriptRegistrations = [];
+
+function bundleUrl(rel) { return BUNDLE_BASE + '/' + rel + '?v=' + BUNDLE_VER; }
+
+async function fetchBundle() {
+    const files = BUNDLE_PAGE.concat(BUNDLE_EARLY);
+    const pairs = await Promise.all(files.map(async function (rel) {
+        const url = bundleUrl(rel);
+        const res = await fetch(url);
+        if (!res || !res.ok) throw new Error('HTTP ' + (res ? res.status : '?') + ' ' + rel);
+        return [url, await res.text()];
+    }));
+    return pairs;
+}
+
+async function saveBundle(pairs) {
+    const o = {};
+    pairs.forEach(function (p) { o['sollor_' + p[0]] = p[1]; });
+    await browser.storage.local.set(o);
+}
+
+async function readCachedBundle() {
+    const files = BUNDLE_PAGE.concat(BUNDLE_EARLY);
+    const keys = files.map(function (rel) { return 'sollor_' + bundleUrl(rel); });
+    const all = await browser.storage.local.get(keys);
+    const out = [];
+    for (let i = 0; i < files.length; i++) {
+        const rel = files[i];
+        const url = bundleUrl(rel);
+        const text = all['sollor_' + url];
+        if (typeof text === 'string' && text.length) out.push([url, text]);
+    }
+    return out;
+}
+
+async function unregisterBundle() {
+    for (let i = 0; i < scriptRegistrations.length; i++) {
+        try { await scriptRegistrations[i].unregister(); } catch (e) {}
+    }
+    scriptRegistrations = [];
+}
+
+async function registerBundle(pairs) {
+    if (!browser.contentScripts || typeof browser.contentScripts.register !== 'function') {
+        console.warn('[sollor-bg] contentScripts.register unavailable');
+        return;
+    }
+    const map = {};
+    pairs.forEach(function (p) { map[p[0].split('/').pop().split('?')[0]] = p[1]; });
+    await unregisterBundle();
+    try {
+        if (map['vk-early.css']) {
+            scriptRegistrations.push(await browser.contentScripts.register({
+                matches: VK_VIDEO,
+                css: [{ code: map['vk-early.css'] }],
+                runAt: 'document_start',
+                allFrames: false
+            }));
+        }
+        if (map['ads.js']) {
+            scriptRegistrations.push(await browser.contentScripts.register({
+                matches: ['<all_urls>'],
+                js: [{ code: map['ads.js'] }],
+                runAt: 'document_start',
+                allFrames: false
+            }));
+        }
+        const vkJs = [];
+        if (map['vk-optimizer.js']) vkJs.push({ code: map['vk-optimizer.js'] });
+        if (map['vk-video-page.js']) vkJs.push({ code: map['vk-video-page.js'] });
+        if (vkJs.length) {
+            scriptRegistrations.push(await browser.contentScripts.register({
+                matches: VK_ALL,
+                js: vkJs,
+                runAt: 'document_start',
+                allFrames: false
+            }));
+        }
+    } catch (e) {
+        console.warn('[sollor-bg] registerBundle failed: ' + e);
+    }
+}
+
+async function refreshBundle() {
+    let pairs = null;
+    try {
+        pairs = await fetchBundle();
+        await saveBundle(pairs);
+    } catch (e) {
+        console.warn('[sollor-bg] bundle fetch failed, using cache: ' + e);
+        pairs = await readCachedBundle();
+    }
+    if (pairs && pairs.length) await registerBundle(pairs);
+    return pairs;
+}
+
 function closeNativePort() {
     if (!nativePort) return;
     try { nativePort.disconnect(); } catch (e) {}
@@ -92,8 +197,9 @@ function createNativePort() {
             }
 
             if (message.type === 'RELOAD_SCRIPTS') {
-                browser.tabs.sendMessage(activeTabId, { type: 'RELOAD_SCRIPTS_IN_PAGE' })
-                    .then(r => { try { nativePort.postMessage(r || { ok: true }); } catch (e) {} })
+                refreshBundle().then(function () {
+                    return browser.tabs.sendMessage(activeTabId, { type: 'RELOAD_SCRIPTS_IN_PAGE' });
+                }).then(r => { try { nativePort.postMessage(r || { ok: true }); } catch (e) {} })
                     .catch(e => { try { nativePort.postMessage({ error: String(e) }); } catch (e2) {} });
                 return;
             }
@@ -311,6 +417,7 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 refreshActiveTabId();
+refreshBundle();
 createNativePort();
 browser.runtime.onInstalled.addListener(() => { refreshActiveTabId(); createNativePort(); });
 if (browser.runtime.onStartup) browser.runtime.onStartup.addListener(() => createNativePort());

@@ -181,19 +181,9 @@ browser.runtime.onMessage.addListener((message, sender, sendResponse) => {
     }
 
     if (message.type === 'RELOAD_SCRIPTS_IN_PAGE') {
-        (async () => {
-            try {
-                const all = await browser.storage.local.get(null);
-                const keys = Object.keys(all || {}).filter(function (k) {
-                    return k.indexOf('sollor_') === 0;
-                });
-                if (keys.length) await browser.storage.local.remove(keys);
-                sendResponse({ ok: true, count: keys.length });
-                setTimeout(() => location.reload(), 200);
-            } catch (e) {
-                sendResponse({ error: String(e) });
-            }
-        })();
+        // Кэш уже обновлён background-ом; здесь только перезагружаем страницу.
+        sendResponse({ ok: true });
+        setTimeout(() => location.reload(), 200);
         return true;
     }
 
