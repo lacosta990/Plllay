@@ -10,8 +10,8 @@ android {
         applicationId 'com.example.joywithsollor'
         minSdk 26
         targetSdk 34
-        versionCode 7
-        versionName "2.0.0"
+        versionCode 8
+        versionName "2.1.0"
 
         ndk {
             abiFilters 'arm64-v8a'
@@ -76,4 +76,8 @@ dependencies {
     implementation 'androidx.lifecycle:lifecycle-livedata-ktx:2.6.1'
     implementation 'androidx.fragment:fragment-ktx:1.6.2'
     implementation 'androidx.cardview:cardview:1.0.0'
+
+    // Retro emulation: libretro PS1 core via JNA + touch overlay
+    implementation files('libs/jna.aar')
+    implementation files('libs/retrotouch.aar')
 }

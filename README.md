@@ -225,6 +225,22 @@ The local player has no narrow 48 dp touch strip: the tape works across the full
 
 Tabs are one screen for the web and local files.
 
+## PS1 games
+
+The tabs screen has a gamepad button next to local files. Tap it to choose a PlayStation disc
+image: `.chd`/`.iso`, or `.cue` together with its `.bin` files. A single `.bin`/`.img` is wrapped in
+a generated cue sheet automatically. Long-press the gamepad button to import an optional PS1 BIOS
+file into the app's private system directory.
+
+The game runs in a separate landscape player using the native PCSX-ReARMed libretro core. The
+on-screen controller is built with RetroTouch: D-pad, △○×□, L1/R1, L2/R2, Start/Select, with a
+PS1 profile, per-game layout storage and a built-in layout editor (the sliders button at the top
+right). Touch input is mapped to the core; audio is mixed through an Android AudioTrack and video
+is rendered into a SurfaceView.
+
+The app does not bundle ROMs or BIOS files. Debug builds log the game lifecycle, core loading,
+resolution changes and input events under the `Sollor` logcat tag.
+
 - Favorites sit at the top.
 - The list contains web tabs and local tabs; the active one is marked, the cross closes a tab.
 - At the bottom are local files and extensions; a new tab button sits on the right.
