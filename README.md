@@ -235,8 +235,10 @@ file into the app's private system directory.
 The game runs in a separate landscape player using the native PCSX-ReARMed libretro core. The
 on-screen controller is built with RetroTouch: D-pad, △○×□, L1/R1, L2/R2, Start/Select, with a
 PS1 profile, per-game layout storage and a built-in layout editor (the sliders button at the top
-right). Touch input is mapped to the core; audio is mixed through an Android AudioTrack and video
-is rendered into a SurfaceView.
+right). The core is driven by a native JNI frontend: frames are drawn by an EGL/GLES2 renderer
+into a SurfaceView and audio goes through AAudio; no Java bitmap/canvas or JNA bridge is in the
+hot path. The default build packages arm64-v8a; a legacy 32-bit build can be made with
+`-PtargetAbi=armeabi-v7a`.
 
 The app does not bundle ROMs or BIOS files. Debug builds log the game lifecycle, core loading,
 resolution changes and input events under the `Sollor` logcat tag.

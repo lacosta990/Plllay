@@ -27,3 +27,9 @@ release/signing.env
 app/release/
 .kotlin/
 release/github.token
+
+# Local Android NDK used for the native PS1 frontend
+.ndk/
+
+# ndk-build scratch output
+/obj/

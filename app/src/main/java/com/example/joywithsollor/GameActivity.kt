@@ -32,7 +32,7 @@ class GameActivity : AppCompatActivity() {
     private lateinit var surfaceView: SurfaceView
     private lateinit var retroTouch: RetroTouchView
     private lateinit var status: TextView
-    private var emulator: PsxEmulator? = null
+    private var nativeStarted = false
     private var romFile: File? = null
     private var surfaceReady = false
     private var copyDone = false
@@ -105,8 +105,10 @@ class GameActivity : AppCompatActivity() {
             override fun surfaceDestroyed(holder: SurfaceHolder) {
                 SLog.d(TAG, "GAME_SURFACE destroyed")
                 surfaceReady = false
-                emulator?.stop()
-                emulator = null
+                if (nativeStarted) {
+                    PsxNative.stop()
+                    nativeStarted = false
+                }
             }
         })
 
@@ -176,24 +178,37 @@ class GameActivity : AppCompatActivity() {
     }
 
     private fun startWhenReady() {
-        if (!surfaceReady || !copyDone || emulator != null) return
+        if (!surfaceReady || !copyDone || nativeStarted) return
         val file = romFile ?: return
-        SLog.d(TAG, "GAME_START path=${file.absolutePath}")
-        val emu = PsxEmulator(applicationContext, file, surfaceView.holder, object : PsxEmulator.Listener {
-            override fun onError(message: String) {
-                SLog.w(TAG, "GAME_ERROR $message")
-                runOnUiThread { showError(message) }
-            }
-            override fun onReady() {
-                SLog.d(TAG, "GAME_READY")
-                runOnUiThread {
-                    status.visibility = View.GONE
-                    Toast.makeText(this@GameActivity, "Game started", Toast.LENGTH_SHORT).show()
+        if (!surfaceView.holder.surface.isValid) return
+        val corePath = File(applicationInfo.nativeLibraryDir, "libpcsx_rearmed_libretro_android.so").absolutePath
+        val systemDir = File(filesDir, "psx/system").apply { mkdirs() }
+        val saveDir = File(filesDir, "psx/saves").apply { mkdirs() }
+        SLog.d(TAG, "GAME_START path=${file.absolutePath} core=$corePath backend=native")
+        nativeStarted = true
+        val ok = PsxNative.start(
+            surfaceView.holder.surface,
+            corePath,
+            file.absolutePath,
+            systemDir.absolutePath,
+            saveDir.absolutePath,
+            object : PsxNative.Listener {
+                override fun onError(message: String) {
+                    SLog.w(TAG, "GAME_ERROR $message")
+                    runOnUiThread { showError(message) }
                 }
-            }
-        })
-        emulator = emu
-        emu.start()
+                override fun onReady() {
+                    SLog.d(TAG, "GAME_READY")
+                    runOnUiThread {
+                        status.visibility = View.GONE
+                        Toast.makeText(this@GameActivity, "Game started", Toast.LENGTH_SHORT).show()
+                    }
+                }
+            })
+        if (!ok) {
+            nativeStarted = false
+            showError("Native emulator failed to start")
+        }
     }
 
     private fun showError(message: String) {
@@ -257,28 +272,30 @@ class GameActivity : AppCompatActivity() {
             override fun onAction(actionId: String, pressed: Boolean) {
                 SLog.d(TAG, "GAME_INPUT $actionId pressed=$pressed")
                 val id = actionToLibretro[actionId]
-                if (id != null) emulator?.setButton(id, pressed)
+                if (id != null) PsxNative.setButton(id, pressed)
             }
-            override fun onMove(x: Float, y: Float) { emulator?.setMove(x, y) }
-            override fun onLook(x: Float, y: Float) { emulator?.setLook(x, y) }
+            override fun onMove(x: Float, y: Float) { PsxNative.setAnalog(0, x, y) }
+            override fun onLook(x: Float, y: Float) { PsxNative.setAnalog(1, x, y) }
         })
         SLog.d(TAG, "GAME_TOUCH profile=ps1 controls=${c.size} editable=true")
     }
 
     override fun onResume() {
         super.onResume()
-        emulator?.paused = false
+        if (nativeStarted) PsxNative.setPaused(false)
     }
 
     override fun onPause() {
-        emulator?.paused = true
+        if (nativeStarted) PsxNative.setPaused(true)
         super.onPause()
     }
 
     override fun onDestroy() {
         SLog.d(TAG, "GAME_ACTIVITY destroy")
-        emulator?.stop()
-        emulator = null
+        if (nativeStarted) {
+            PsxNative.stop()
+            nativeStarted = false
+        }
         super.onDestroy()
     }
 
