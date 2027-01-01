@@ -8,15 +8,13 @@ data class PsxOptions(
     val aspectMode: Int = 0,          // 0 auto, 1 4:3, 2 16:9, 3 stretch
     val filterMode: Int = 0,          // 0 linear, 1 nearest
     val dithering: Boolean = false,
-    val enhancedResolution: Boolean = false,
+    val resolutionScale: Int = 1,     // 1x..4x; 3x/4x use Beetle PSX HW
     val frameskip: Boolean = false,
     val showFps: Boolean = false,
     val autoSave: Boolean = true,
     val autoSaveIntervalMinutes: Int = 3,
-    val geometryScale: Int = 100,
-    val geometryOffsetX: Int = 0,
-    val geometryOffsetY: Int = 0,
-    val perspectiveCorrection: Boolean = false
+    val perspectiveCorrection: Boolean = false,
+    val fastBoot: Boolean = true
 )
 
 object PsxSettingsStore {
@@ -25,14 +23,13 @@ object PsxSettingsStore {
     private const val KEY_FILTER = "filter_mode"
     private const val KEY_DITHER = "dithering"
     private const val KEY_ENHANCED = "enhanced_resolution"
+    private const val KEY_RESOLUTION = "resolution_scale"
     private const val KEY_FRAMESKIP = "frameskip"
     private const val KEY_SHOW_FPS = "show_fps"
     private const val KEY_AUTO_SAVE = "auto_save"
     private const val KEY_AUTO_SAVE_INTERVAL = "auto_save_interval_minutes"
-    private const val KEY_GEOMETRY_SCALE = "geometry_scale"
-    private const val KEY_GEOMETRY_X = "geometry_offset_x"
-    private const val KEY_GEOMETRY_Y = "geometry_offset_y"
     private const val KEY_PERSPECTIVE = "perspective_correction"
+    private const val KEY_FAST_BOOT = "fast_boot"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -43,15 +40,14 @@ object PsxSettingsStore {
             aspectMode = p.getInt(KEY_ASPECT, 0),
             filterMode = p.getInt(KEY_FILTER, 0),
             dithering = p.getBoolean(KEY_DITHER, false),
-            enhancedResolution = p.getBoolean(KEY_ENHANCED, false),
+            resolutionScale = p.getInt(KEY_RESOLUTION,
+                if (p.getBoolean(KEY_ENHANCED, false)) 2 else 1).coerceIn(1, 4),
             frameskip = p.getBoolean(KEY_FRAMESKIP, false),
             showFps = p.getBoolean(KEY_SHOW_FPS, false),
             autoSave = p.getBoolean(KEY_AUTO_SAVE, true),
             autoSaveIntervalMinutes = p.getInt(KEY_AUTO_SAVE_INTERVAL, 3),
-            geometryScale = p.getInt(KEY_GEOMETRY_SCALE, 100),
-            geometryOffsetX = p.getInt(KEY_GEOMETRY_X, 0),
-            geometryOffsetY = p.getInt(KEY_GEOMETRY_Y, 0),
-            perspectiveCorrection = p.getBoolean(KEY_PERSPECTIVE, false)
+            perspectiveCorrection = p.getBoolean(KEY_PERSPECTIVE, false),
+            fastBoot = p.getBoolean(KEY_FAST_BOOT, true)
         )
     }
 
@@ -60,15 +56,13 @@ object PsxSettingsStore {
             .putInt(KEY_ASPECT, options.aspectMode)
             .putInt(KEY_FILTER, options.filterMode)
             .putBoolean(KEY_DITHER, options.dithering)
-            .putBoolean(KEY_ENHANCED, options.enhancedResolution)
+            .putInt(KEY_RESOLUTION, options.resolutionScale)
             .putBoolean(KEY_FRAMESKIP, options.frameskip)
             .putBoolean(KEY_SHOW_FPS, options.showFps)
             .putBoolean(KEY_AUTO_SAVE, options.autoSave)
             .putInt(KEY_AUTO_SAVE_INTERVAL, options.autoSaveIntervalMinutes)
-            .putInt(KEY_GEOMETRY_SCALE, options.geometryScale)
-            .putInt(KEY_GEOMETRY_X, options.geometryOffsetX)
-            .putInt(KEY_GEOMETRY_Y, options.geometryOffsetY)
             .putBoolean(KEY_PERSPECTIVE, options.perspectiveCorrection)
+            .putBoolean(KEY_FAST_BOOT, options.fastBoot)
             .apply()
     }
 

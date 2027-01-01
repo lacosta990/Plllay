@@ -18,7 +18,6 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.LinearLayout
 import android.widget.ScrollView
-import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.appcompat.app.AlertDialog
@@ -62,10 +61,13 @@ class GameActivity : AppCompatActivity() {
     private var menuOverlay: View? = null
     private var menuOpen = false
     private var saveDialog: AlertDialog? = null
+    private var statesLoadOnly = false
     private var options = PsxOptions()
     private var stateDir: File? = null
     private var autoSavePath: String? = null
     private var nativeStarted = false
+    private var gameReady = false
+    private var pendingLoad: File? = null
     private var romFile: File? = null
     private var surfaceReady = false
     private var copyDone = false
@@ -89,7 +91,7 @@ class GameActivity : AppCompatActivity() {
             ?: arrayListOf()
         SLog.d(TAG, "GAME_ACTIVITY create name=$gameName uris=$uriStrings")
         options = PsxSettingsStore.load(this)
-        val coreTag = if (options.perspectiveCorrection) "_beetle" else ""
+        val coreTag = if (options.perspectiveCorrection || options.resolutionScale > 2) "_beetle" else ""
         stateDir = GameSaves.dir(this, GameFiles.gameKey(uriStrings, gameName) + coreTag)
         autoSavePath = GameSaves.file(stateDir!!, GameSaves.AUTO_SLOT).absolutePath
 
@@ -149,7 +151,7 @@ class GameActivity : AppCompatActivity() {
             scaleType = android.widget.ImageView.ScaleType.CENTER_INSIDE
             background = getDrawable(R.drawable.bg_circle)
             contentDescription = "Game menu"
-            visibility = View.GONE
+            visibility = View.VISIBLE
             layoutParams = FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.START).apply {
                 leftMargin = dp(8)
                 topMargin = dp(8)
@@ -161,9 +163,9 @@ class GameActivity : AppCompatActivity() {
         menuOverlay = layoutInflater.inflate(R.layout.view_game_menu, root, false).apply {
             visibility = View.GONE
             findViewById<MaterialButton>(R.id.menuResume).setOnClickListener { closeMenu() }
-            findViewById<MaterialButton>(R.id.menuSaveStates).setOnClickListener { showSaveStatesDialog() }
-            findViewById<MaterialButton>(R.id.menuGeometry).setOnClickListener { showGeometryDialog() }
-            findViewById<MaterialButton>(R.id.menuAutoSave).setOnClickListener { showAutoSaveDialog() }
+            findViewById<MaterialButton>(R.id.menuLoadStates).setOnClickListener { showStatesDialog(true) }
+            findViewById<MaterialButton>(R.id.menuSaveStates).setOnClickListener { showStatesDialog(false) }
+            findViewById<MaterialButton>(R.id.menuSettings).setOnClickListener { openSettings() }
             findViewById<MaterialButton>(R.id.menuExit).setOnClickListener {
                 SLog.d(TAG, "GAME_MENU exit")
                 finish()
@@ -178,6 +180,7 @@ class GameActivity : AppCompatActivity() {
             override fun surfaceCreated(holder: SurfaceHolder) {
                 SLog.d(TAG, "GAME_SURFACE created")
                 surfaceReady = true
+                menuButton?.visibility = View.VISIBLE
                 startWhenReady()
             }
             override fun surfaceChanged(holder: SurfaceHolder, format: Int, width: Int, height: Int) {
@@ -191,6 +194,7 @@ class GameActivity : AppCompatActivity() {
                     menuOverlay?.visibility = View.GONE
                 }
                 menuButton?.visibility = View.GONE
+                gameReady = false
                 if (nativeStarted) {
                     PsxNative.stop()
                     nativeStarted = false
@@ -267,7 +271,8 @@ class GameActivity : AppCompatActivity() {
         if (!surfaceReady || !copyDone || nativeStarted) return
         val file = romFile ?: return
         if (!surfaceView.holder.surface.isValid) return
-        val coreFile = if (options.perspectiveCorrection)
+        val useBeetle = options.perspectiveCorrection || options.resolutionScale > 2
+        val coreFile = if (useBeetle)
             "libmednafen_psx_hw_libretro_android.so"
         else
             "libpcsx_rearmed_libretro_android.so"
@@ -286,32 +291,44 @@ class GameActivity : AppCompatActivity() {
                 override fun onError(message: String) {
                     SLog.w(TAG, "GAME_ERROR $message")
                     runOnUiThread {
-                        menuButton?.visibility = View.GONE
+                        gameReady = false
+                        menuButton?.visibility = View.VISIBLE
                         showError(message)
                     }
                 }
                 override fun onReady() {
                     SLog.d(TAG, "GAME_READY")
                     runOnUiThread {
-                        status.visibility = View.GONE
+                        gameReady = true
                         menuButton?.visibility = View.VISIBLE
+                        val pending = pendingLoad
+                        pendingLoad = null
+                        if (pending != null) {
+                            status.text = "Loading state…"
+                            status.visibility = View.VISIBLE
+                            loadSlot(pending)
+                        } else {
+                            status.visibility = View.GONE
+                        }
                         Toast.makeText(this@GameActivity, "Game started", Toast.LENGTH_SHORT).show()
+                        updateMenuLabels()
                     }
                 }
             },
             options.aspectMode,
             options.filterMode,
             options.dithering,
-            options.enhancedResolution,
+            options.resolutionScale,
             options.frameskip,
-            options.perspectiveCorrection
+            options.perspectiveCorrection,
+            options.fastBoot
         )
         if (!ok) {
             nativeStarted = false
-            menuButton?.visibility = View.GONE
+            gameReady = false
+            menuButton?.visibility = View.VISIBLE
             showError("Native emulator failed to start")
         } else {
-            PsxNative.setGeometry(options.geometryScale, options.geometryOffsetX, options.geometryOffsetY)
             autoSavePath?.let { PsxNative.setAutoSave(it, options.autoSave, options.autoSaveIntervalMinutes * 60_000) }
             updateMenuLabels()
         }
@@ -389,12 +406,12 @@ class GameActivity : AppCompatActivity() {
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
     private fun openMenu() {
-        if (menuOpen || !nativeStarted) return
+        if (menuOpen) return
         menuOpen = true
         menuOverlay?.visibility = View.VISIBLE
         menuButton?.visibility = View.GONE
         retroTouch.visibility = View.INVISIBLE
-        PsxNative.setPaused(true)
+        if (nativeStarted) PsxNative.setPaused(true)
         updateMenuLabels()
         SLog.d(TAG, "GAME_MENU open")
     }
@@ -405,23 +422,31 @@ class GameActivity : AppCompatActivity() {
         saveDialog?.dismiss()
         saveDialog = null
         menuOverlay?.visibility = View.GONE
-        menuButton?.visibility = if (nativeStarted) View.VISIBLE else View.GONE
+        menuButton?.visibility = if (surfaceReady) View.VISIBLE else View.GONE
         retroTouch.visibility = View.VISIBLE
         if (nativeStarted) PsxNative.setPaused(false)
         SLog.d(TAG, "GAME_MENU close")
     }
 
     private fun updateMenuLabels() {
+        menuOverlay?.findViewById<TextView>(R.id.menuHeading)?.text =
+            if (gameReady) "PAUSED" else "LOADING"
         menuOverlay?.findViewById<TextView>(R.id.menuGameTitle)?.text = gameName
-        menuOverlay?.findViewById<MaterialButton>(R.id.menuAutoSave)?.text =
-            if (options.autoSave) "Auto-save: every ${options.autoSaveIntervalMinutes} min"
-            else "Auto-save: off"
+        menuOverlay?.findViewById<MaterialButton>(R.id.menuSaveStates)?.apply {
+            isEnabled = gameReady
+            alpha = if (gameReady) 1.0f else 0.45f
+        }
     }
 
     private fun applyAutoSave() {
         autoSavePath?.let {
             PsxNative.setAutoSave(it, options.autoSave, options.autoSaveIntervalMinutes * 60_000)
         }
+    }
+
+    private fun openSettings() {
+        SLog.d(TAG, "GAME_MENU settings")
+        startActivity(Intent(this, PsxSettingsActivity::class.java))
     }
 
     private fun dialogButton(text: String, onClick: () -> Unit): MaterialButton =
@@ -438,8 +463,9 @@ class GameActivity : AppCompatActivity() {
             setOnClickListener { onClick() }
         }
 
-    private fun showSaveStatesDialog() {
+    private fun showStatesDialog(loadOnly: Boolean) {
         val dir = stateDir ?: return
+        statesLoadOnly = loadOnly
         saveDialog?.dismiss()
         val container = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -454,40 +480,44 @@ class GameActivity : AppCompatActivity() {
             }
             row.addView(TextView(this).apply {
                 text = GameSaves.label(slot)
-                setTextColor(Color.parseColor("#202020"))
+                setTextColor(Color.WHITE)
                 textSize = 15f
                 setTypeface(typeface, android.graphics.Typeface.BOLD)
             })
             row.addView(TextView(this).apply {
                 text = GameSaves.describe(file)
-                setTextColor(Color.parseColor("#666666"))
+                setTextColor(Color.parseColor("#9AA0A6"))
                 textSize = 12f
                 setPadding(0, dp(2), 0, dp(4))
             })
             val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
-            if (slot != GameSaves.AUTO_SLOT) {
+            if (!loadOnly && slot != GameSaves.AUTO_SLOT) {
                 buttons.addView(dialogButton("Save") { saveSlot(dir, slot) })
             }
             if (exists) {
                 buttons.addView(dialogButton("Load") { loadSlot(file) })
                 buttons.addView(dialogButton("Delete") { deleteSlot(file) })
             }
-            row.addView(buttons)
+            if (buttons.childCount > 0) row.addView(buttons)
             container.addView(row)
             container.addView(View(this).apply {
-                setBackgroundColor(Color.parseColor("#DDDDDD"))
+                setBackgroundColor(Color.parseColor("#3A3A3E"))
                 layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, 1)
             })
         }
         val scroll = ScrollView(this).apply { addView(container) }
         saveDialog = AlertDialog.Builder(this)
-            .setTitle("Save states")
+            .setTitle(if (loadOnly) "Load states" else "Save states")
             .setView(scroll)
             .setNegativeButton("Close", null)
             .show()
     }
 
     private fun saveSlot(dir: File, slot: Int) {
+        if (!gameReady) {
+            Toast.makeText(this, "Game is still loading", Toast.LENGTH_SHORT).show()
+            return
+        }
         val file = GameSaves.file(dir, slot)
         if (!file.exists()) {
             doSaveState(file)
@@ -507,13 +537,25 @@ class GameActivity : AppCompatActivity() {
         Toast.makeText(this, if (ok) "State saved" else "Save state failed", Toast.LENGTH_SHORT).show()
         saveDialog?.dismiss()
         saveDialog = null
-        if (menuOpen) showSaveStatesDialog()
+        if (menuOpen) showStatesDialog(statesLoadOnly)
     }
 
     private fun loadSlot(file: File) {
+        if (!gameReady) {
+            pendingLoad = file
+            saveDialog?.dismiss()
+            saveDialog = null
+            SLog.d(TAG, "GAME_STATE queued path=${file.absolutePath}")
+            if (menuOpen) closeMenu()
+            status.text = "Loading state…"
+            status.visibility = View.VISIBLE
+            Toast.makeText(this, "State will load after boot", Toast.LENGTH_SHORT).show()
+            return
+        }
         val ok = PsxNative.loadState(file.absolutePath)
         SLog.d(TAG, "GAME_STATE load path=${file.absolutePath} result=$ok")
         Toast.makeText(this, if (ok) "State loaded" else "Load state failed", Toast.LENGTH_SHORT).show()
+        status.visibility = View.GONE
         if (ok) {
             saveDialog?.dismiss()
             saveDialog = null
@@ -527,95 +569,28 @@ class GameActivity : AppCompatActivity() {
         Toast.makeText(this, if (ok) "State deleted" else "Delete failed", Toast.LENGTH_SHORT).show()
         saveDialog?.dismiss()
         saveDialog = null
-        if (menuOpen) showSaveStatesDialog()
-    }
-
-    private fun showAutoSaveDialog() {
-        val values = intArrayOf(0, 1, 3, 5, 10)
-        val labels = arrayOf("Off", "Every 1 minute", "Every 3 minutes", "Every 5 minutes", "Every 10 minutes")
-        var checked = 0
-        if (options.autoSave) {
-            checked = values.indexOf(options.autoSaveIntervalMinutes).takeIf { it > 0 } ?: 2
-        }
-        AlertDialog.Builder(this)
-            .setTitle("Auto-save")
-            .setSingleChoiceItems(labels, checked) { dialog, which ->
-                options = if (which == 0) {
-                    options.copy(autoSave = false)
-                } else {
-                    options.copy(autoSave = true, autoSaveIntervalMinutes = values[which])
-                }
-                PsxSettingsStore.save(this, options)
-                applyAutoSave()
-                updateMenuLabels()
-                SLog.d(TAG, "GAME_MENU autosave $options")
-                dialog.dismiss()
-            }
-            .setNegativeButton("Cancel", null)
-            .show()
-    }
-
-    private fun showGeometryDialog() {
-        val panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(8), dp(20), dp(8))
-        }
-        val scaleLabel = TextView(this)
-        val xLabel = TextView(this)
-        val yLabel = TextView(this)
-        val scaleBar = SeekBar(this).apply {
-            max = 40
-            progress = (options.geometryScale - 80).coerceIn(0, 40)
-        }
-        val xBar = SeekBar(this).apply {
-            max = 40
-            progress = (options.geometryOffsetX + 20).coerceIn(0, 40)
-        }
-        val yBar = SeekBar(this).apply {
-            max = 40
-            progress = (options.geometryOffsetY + 20).coerceIn(0, 40)
-        }
-        fun updateGeometry() {
-            val scale = 80 + scaleBar.progress
-            val offsetX = xBar.progress - 20
-            val offsetY = yBar.progress - 20
-            scaleLabel.text = "Scale: $scale%"
-            xLabel.text = "Horizontal offset: ${if (offsetX > 0) "+" else ""}$offsetX%"
-            yLabel.text = "Vertical offset: ${if (offsetY > 0) "+" else ""}$offsetY%"
-            options = options.copy(geometryScale = scale, geometryOffsetX = offsetX, geometryOffsetY = offsetY)
-            PsxSettingsStore.save(this, options)
-            if (nativeStarted) PsxNative.setGeometry(scale, offsetX, offsetY)
-        }
-        val listener = object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) { updateGeometry() }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        }
-        scaleBar.setOnSeekBarChangeListener(listener)
-        xBar.setOnSeekBarChangeListener(listener)
-        yBar.setOnSeekBarChangeListener(listener)
-        panel.addView(scaleLabel)
-        panel.addView(scaleBar)
-        panel.addView(xLabel)
-        panel.addView(xBar)
-        panel.addView(yLabel)
-        panel.addView(yBar)
-        panel.addView(TextView(this).apply {
-            text = "Changes apply live. Negative offsets move the image up/left."
-            setTextColor(Color.parseColor("#666666"))
-            textSize = 12f
-            setPadding(0, dp(8), 0, 0)
-        })
-        updateGeometry()
-        AlertDialog.Builder(this)
-            .setTitle("Screen geometry")
-            .setView(panel)
-            .setNegativeButton("Close", null)
-            .show()
+        if (menuOpen) showStatesDialog(statesLoadOnly)
     }
 
     override fun onResume() {
         super.onResume()
+        val previous = options
+        val fresh = PsxSettingsStore.load(this)
+        if (fresh != previous) {
+            options = fresh
+            applyAutoSave()
+            updateMenuLabels()
+            val needsRestart = previous.resolutionScale != fresh.resolutionScale ||
+                previous.perspectiveCorrection != fresh.perspectiveCorrection ||
+                previous.fastBoot != fresh.fastBoot ||
+                previous.aspectMode != fresh.aspectMode ||
+                previous.filterMode != fresh.filterMode ||
+                previous.dithering != fresh.dithering ||
+                previous.frameskip != fresh.frameskip
+            if (needsRestart && nativeStarted) {
+                Toast.makeText(this, "Restart the game to apply core settings", Toast.LENGTH_LONG).show()
+            }
+        }
         if (nativeStarted && !menuOpen) PsxNative.setPaused(false)
     }
 
@@ -625,7 +600,7 @@ class GameActivity : AppCompatActivity() {
             closeMenu()
             return
         }
-        if (nativeStarted) {
+        if (surfaceReady) {
             openMenu()
             return
         }

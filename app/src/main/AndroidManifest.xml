@@ -32,17 +32,20 @@
         <activity
             android:name=".GameLibraryActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.JoyWithSollor.Psx" />
 
         <activity
             android:name=".PsxSettingsActivity"
             android:exported="false"
-            android:screenOrientation="portrait" />
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.JoyWithSollor.Psx" />
 
         <activity
             android:name=".GameActivity"
             android:exported="false"
             android:screenOrientation="sensorLandscape"
+            android:theme="@style/Theme.JoyWithSollor.Psx"
             android:configChanges="orientation|screenSize|keyboardHidden|smallestScreenSize|screenLayout" />
 
     </application>

@@ -233,7 +233,8 @@ PlayStation disc image: `.chd`/`.iso`, or `.cue` together with its `.bin` files.
 permissions, can be launched with a tap, and can be removed from the trash button (or by long
 press). Long-press the gamepad button in the tabs screen to import an optional PS1 BIOS file.
 
-The game runs in a separate landscape player using the native PCSX-ReARMed libretro core. The
+The game runs in a separate landscape player using the native libretro frontend (PCSX-ReARMed by
+default; Beetle PSX HW for texture correction and 3x/4x resolution). The
 on-screen controller is built with RetroTouch: D-pad, △○×□, L1/R1, L2/R2, Start/Select, with a
 PS1 profile, per-game layout storage and a built-in layout editor (the sliders button at the top
 right). The core is driven by a native JNI frontend: frames are drawn by an EGL/GLES2 renderer
@@ -241,25 +242,29 @@ into a SurfaceView and audio goes through AAudio; no Java bitmap/canvas or JNA b
 hot path. The default build packages arm64-v8a; a legacy 32-bit build can be made with
 `-PtargetAbi=armeabi-v7a`.
 
-The library's gear button opens PS1 settings: 2x Enhanced Resolution, aspect ratio, Linear/Nearest
-upscale filter, dithering, auto frameskip, FPS overlay, auto-save, screen geometry and BIOS import.
-Changes are stored locally and applied on the next game start.
+The library's gear button and the in-game Settings entry open PS1 settings: 1x/2x/3x/4x upscale
+resolution, aspect ratio, Linear/Nearest upscale filter, dithering, auto frameskip, FPS overlay,
+auto-save, fast boot and BIOS import. Changes are stored locally and applied on the next game start.
+1x/2x use PCSX-ReARMed unless PGXP is enabled; 3x/4x and PGXP use Beetle PSX HW.
+
+**Fast boot.** Enabled by default. It skips the PS1 boot animation (the 3D cube) and the
+memory-card check. It can be disabled in PS1 settings if a game needs the original boot sequence.
 
 **Texture correction.** The "Perspective-correct textures (PGXP)" switch switches the emulator from
 PCSX-ReARMed to Beetle PSX HW (GLES3 hardware renderer with Lightrec CPU dynarec) and enables PGXP
 perspective-correct texturing. This removes the PS1's affine texture warping. The setting is opt-in
 and applies on the next game start; saves are kept per core. On the test device Need for Speed:
-High Stakes runs around 50-60 fps with PGXP (Native 1x or Enhanced 2x), while PCSX-ReARMed remains
-at 60 fps. Leave internal resolution at Native for the best frame rate with PGXP. The bundled PGXP
-core is arm64 only.
+High Stakes runs around 50-60 fps with PGXP (1x or 2x), while PCSX-ReARMed remains at 60 fps.
+Higher internal resolutions cost more. The bundled Beetle core is arm64 only.
 
-Inside a game, tap the menu button at the top-left (or press Back) to pause. The in-game menu has
-Resume, Save states, Screen geometry, Auto-save and Exit game. Save states are stored per game: an
-automatic slot and five manual slots. Each slot can be saved, loaded or deleted. The auto-save slot
-is refreshed at the configured interval and also when a game exits; auto-save can be turned off or
-set to 1/3/5/10 minutes. Geometry corrections (scale, horizontal and vertical offset) apply live
-from the menu and are also available in PS1 settings. Removing a library entry removes its save
-states.
+The in-game menu button is available immediately, including while the game is copying/booting.
+The menu has Resume, Load states, Save states, Settings and Exit game. Load states can be chosen
+while the base game is still starting and are applied as soon as the core is ready; Save states
+become available when the game is running. Save states are stored per game: an automatic slot and
+five manual slots. Each slot can be saved, loaded or deleted. Auto-save is configured in PS1
+settings (it can be turned off or set to 1/3/5/10 minutes) and also writes when a game exits.
+Settings opened from a running game apply on the next game start. The PS1 settings, load/save
+screens and dialogs use the dark app palette. Removing a library entry removes its save states.
 
 The app does not bundle ROMs or BIOS files. Debug builds log the game lifecycle, core loading,
 resolution changes, settings, save states and input events under the `Sollor` logcat tag.

@@ -7,7 +7,6 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.ImageButton
 import android.widget.LinearLayout
-import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -62,7 +61,7 @@ class PsxSettingsActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.settingsReset).setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Reset PS1 settings?")
-                .setMessage("Resolution, upscale filter, aspect, geometry, auto-save, dithering, frameskip and FPS overlay return to defaults.")
+                .setMessage("Resolution, upscale filter, aspect, fast boot, auto-save, dithering, frameskip and FPS overlay return to defaults.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Reset") { _, _ ->
                     options = PsxOptions()
@@ -77,12 +76,12 @@ class PsxSettingsActivity : AppCompatActivity() {
 
     private fun buildUi() {
         container.removeAllViews()
-        addNote("Changes take effect the next time a game starts. PCSX-ReARMed is used by default; texture correction switches to Beetle PSX HW.")
+        addNote("Changes take effect the next time a game starts. PCSX-ReARMed is used by default; texture correction and 3x/4x resolution switch to Beetle PSX HW.")
         addSpinner(
-            "Internal resolution",
-            "Native 1x is fastest. Enhanced 2x renders 3D at twice the internal resolution (takes more CPU; especially heavy with PGXP).",
-            listOf("Native (1x)", "Enhanced (2x)"), if (options.enhancedResolution) 1 else 0
-        ) { index -> options = options.copy(enhancedResolution = index == 1); save() }
+            "Upscale resolution",
+            "1x is native. 2x/3x/4x render 3D at a higher internal resolution and may be slower. 3x and 4x use Beetle PSX HW; restart required.",
+            listOf("1x (Native)", "2x", "3x", "4x"), (options.resolutionScale - 1).coerceIn(0, 3)
+        ) { index -> options = options.copy(resolutionScale = index + 1); save() }
         addSectionTitle("Texture correction")
         if (android.os.Process.is64Bit()) addSwitch(
             "Perspective-correct textures (PGXP)",
@@ -90,6 +89,12 @@ class PsxSettingsActivity : AppCompatActivity() {
             options.perspectiveCorrection
         ) { checked -> options = options.copy(perspectiveCorrection = checked); save() }
         else addNote("Perspective-correct textures (PGXP) require the arm64 build.")
+        addSectionTitle("Startup")
+        addSwitch(
+            "Fast boot",
+            "Skips the PS1 boot animation (the 3D cube) and the memory-card check. Usually safe, but some games may need it off.",
+            options.fastBoot
+        ) { checked -> options = options.copy(fastBoot = checked); save() }
         addSpinner(
             "Aspect ratio",
             "Auto follows the game's native aspect. Stretch fills the screen without letterboxing.",
@@ -130,23 +135,6 @@ class PsxSettingsActivity : AppCompatActivity() {
             options = options.copy(autoSaveIntervalMinutes = listOf(1, 3, 5, 10)[index])
             save()
         }
-
-        addSectionTitle("Screen geometry")
-        addSeekBar(
-            "Scale",
-            "Adjust the game image size. Values above 100% crop the edges; below 100% shrink it.",
-            min = 80, max = 120, value = options.geometryScale, suffix = "%"
-        ) { value -> options = options.copy(geometryScale = value); save() }
-        addSeekBar(
-            "Horizontal offset",
-            "Move the image left or right; useful for overscan or notch compensation.",
-            min = -20, max = 20, value = options.geometryOffsetX, suffix = "%"
-        ) { value -> options = options.copy(geometryOffsetX = value); save() }
-        addSeekBar(
-            "Vertical offset",
-            "Move the image up or down; useful for overscan or notch compensation.",
-            min = -20, max = 20, value = options.geometryOffsetY, suffix = "%"
-        ) { value -> options = options.copy(geometryOffsetY = value); save() }
 
         addSectionTitle("BIOS")
         biosStatus = addStatus()
@@ -245,41 +233,6 @@ class PsxSettingsActivity : AppCompatActivity() {
             setPadding(0, dp(3), 0, 0)
         })
         return row
-    }
-
-    private fun addSeekBar(
-        title: String,
-        summary: String,
-        min: Int,
-        max: Int,
-        value: Int,
-        suffix: String,
-        onChange: (Int) -> Unit
-    ) {
-        val row = row(title, summary)
-        val valueLabel = TextView(this).apply {
-            text = "$value$suffix"
-            setTextColor(Color.parseColor("#C5C5CA"))
-            textSize = 13f
-            setPadding(0, dp(4), 0, 0)
-        }
-        val seek = SeekBar(this).apply {
-            this.max = max - min
-            progress = (value - min).coerceIn(0, max - min)
-        }
-        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
-            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
-                val current = min + progress
-                valueLabel.text = "$current$suffix"
-                if (fromUser) onChange(current)
-            }
-            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
-            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
-        })
-        row.addView(seek)
-        row.addView(valueLabel)
-        container.addView(row)
-        addDivider()
     }
 
     private fun addStatus(): TextView {

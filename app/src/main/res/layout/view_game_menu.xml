@@ -21,19 +21,19 @@
                 android:text="Resume" android:textColor="#FFFFFF"
                 app:backgroundTint="#313131"/>
             <com.google.android.material.button.MaterialButton
+                android:id="@+id/menuLoadStates" android:layout_width="match_parent"
+                android:layout_height="wrap_content" android:layout_marginTop="10dp"
+                android:text="Load states" android:textColor="#FFFFFF"
+                app:backgroundTint="#313131"/>
+            <com.google.android.material.button.MaterialButton
                 android:id="@+id/menuSaveStates" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="10dp"
                 android:text="Save states" android:textColor="#FFFFFF"
                 app:backgroundTint="#313131"/>
             <com.google.android.material.button.MaterialButton
-                android:id="@+id/menuGeometry" android:layout_width="match_parent"
+                android:id="@+id/menuSettings" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="10dp"
-                android:text="Screen geometry" android:textColor="#FFFFFF"
-                app:backgroundTint="#313131"/>
-            <com.google.android.material.button.MaterialButton
-                android:id="@+id/menuAutoSave" android:layout_width="match_parent"
-                android:layout_height="wrap_content" android:layout_marginTop="10dp"
-                android:text="Auto-save" android:textColor="#FFFFFF"
+                android:text="Settings" android:textColor="#FFFFFF"
                 app:backgroundTint="#313131"/>
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/menuExit" android:layout_width="match_parent"
@@ -43,7 +43,7 @@
             <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
                 android:layout_marginTop="16dp" android:textColor="#9AA0A6"
                 android:textSize="12sp"
-                android:text="Save states, geometry and auto-save apply to this game. Auto-save is also written when you exit a game."/>
+                android:text="Save states apply to this game. Settings apply on the next game start; load states can be queued while the game is booting."/>
         </LinearLayout>
     </ScrollView>
 </FrameLayout>

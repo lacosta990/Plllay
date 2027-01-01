@@ -89,9 +89,6 @@ struct Frontend {
     std::atomic<bool> autoSaveEnabled{false};
     std::atomic<int> autoSaveIntervalMs{0};
     std::atomic<int64_t> lastAutoSaveMs{0};
-    std::atomic<int> geometryScale{100};
-    std::atomic<int> geometryOffsetX{0};
-    std::atomic<int> geometryOffsetY{0};
 
     std::mutex commandMutex;
     std::condition_variable commandCv;
@@ -132,9 +129,11 @@ struct Frontend {
     int aspectMode = 0;
     int filterMode = 0;
     bool dithering = false;
-    bool enhancedResolution = false;
+    int resolutionScale = 1;
     bool frameskip = false;
     bool perspectiveCorrection = false;
+    bool fastBoot = true;
+    bool beetleMode = false;
     bool hwEnabled = false;
     struct retro_hw_render_callback hwRender{};
 
@@ -195,16 +194,24 @@ static void coreLog(enum retro_log_level level, const char* fmt, ...) {
 static const char* variableOverride(Frontend* f, const char* key) {
     if (!key || !f) return nullptr;
     if (!strcmp(key, "pcsx_rearmed_dithering")) return f->dithering ? "enabled" : "disabled";
-    if (!strcmp(key, "pcsx_rearmed_neon_enhancement_enable")) return f->enhancedResolution ? "enabled" : "disabled";
+    if (!strcmp(key, "pcsx_rearmed_neon_enhancement_enable")) return f->resolutionScale >= 2 ? "enabled" : "disabled";
     if (!strcmp(key, "pcsx_rearmed_frameskip_type")) return f->frameskip ? "auto" : "disabled";
     if (!strcmp(key, "pcsx_rearmed_drc")) return "enabled";
-    if (!strcmp(key, "pcsx_rearmed_bios")) return "auto";
-    if (f->perspectiveCorrection) {
+    if (!strcmp(key, "pcsx_rearmed_bios")) return f->fastBoot ? "HLE" : "auto";
+    if (!strcmp(key, "pcsx_rearmed_show_bios_bootlogo")) return "disabled";
+    if (f->beetleMode) {
         if (!strcmp(key, "beetle_psx_hw_renderer")) return "hardware_gl";
-        if (!strcmp(key, "beetle_psx_hw_pgxp_mode")) return "memory only";
-        if (!strcmp(key, "beetle_psx_hw_pgxp_texture")) return "enabled";
-        if (!strcmp(key, "beetle_psx_hw_internal_resolution"))
-            return f->enhancedResolution ? "2x" : "1x(native)";
+        if (!strcmp(key, "beetle_psx_hw_pgxp_mode")) return f->perspectiveCorrection ? "memory only" : "disabled";
+        if (!strcmp(key, "beetle_psx_hw_pgxp_texture")) return f->perspectiveCorrection ? "enabled" : "disabled";
+        if (!strcmp(key, "beetle_psx_hw_internal_resolution")) {
+            switch (f->resolutionScale) {
+                case 2: return "2x";
+                case 3: return "3x";
+                case 4: return "4x";
+                default: return "1x(native)";
+            }
+        }
+        if (!strcmp(key, "beetle_psx_hw_skip_bios")) return f->fastBoot ? "enabled" : "disabled";
         if (!strcmp(key, "beetle_psx_hw_dither_mode"))
             return f->dithering ? "1x(native)" : "disabled";
         if (!strcmp(key, "beetle_psx_hw_cpu_dynarec")) return "execute";
@@ -296,14 +303,14 @@ static bool environmentCallback(unsigned cmd, void* data) {
         case RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL:
             return true;
         case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
-            if (data && f->perspectiveCorrection) {
+            if (data && f->beetleMode) {
                 *(unsigned*)data = RETRO_HW_CONTEXT_OPENGLES3;
                 return true;
             }
             return false;
         case RETRO_ENVIRONMENT_SET_HW_RENDER: {
             auto* cb = (struct retro_hw_render_callback*)data;
-            if (!cb || !f->perspectiveCorrection ||
+            if (!cb || !f->beetleMode ||
                 cb->context_type != RETRO_HW_CONTEXT_OPENGLES3) return false;
             cb->get_current_framebuffer = hwGetCurrentFramebuffer;
             cb->get_proc_address = hwGetProcAddress;
@@ -487,13 +494,13 @@ static bool initEgl(Frontend* f) {
     if (!eglInitialize(f->eglDisplay, nullptr, nullptr)) return false;
     eglBindAPI(EGL_OPENGL_ES_API);
     const EGLint configAttribs[] = {
-        EGL_RENDERABLE_TYPE, f->perspectiveCorrection ? EGL_OPENGL_ES3_BIT_KHR : EGL_OPENGL_ES2_BIT,
+        EGL_RENDERABLE_TYPE, f->beetleMode ? EGL_OPENGL_ES3_BIT_KHR : EGL_OPENGL_ES2_BIT,
         EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
         EGL_RED_SIZE, 8,
         EGL_GREEN_SIZE, 8,
         EGL_BLUE_SIZE, 8,
         EGL_ALPHA_SIZE, 8,
-        EGL_DEPTH_SIZE, f->perspectiveCorrection ? 24 : 0,
+        EGL_DEPTH_SIZE, f->beetleMode ? 24 : 0,
         EGL_NONE
     };
     EGLConfig config = nullptr;
@@ -507,7 +514,7 @@ static bool initEgl(Frontend* f) {
         LOGW("EGL window surface failed 0x%x", eglGetError());
         return false;
     }
-    const EGLint ctxAttribs[] = {EGL_CONTEXT_CLIENT_VERSION, f->perspectiveCorrection ? 3 : 2, EGL_NONE};
+    const EGLint ctxAttribs[] = {EGL_CONTEXT_CLIENT_VERSION, f->beetleMode ? 3 : 2, EGL_NONE};
     f->eglContext = eglCreateContext(f->eglDisplay, config, EGL_NO_CONTEXT, ctxAttribs);
     if (f->eglContext == EGL_NO_CONTEXT) return false;
     if (!eglMakeCurrent(f->eglDisplay, f->eglSurface, f->eglSurface, f->eglContext)) return false;
@@ -559,12 +566,12 @@ static bool initEgl(Frontend* f) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
 
-    if (f->perspectiveCorrection) {
+    if (f->beetleMode) {
         glGenFramebuffers(1, &f->hwFbo);
         glBindFramebuffer(GL_FRAMEBUFFER, f->hwFbo);
         glGenTextures(1, &f->hwColor);
         glBindTexture(GL_TEXTURE_2D, f->hwColor);
-        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 2048, 1024, 0,
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 4096, 2048, 0,
                      GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
@@ -573,15 +580,15 @@ static bool initEgl(Frontend* f) {
         glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, f->hwColor, 0);
         glGenRenderbuffers(1, &f->hwDepth);
         glBindRenderbuffer(GL_RENDERBUFFER, f->hwDepth);
-        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, 2048, 1024);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, 4096, 2048);
         glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, f->hwDepth);
         if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
             LOGW("HW_RENDER framebuffer incomplete");
         }
         glBindFramebuffer(GL_FRAMEBUFFER, 0);
-        LOGD("HW_RENDER framebuffer 2048x1024 ready");
+        LOGD("HW_RENDER framebuffer 4096x2048 ready");
     }
-    LOGD("EGL initialized %s", f->perspectiveCorrection ? "GLES3" : "GLES2");
+    LOGD("EGL initialized %s", f->beetleMode ? "GLES3" : "GLES2");
     return true;
 }
 
@@ -694,11 +701,8 @@ static bool renderFrame(Frontend* f) {
                 vh = (int)((float)winW / aspect + 0.5f);
             }
         }
-        float geoScale = f->geometryScale.load(std::memory_order_relaxed) / 100.0f;
-        vw = (int)((float)vw * geoScale + 0.5f);
-        vh = (int)((float)vh * geoScale + 0.5f);
-        int vx = (winW - vw) / 2 + (int)((float)winW * f->geometryOffsetX.load(std::memory_order_relaxed) / 100.0f);
-        int vy = (winH - vh) / 2 + (int)((float)winH * f->geometryOffsetY.load(std::memory_order_relaxed) / 100.0f);
+        int vx = (winW - vw) / 2;
+        int vy = (winH - vh) / 2;
         glViewport(vx, vy, std::max(1, vw), std::max(1, vh));
 
         static const GLfloat verts[] = {
@@ -754,11 +758,8 @@ static bool renderHardwareFrame(Frontend* f) {
             if ((float)winW / (float)winH > aspect) vw = (int)((float)winH * aspect + 0.5f);
             else vh = (int)((float)winW / aspect + 0.5f);
         }
-        float geoScale = f->geometryScale.load(std::memory_order_relaxed) / 100.0f;
-        vw = (int)((float)vw * geoScale + 0.5f);
-        vh = (int)((float)vh * geoScale + 0.5f);
-        int vx = (winW - vw) / 2 + (int)((float)winW * f->geometryOffsetX.load(std::memory_order_relaxed) / 100.0f);
-        int vy = (winH - vh) / 2 + (int)((float)winH * f->geometryOffsetY.load(std::memory_order_relaxed) / 100.0f);
+        int vx = (winW - vw) / 2;
+        int vy = (winH - vh) / 2;
         glViewport(vx, vy, std::max(1, vw), std::max(1, vh));
 
         static const GLfloat verts[] = {
@@ -774,8 +775,8 @@ static bool renderHardwareFrame(Frontend* f) {
         glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, f->filterMode == 1 ? GL_NEAREST : GL_LINEAR);
         glUniform1i(f->uniformTex, 0);
         glUniform2f(f->uniformTexScale,
-                    std::min(1.0f, (float)f->hwW / 2048.0f),
-                    std::min(1.0f, (float)f->hwH / 1024.0f));
+                    std::min(1.0f, (float)f->hwW / 4096.0f),
+                    std::min(1.0f, (float)f->hwH / 2048.0f));
         glUniform1f(f->uniformFlip, 1.0f);
         glEnableVertexAttribArray((GLuint)f->attrPos);
         glEnableVertexAttribArray((GLuint)f->attrTex);
@@ -1101,7 +1102,8 @@ Java_com_example_joywithsollor_PsxNative_start(
         JNIEnv* env, jclass, jobject surface, jstring corePath, jstring romPath,
         jstring systemDir, jstring saveDir, jobject listener,
         jint aspectMode, jint filterMode, jboolean dithering,
-        jboolean enhancedResolution, jboolean frameskip, jboolean perspectiveCorrection) {
+        jint resolutionScale, jboolean frameskip, jboolean perspectiveCorrection,
+        jboolean fastBoot) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (g_frontend) {
         LOGW("GAME_NATIVE start while already running");
@@ -1123,9 +1125,11 @@ Java_com_example_joywithsollor_PsxNative_start(
     f->aspectMode = aspectMode;
     f->filterMode = filterMode;
     f->dithering = dithering == JNI_TRUE;
-    f->enhancedResolution = enhancedResolution == JNI_TRUE;
+    f->resolutionScale = std::max(1, std::min(4, (int)resolutionScale));
     f->frameskip = frameskip == JNI_TRUE;
     f->perspectiveCorrection = perspectiveCorrection == JNI_TRUE;
+    f->fastBoot = fastBoot == JNI_TRUE;
+    f->beetleMode = f->perspectiveCorrection || f->resolutionScale > 2;
     f->listener = env->NewGlobalRef(listener);
     jclass cls = env->GetObjectClass(listener);
     f->listenerClass = cls ? (jclass)env->NewGlobalRef(cls) : nullptr;
@@ -1242,16 +1246,6 @@ Java_com_example_joywithsollor_PsxNative_setAutoSave(
     f->autoSaveIntervalMs.store(intervalMs, std::memory_order_relaxed);
     f->lastAutoSaveMs.store(nowMs(), std::memory_order_relaxed);
     f->autoSaveEnabled.store(enabled == JNI_TRUE, std::memory_order_release);
-}
-
-extern "C" JNIEXPORT void JNICALL
-Java_com_example_joywithsollor_PsxNative_setGeometry(
-        JNIEnv* /*env*/, jclass, jint scale, jint offsetX, jint offsetY) {
-    Frontend* f = g_frontend;
-    if (!f) return;
-    f->geometryScale.store(scale, std::memory_order_relaxed);
-    f->geometryOffsetX.store(offsetX, std::memory_order_relaxed);
-    f->geometryOffsetY.store(offsetY, std::memory_order_relaxed);
 }
 
 }  // namespace

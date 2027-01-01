@@ -27,9 +27,10 @@ class PsxNative {
             aspectMode: Int,
             filterMode: Int,
             dithering: Boolean,
-            enhancedResolution: Boolean,
+            resolutionScale: Int,
             frameskip: Boolean,
-            perspectiveCorrection: Boolean
+            perspectiveCorrection: Boolean,
+            fastBoot: Boolean
         ): Boolean
 
         @JvmStatic external fun stop()
@@ -47,7 +48,5 @@ class PsxNative {
         @JvmStatic external fun loadState(path: String): Boolean
 
         @JvmStatic external fun setAutoSave(path: String, enabled: Boolean, intervalMs: Int)
-
-        @JvmStatic external fun setGeometry(scale: Int, offsetX: Int, offsetY: Int)
     }
 }

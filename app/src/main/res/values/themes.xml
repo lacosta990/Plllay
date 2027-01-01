@@ -8,4 +8,24 @@
         <!-- Цвет навигационного бара (снизу) -->
         <item name="android:navigationBarColor">#202020</item>
     </style>
+
+    <!-- Dark PS1 UI: dialogs, spinner popups and state screens use the same palette. -->
+    <style name="Theme.JoyWithSollor.Psx" parent="Theme.MaterialComponents.NoActionBar">
+        <item name="colorPrimary">#03DAC5</item>
+        <item name="colorPrimaryVariant">#018786</item>
+        <item name="colorOnPrimary">#000000</item>
+        <item name="colorSecondary">#03DAC5</item>
+        <item name="colorOnSecondary">#000000</item>
+        <item name="colorAccent">#03DAC5</item>
+        <item name="colorSurface">#202020</item>
+        <item name="colorOnSurface">#FFFFFF</item>
+        <item name="colorControlActivated">#03DAC5</item>
+        <item name="android:colorBackground">#17171A</item>
+        <item name="android:windowBackground">#17171A</item>
+        <item name="android:textColorPrimary">#FFFFFF</item>
+        <item name="android:textColorSecondary">#9AA0A6</item>
+        <item name="android:statusBarColor">#202020</item>
+        <item name="android:navigationBarColor">#202020</item>
+        <item name="android:windowLightStatusBar">false</item>
+    </style>
 </resources>
