@@ -77,12 +77,18 @@ class PsxSettingsActivity : AppCompatActivity() {
 
     private fun buildUi() {
         container.removeAllViews()
-        addNote("Changes take effect the next time a game starts. The current core is PCSX-ReARMed, so the internal resolution option is its 2x Enhanced Resolution mode.")
+        addNote("Changes take effect the next time a game starts. PCSX-ReARMed is used by default; texture correction switches to Beetle PSX HW.")
         addSpinner(
             "Internal resolution",
-            "Native 1x is fastest. Enhanced 2x renders 3D at twice the internal resolution (takes more CPU).",
+            "Native 1x is fastest. Enhanced 2x renders 3D at twice the internal resolution (takes more CPU; especially heavy with PGXP).",
             listOf("Native (1x)", "Enhanced (2x)"), if (options.enhancedResolution) 1 else 0
         ) { index -> options = options.copy(enhancedResolution = index == 1); save() }
+        addSectionTitle("Texture correction")
+        addSwitch(
+            "Perspective-correct textures (PGXP)",
+            "Uses the Beetle PSX HW core to remove affine texture warping. More accurate but slower than PCSX-ReARMed; restart the game to apply. Use Native 1x for the best FPS.",
+            options.perspectiveCorrection
+        ) { checked -> options = options.copy(perspectiveCorrection = checked); save() }
         addSpinner(
             "Aspect ratio",
             "Auto follows the game's native aspect. Stretch fills the screen without letterboxing.",
@@ -124,7 +130,7 @@ class PsxSettingsActivity : AppCompatActivity() {
             save()
         }
 
-        addSectionTitle("Geometry")
+        addSectionTitle("Screen geometry")
         addSeekBar(
             "Scale",
             "Adjust the game image size. Values above 100% crop the edges; below 100% shrink it.",

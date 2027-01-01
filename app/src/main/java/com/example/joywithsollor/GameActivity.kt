@@ -89,7 +89,8 @@ class GameActivity : AppCompatActivity() {
             ?: arrayListOf()
         SLog.d(TAG, "GAME_ACTIVITY create name=$gameName uris=$uriStrings")
         options = PsxSettingsStore.load(this)
-        stateDir = GameSaves.dir(this, GameFiles.gameKey(uriStrings, gameName))
+        val coreTag = if (options.perspectiveCorrection) "_beetle" else ""
+        stateDir = GameSaves.dir(this, GameFiles.gameKey(uriStrings, gameName) + coreTag)
         autoSavePath = GameSaves.file(stateDir!!, GameSaves.AUTO_SLOT).absolutePath
 
         WindowCompat.setDecorFitsSystemWindows(window, false)
@@ -266,10 +267,13 @@ class GameActivity : AppCompatActivity() {
         if (!surfaceReady || !copyDone || nativeStarted) return
         val file = romFile ?: return
         if (!surfaceView.holder.surface.isValid) return
-        val corePath = File(applicationInfo.nativeLibraryDir, "libpcsx_rearmed_libretro_android.so").absolutePath
+        val coreFile = if (options.perspectiveCorrection)
+            "libmednafen_psx_hw_libretro_android.so"
+        else
+            "libpcsx_rearmed_libretro_android.so"
+        val corePath = File(applicationInfo.nativeLibraryDir, coreFile).absolutePath
         val systemDir = File(filesDir, "psx/system").apply { mkdirs() }
         val saveDir = File(filesDir, "psx/saves").apply { mkdirs() }
-        options = PsxSettingsStore.load(this)
         SLog.d(TAG, "GAME_START path=${file.absolutePath} core=$corePath backend=native options=$options")
         nativeStarted = true
         val ok = PsxNative.start(
@@ -299,7 +303,8 @@ class GameActivity : AppCompatActivity() {
             options.filterMode,
             options.dithering,
             options.enhancedResolution,
-            options.frameskip
+            options.frameskip,
+            options.perspectiveCorrection
         )
         if (!ok) {
             nativeStarted = false
@@ -603,7 +608,7 @@ class GameActivity : AppCompatActivity() {
         })
         updateGeometry()
         AlertDialog.Builder(this)
-            .setTitle("Geometry")
+            .setTitle("Screen geometry")
             .setView(panel)
             .setNegativeButton("Close", null)
             .show()

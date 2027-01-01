@@ -242,11 +242,18 @@ hot path. The default build packages arm64-v8a; a legacy 32-bit build can be mad
 `-PtargetAbi=armeabi-v7a`.
 
 The library's gear button opens PS1 settings: 2x Enhanced Resolution, aspect ratio, Linear/Nearest
-upscale filter, dithering, auto frameskip, FPS overlay, auto-save, geometry correction and BIOS
-import. Changes are stored locally and applied on the next game start.
+upscale filter, dithering, auto frameskip, FPS overlay, auto-save, screen geometry and BIOS import.
+Changes are stored locally and applied on the next game start.
+
+**Texture correction.** The "Perspective-correct textures (PGXP)" switch switches the emulator from
+PCSX-ReARMed to Beetle PSX HW (software renderer with Lightrec CPU dynarec) and enables PGXP
+perspective-correct texturing. This removes the PS1's affine texture warping. The setting is opt-in
+and applies on the next game start; saves are kept per core. On the test device Need for Speed:
+High Stakes runs around 60 fps at Native 1x with PGXP and around 50-59 fps at Enhanced 2x, so leave
+internal resolution at Native for the best frame rate. The bundled PGXP core is arm64 only.
 
 Inside a game, tap the menu button at the top-left (or press Back) to pause. The in-game menu has
-Resume, Save states, Geometry, Auto-save and Exit game. Save states are stored per game: an
+Resume, Save states, Screen geometry, Auto-save and Exit game. Save states are stored per game: an
 automatic slot and five manual slots. Each slot can be saved, loaded or deleted. The auto-save slot
 is refreshed at the configured interval and also when a game exits; auto-save can be turned off or
 set to 1/3/5/10 minutes. Geometry corrections (scale, horizontal and vertical offset) apply live

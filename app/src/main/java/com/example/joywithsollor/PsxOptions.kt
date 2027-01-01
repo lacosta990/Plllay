@@ -15,7 +15,8 @@ data class PsxOptions(
     val autoSaveIntervalMinutes: Int = 3,
     val geometryScale: Int = 100,
     val geometryOffsetX: Int = 0,
-    val geometryOffsetY: Int = 0
+    val geometryOffsetY: Int = 0,
+    val perspectiveCorrection: Boolean = false
 )
 
 object PsxSettingsStore {
@@ -31,6 +32,7 @@ object PsxSettingsStore {
     private const val KEY_GEOMETRY_SCALE = "geometry_scale"
     private const val KEY_GEOMETRY_X = "geometry_offset_x"
     private const val KEY_GEOMETRY_Y = "geometry_offset_y"
+    private const val KEY_PERSPECTIVE = "perspective_correction"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -48,7 +50,8 @@ object PsxSettingsStore {
             autoSaveIntervalMinutes = p.getInt(KEY_AUTO_SAVE_INTERVAL, 3),
             geometryScale = p.getInt(KEY_GEOMETRY_SCALE, 100),
             geometryOffsetX = p.getInt(KEY_GEOMETRY_X, 0),
-            geometryOffsetY = p.getInt(KEY_GEOMETRY_Y, 0)
+            geometryOffsetY = p.getInt(KEY_GEOMETRY_Y, 0),
+            perspectiveCorrection = p.getBoolean(KEY_PERSPECTIVE, false)
         )
     }
 
@@ -65,6 +68,7 @@ object PsxSettingsStore {
             .putInt(KEY_GEOMETRY_SCALE, options.geometryScale)
             .putInt(KEY_GEOMETRY_X, options.geometryOffsetX)
             .putInt(KEY_GEOMETRY_Y, options.geometryOffsetY)
+            .putBoolean(KEY_PERSPECTIVE, options.perspectiveCorrection)
             .apply()
     }
 

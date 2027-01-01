@@ -14,7 +14,6 @@ class PsxNative {
 
     companion object {
         init {
-            System.loadLibrary("pcsx_rearmed_libretro_android")
             System.loadLibrary("psxfrontend")
         }
 
@@ -29,7 +28,8 @@ class PsxNative {
             filterMode: Int,
             dithering: Boolean,
             enhancedResolution: Boolean,
-            frameskip: Boolean
+            frameskip: Boolean,
+            perspectiveCorrection: Boolean
         ): Boolean
 
         @JvmStatic external fun stop()

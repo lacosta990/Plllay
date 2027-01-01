@@ -126,6 +126,7 @@ struct Frontend {
     bool dithering = false;
     bool enhancedResolution = false;
     bool frameskip = false;
+    bool perspectiveCorrection = false;
 
     std::vector<uint8_t> frameBuf;
     std::vector<uint8_t> uploadBuf;
@@ -188,6 +189,16 @@ static const char* variableOverride(Frontend* f, const char* key) {
     if (!strcmp(key, "pcsx_rearmed_frameskip_type")) return f->frameskip ? "auto" : "disabled";
     if (!strcmp(key, "pcsx_rearmed_drc")) return "enabled";
     if (!strcmp(key, "pcsx_rearmed_bios")) return "auto";
+    if (f->perspectiveCorrection) {
+        if (!strcmp(key, "beetle_psx_hw_renderer")) return "software";
+        if (!strcmp(key, "beetle_psx_hw_pgxp_mode")) return "memory only";
+        if (!strcmp(key, "beetle_psx_hw_pgxp_texture")) return "enabled";
+        if (!strcmp(key, "beetle_psx_hw_internal_resolution"))
+            return f->enhancedResolution ? "2x" : "1x(native)";
+        if (!strcmp(key, "beetle_psx_hw_dither_mode"))
+            return f->dithering ? "1x(native)" : "disabled";
+        if (!strcmp(key, "beetle_psx_hw_cpu_dynarec")) return "execute";
+    }
     return nullptr;
 }
 
@@ -930,7 +941,7 @@ Java_com_example_joywithsollor_PsxNative_start(
         JNIEnv* env, jclass, jobject surface, jstring corePath, jstring romPath,
         jstring systemDir, jstring saveDir, jobject listener,
         jint aspectMode, jint filterMode, jboolean dithering,
-        jboolean enhancedResolution, jboolean frameskip) {
+        jboolean enhancedResolution, jboolean frameskip, jboolean perspectiveCorrection) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (g_frontend) {
         LOGW("GAME_NATIVE start while already running");
@@ -954,6 +965,7 @@ Java_com_example_joywithsollor_PsxNative_start(
     f->dithering = dithering == JNI_TRUE;
     f->enhancedResolution = enhancedResolution == JNI_TRUE;
     f->frameskip = frameskip == JNI_TRUE;
+    f->perspectiveCorrection = perspectiveCorrection == JNI_TRUE;
     f->listener = env->NewGlobalRef(listener);
     jclass cls = env->GetObjectClass(listener);
     f->listenerClass = cls ? (jclass)env->NewGlobalRef(cls) : nullptr;

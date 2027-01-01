@@ -28,7 +28,7 @@
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/menuGeometry" android:layout_width="match_parent"
                 android:layout_height="wrap_content" android:layout_marginTop="10dp"
-                android:text="Geometry" android:textColor="#FFFFFF"
+                android:text="Screen geometry" android:textColor="#FFFFFF"
                 app:backgroundTint="#313131"/>
             <com.google.android.material.button.MaterialButton
                 android:id="@+id/menuAutoSave" android:layout_width="match_parent"
