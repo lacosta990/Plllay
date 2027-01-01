@@ -3,6 +3,7 @@
 #include <android/native_window.h>
 #include <android/native_window_jni.h>
 #include <EGL/egl.h>
+#include <EGL/eglext.h>
 #include <GLES2/gl2.h>
 #include <aaudio/AAudio.h>
 #include <dlfcn.h>
@@ -111,9 +112,16 @@ struct Frontend {
     EGLContext eglContext = EGL_NO_CONTEXT;
     GLuint program = 0;
     GLuint texture = 0;
+    GLuint hwFbo = 0;
+    GLuint hwColor = 0;
+    GLuint hwDepth = 0;
     GLint attrPos = -1;
     GLint attrTex = -1;
     GLint uniformTex = -1;
+    GLint uniformTexScale = -1;
+    GLint uniformFlip = -1;
+    int hwW = 0;
+    int hwH = 0;
     int texW = 0;
     int texH = 0;
     bool tex565 = false;
@@ -127,6 +135,8 @@ struct Frontend {
     bool enhancedResolution = false;
     bool frameskip = false;
     bool perspectiveCorrection = false;
+    bool hwEnabled = false;
+    struct retro_hw_render_callback hwRender{};
 
     std::vector<uint8_t> frameBuf;
     std::vector<uint8_t> uploadBuf;
@@ -190,7 +200,7 @@ static const char* variableOverride(Frontend* f, const char* key) {
     if (!strcmp(key, "pcsx_rearmed_drc")) return "enabled";
     if (!strcmp(key, "pcsx_rearmed_bios")) return "auto";
     if (f->perspectiveCorrection) {
-        if (!strcmp(key, "beetle_psx_hw_renderer")) return "software";
+        if (!strcmp(key, "beetle_psx_hw_renderer")) return "hardware_gl";
         if (!strcmp(key, "beetle_psx_hw_pgxp_mode")) return "memory only";
         if (!strcmp(key, "beetle_psx_hw_pgxp_texture")) return "enabled";
         if (!strcmp(key, "beetle_psx_hw_internal_resolution"))
@@ -198,8 +208,18 @@ static const char* variableOverride(Frontend* f, const char* key) {
         if (!strcmp(key, "beetle_psx_hw_dither_mode"))
             return f->dithering ? "1x(native)" : "disabled";
         if (!strcmp(key, "beetle_psx_hw_cpu_dynarec")) return "execute";
+        if (!strcmp(key, "beetle_psx_hw_filter")) return f->filterMode == 1 ? "nearest" : "bilinear";
     }
     return nullptr;
+}
+
+static uintptr_t hwGetCurrentFramebuffer() {
+    Frontend* f = g_frontend;
+    return f && f->hwFbo ? (uintptr_t)f->hwFbo : 0;
+}
+
+static retro_proc_address_t hwGetProcAddress(const char* name) {
+    return (retro_proc_address_t)eglGetProcAddress(name);
 }
 
 static bool environmentCallback(unsigned cmd, void* data) {
@@ -275,6 +295,24 @@ static bool environmentCallback(unsigned cmd, void* data) {
             return true;
         case RETRO_ENVIRONMENT_SET_PERFORMANCE_LEVEL:
             return true;
+        case RETRO_ENVIRONMENT_GET_PREFERRED_HW_RENDER:
+            if (data && f->perspectiveCorrection) {
+                *(unsigned*)data = RETRO_HW_CONTEXT_OPENGLES3;
+                return true;
+            }
+            return false;
+        case RETRO_ENVIRONMENT_SET_HW_RENDER: {
+            auto* cb = (struct retro_hw_render_callback*)data;
+            if (!cb || !f->perspectiveCorrection ||
+                cb->context_type != RETRO_HW_CONTEXT_OPENGLES3) return false;
+            cb->get_current_framebuffer = hwGetCurrentFramebuffer;
+            cb->get_proc_address = hwGetProcAddress;
+            f->hwRender = *cb;
+            f->hwEnabled = true;
+            LOGD("HW_RENDER accepted GLES3 depth=%d stencil=%d",
+                 cb->depth ? 1 : 0, cb->stencil ? 1 : 0);
+            return true;
+        }
         default:
             return false;
     }
@@ -282,7 +320,12 @@ static bool environmentCallback(unsigned cmd, void* data) {
 
 static void videoCallback(const void* data, unsigned width, unsigned height, size_t pitch) {
     Frontend* f = g_frontend;
-    if (!f || !data || width == 0 || height == 0) return;
+    if (!f) return;
+    if (f->hwEnabled) {
+        if (width && height) { f->hwW = (int)width; f->hwH = (int)height; }
+        return;
+    }
+    if (!data || width == 0 || height == 0) return;
     const unsigned bpp = (f->pixelFormat == RETRO_PIXEL_FORMAT_XRGB8888) ? 4u : 2u;
     const size_t rowBytes = (size_t)width * bpp;
     if (rowBytes > pitch) return;
@@ -444,12 +487,13 @@ static bool initEgl(Frontend* f) {
     if (!eglInitialize(f->eglDisplay, nullptr, nullptr)) return false;
     eglBindAPI(EGL_OPENGL_ES_API);
     const EGLint configAttribs[] = {
-        EGL_RENDERABLE_TYPE, EGL_OPENGL_ES2_BIT,
+        EGL_RENDERABLE_TYPE, f->perspectiveCorrection ? EGL_OPENGL_ES3_BIT_KHR : EGL_OPENGL_ES2_BIT,
         EGL_SURFACE_TYPE, EGL_WINDOW_BIT,
         EGL_RED_SIZE, 8,
         EGL_GREEN_SIZE, 8,
         EGL_BLUE_SIZE, 8,
         EGL_ALPHA_SIZE, 8,
+        EGL_DEPTH_SIZE, f->perspectiveCorrection ? 24 : 0,
         EGL_NONE
     };
     EGLConfig config = nullptr;
@@ -463,7 +507,7 @@ static bool initEgl(Frontend* f) {
         LOGW("EGL window surface failed 0x%x", eglGetError());
         return false;
     }
-    const EGLint ctxAttribs[] = {EGL_CONTEXT_CLIENT_VERSION, 2, EGL_NONE};
+    const EGLint ctxAttribs[] = {EGL_CONTEXT_CLIENT_VERSION, f->perspectiveCorrection ? 3 : 2, EGL_NONE};
     f->eglContext = eglCreateContext(f->eglDisplay, config, EGL_NO_CONTEXT, ctxAttribs);
     if (f->eglContext == EGL_NO_CONTEXT) return false;
     if (!eglMakeCurrent(f->eglDisplay, f->eglSurface, f->eglSurface, f->eglContext)) return false;
@@ -473,8 +517,11 @@ static bool initEgl(Frontend* f) {
             "attribute vec2 aPos;\n"
             "attribute vec2 aTex;\n"
             "varying vec2 vTex;\n"
+            "uniform vec2 uTexScale;\n"
+            "uniform float uFlip;\n"
             "void main() {\n"
-            "  vTex = aTex;\n"
+            "  vTex = aTex * uTexScale;\n"
+            "  if (uFlip > 0.5) vTex.y = uTexScale.y - vTex.y;\n"
             "  gl_Position = vec4(aPos, 0.0, 1.0);\n"
             "}\n";
     const char* fs =
@@ -499,6 +546,8 @@ static bool initEgl(Frontend* f) {
     f->attrPos = glGetAttribLocation(f->program, "aPos");
     f->attrTex = glGetAttribLocation(f->program, "aTex");
     f->uniformTex = glGetUniformLocation(f->program, "uTex");
+    f->uniformTexScale = glGetUniformLocation(f->program, "uTexScale");
+    f->uniformFlip = glGetUniformLocation(f->program, "uFlip");
     glDisable(GL_DEPTH_TEST);
     glDisable(GL_CULL_FACE);
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
@@ -509,7 +558,30 @@ static bool initEgl(Frontend* f) {
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
-    LOGD("EGL initialized GLES2");
+
+    if (f->perspectiveCorrection) {
+        glGenFramebuffers(1, &f->hwFbo);
+        glBindFramebuffer(GL_FRAMEBUFFER, f->hwFbo);
+        glGenTextures(1, &f->hwColor);
+        glBindTexture(GL_TEXTURE_2D, f->hwColor);
+        glTexImage2D(GL_TEXTURE_2D, 0, GL_RGBA, 2048, 1024, 0,
+                     GL_RGBA, GL_UNSIGNED_BYTE, nullptr);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
+        glFramebufferTexture2D(GL_FRAMEBUFFER, GL_COLOR_ATTACHMENT0, GL_TEXTURE_2D, f->hwColor, 0);
+        glGenRenderbuffers(1, &f->hwDepth);
+        glBindRenderbuffer(GL_RENDERBUFFER, f->hwDepth);
+        glRenderbufferStorage(GL_RENDERBUFFER, GL_DEPTH_COMPONENT16, 2048, 1024);
+        glFramebufferRenderbuffer(GL_FRAMEBUFFER, GL_DEPTH_ATTACHMENT, GL_RENDERBUFFER, f->hwDepth);
+        if (glCheckFramebufferStatus(GL_FRAMEBUFFER) != GL_FRAMEBUFFER_COMPLETE) {
+            LOGW("HW_RENDER framebuffer incomplete");
+        }
+        glBindFramebuffer(GL_FRAMEBUFFER, 0);
+        LOGD("HW_RENDER framebuffer 2048x1024 ready");
+    }
+    LOGD("EGL initialized %s", f->perspectiveCorrection ? "GLES3" : "GLES2");
     return true;
 }
 
@@ -519,6 +591,18 @@ static void destroyEgl(Frontend* f) {
         if (f->texture) {
             glDeleteTextures(1, &f->texture);
             f->texture = 0;
+        }
+        if (f->hwFbo) {
+            glDeleteFramebuffers(1, &f->hwFbo);
+            f->hwFbo = 0;
+        }
+        if (f->hwColor) {
+            glDeleteTextures(1, &f->hwColor);
+            f->hwColor = 0;
+        }
+        if (f->hwDepth) {
+            glDeleteRenderbuffers(1, &f->hwDepth);
+            f->hwDepth = 0;
         }
         if (f->program) {
             glDeleteProgram(f->program);
@@ -627,6 +711,8 @@ static bool renderFrame(Frontend* f) {
         glActiveTexture(GL_TEXTURE0);
         glBindTexture(GL_TEXTURE_2D, f->texture);
         glUniform1i(f->uniformTex, 0);
+        glUniform2f(f->uniformTexScale, 1.0f, 1.0f);
+        glUniform1f(f->uniformFlip, 0.0f);
         glEnableVertexAttribArray((GLuint)f->attrPos);
         glEnableVertexAttribArray((GLuint)f->attrTex);
         glVertexAttribPointer((GLuint)f->attrPos, 2, GL_FLOAT, GL_FALSE,
@@ -637,6 +723,70 @@ static bool renderFrame(Frontend* f) {
     }
     if (!eglSwapBuffers(f->eglDisplay, f->eglSurface)) {
         LOGW("EGL swap failed 0x%x", eglGetError());
+        return false;
+    }
+    return true;
+}
+
+static bool renderHardwareFrame(Frontend* f) {
+    EGLint winW = 1;
+    EGLint winH = 1;
+    eglQuerySurface(f->eglDisplay, f->eglSurface, EGL_WIDTH, &winW);
+    eglQuerySurface(f->eglDisplay, f->eglSurface, EGL_HEIGHT, &winH);
+    if (winW <= 0 || winH <= 0) return true;
+
+    glBindFramebuffer(GL_FRAMEBUFFER, 0);
+    glViewport(0, 0, winW, winH);
+    glDisable(GL_DEPTH_TEST);
+    glDisable(GL_CULL_FACE);
+    glDisable(GL_BLEND);
+    glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+    glClear(GL_COLOR_BUFFER_BIT);
+
+    if (f->hwW > 0 && f->hwH > 0) {
+        float aspect = f->aspectRatio;
+        if (!(aspect > 0.01f)) aspect = (float)f->hwW / (float)f->hwH;
+        if (f->aspectMode == 1) aspect = 4.0f / 3.0f;
+        else if (f->aspectMode == 2) aspect = 16.0f / 9.0f;
+        int vw = winW;
+        int vh = winH;
+        if (f->aspectMode != 3) {
+            if ((float)winW / (float)winH > aspect) vw = (int)((float)winH * aspect + 0.5f);
+            else vh = (int)((float)winW / aspect + 0.5f);
+        }
+        float geoScale = f->geometryScale.load(std::memory_order_relaxed) / 100.0f;
+        vw = (int)((float)vw * geoScale + 0.5f);
+        vh = (int)((float)vh * geoScale + 0.5f);
+        int vx = (winW - vw) / 2 + (int)((float)winW * f->geometryOffsetX.load(std::memory_order_relaxed) / 100.0f);
+        int vy = (winH - vh) / 2 + (int)((float)winH * f->geometryOffsetY.load(std::memory_order_relaxed) / 100.0f);
+        glViewport(vx, vy, std::max(1, vw), std::max(1, vh));
+
+        static const GLfloat verts[] = {
+            -1.0f, -1.0f, 0.0f, 1.0f,
+            -1.0f,  1.0f, 0.0f, 0.0f,
+             1.0f, -1.0f, 1.0f, 1.0f,
+             1.0f,  1.0f, 1.0f, 0.0f
+        };
+        glUseProgram(f->program);
+        glActiveTexture(GL_TEXTURE0);
+        glBindTexture(GL_TEXTURE_2D, f->hwColor);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, f->filterMode == 1 ? GL_NEAREST : GL_LINEAR);
+        glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, f->filterMode == 1 ? GL_NEAREST : GL_LINEAR);
+        glUniform1i(f->uniformTex, 0);
+        glUniform2f(f->uniformTexScale,
+                    std::min(1.0f, (float)f->hwW / 2048.0f),
+                    std::min(1.0f, (float)f->hwH / 1024.0f));
+        glUniform1f(f->uniformFlip, 1.0f);
+        glEnableVertexAttribArray((GLuint)f->attrPos);
+        glEnableVertexAttribArray((GLuint)f->attrTex);
+        glVertexAttribPointer((GLuint)f->attrPos, 2, GL_FLOAT, GL_FALSE,
+                              4 * sizeof(GLfloat), verts);
+        glVertexAttribPointer((GLuint)f->attrTex, 2, GL_FLOAT, GL_FALSE,
+                              4 * sizeof(GLfloat), verts + 2);
+        glDrawArrays(GL_TRIANGLE_STRIP, 0, 4);
+    }
+    if (!eglSwapBuffers(f->eglDisplay, f->eglSurface)) {
+        LOGW("HW_RENDER swap failed 0x%x", eglGetError());
         return false;
     }
     return true;
@@ -736,6 +886,10 @@ static bool loadCore(Frontend* f) {
     }
     f->gameLoaded = true;
     f->core.retro_set_controller_port_device(0, RETRO_DEVICE_JOYPAD);
+    if (f->hwEnabled && f->hwRender.context_reset) {
+        f->hwRender.context_reset();
+        LOGD("HW_RENDER context_reset done");
+    }
     return true;
 }
 
@@ -747,6 +901,10 @@ static void cleanup(Frontend* f) {
         saveStateToFile(f, f->autoSavePath, "exit");
     }
     stopAudio(f);
+    if (f->hwEnabled && f->hwRender.context_destroy) {
+        f->hwRender.context_destroy();
+        f->hwEnabled = false;
+    }
     if (f->coreInitialized) {
         if (f->gameLoaded && f->core.retro_unload_game) f->core.retro_unload_game();
         if (f->core.retro_deinit) f->core.retro_deinit();
@@ -885,7 +1043,9 @@ static void* threadMain(void* arg) {
                 continue;
             }
             f->core.retro_run();
-            if (!renderFrame(f)) {
+            if (f->hwEnabled) {
+                if (!renderHardwareFrame(f)) break;
+            } else if (!renderFrame(f)) {
                 // Surface was probably destroyed; let the Java side stop us.
                 LOGW("GAME_NATIVE render stopped");
                 break;

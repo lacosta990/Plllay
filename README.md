@@ -246,11 +246,12 @@ upscale filter, dithering, auto frameskip, FPS overlay, auto-save, screen geomet
 Changes are stored locally and applied on the next game start.
 
 **Texture correction.** The "Perspective-correct textures (PGXP)" switch switches the emulator from
-PCSX-ReARMed to Beetle PSX HW (software renderer with Lightrec CPU dynarec) and enables PGXP
+PCSX-ReARMed to Beetle PSX HW (GLES3 hardware renderer with Lightrec CPU dynarec) and enables PGXP
 perspective-correct texturing. This removes the PS1's affine texture warping. The setting is opt-in
 and applies on the next game start; saves are kept per core. On the test device Need for Speed:
-High Stakes runs around 60 fps at Native 1x with PGXP and around 50-59 fps at Enhanced 2x, so leave
-internal resolution at Native for the best frame rate. The bundled PGXP core is arm64 only.
+High Stakes runs around 50-60 fps with PGXP (Native 1x or Enhanced 2x), while PCSX-ReARMed remains
+at 60 fps. Leave internal resolution at Native for the best frame rate with PGXP. The bundled PGXP
+core is arm64 only.
 
 Inside a game, tap the menu button at the top-left (or press Back) to pause. The in-game menu has
 Resume, Save states, Screen geometry, Auto-save and Exit game. Save states are stored per game: an

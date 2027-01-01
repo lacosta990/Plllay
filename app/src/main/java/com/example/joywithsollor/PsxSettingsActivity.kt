@@ -84,11 +84,12 @@ class PsxSettingsActivity : AppCompatActivity() {
             listOf("Native (1x)", "Enhanced (2x)"), if (options.enhancedResolution) 1 else 0
         ) { index -> options = options.copy(enhancedResolution = index == 1); save() }
         addSectionTitle("Texture correction")
-        addSwitch(
+        if (android.os.Process.is64Bit()) addSwitch(
             "Perspective-correct textures (PGXP)",
             "Uses the Beetle PSX HW core to remove affine texture warping. More accurate but slower than PCSX-ReARMed; restart the game to apply. Use Native 1x for the best FPS.",
             options.perspectiveCorrection
         ) { checked -> options = options.copy(perspectiveCorrection = checked); save() }
+        else addNote("Perspective-correct textures (PGXP) require the arm64 build.")
         addSpinner(
             "Aspect ratio",
             "Auto follows the game's native aspect. Stretch fills the screen without letterboxing.",

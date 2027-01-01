@@ -247,12 +247,12 @@ arm64-v8a; 32-битную сборку можно сделать с `-PtargetAb
 следующем запуске игры.
 
 **Коррекция текстур.** Переключатель "Perspective-correct textures (PGXP)" переключает эмулятор с
-PCSX-ReARMed на Beetle PSX HW (software renderer с CPU-динамическим рекомпилятором Lightrec) и
+PCSX-ReARMed на Beetle PSX HW (GLES3 hardware renderer с CPU-динамическим рекомпилятором Lightrec) и
 включает перспективную коррекцию текстур PGXP. Это убирает аффинные искажения текстур PS1.
 Настройка необязательная и применяется при следующем запуске игры; сохранения для каждого ядра
-хранятся отдельно. На тестовом устройстве Need for Speed: High Stakes идёт примерно 60 fps при
-Native 1x с PGXP и примерно 50-59 fps при Enhanced 2x, поэтому для максимального FPS оставляйте
-внутреннее разрешение Native. Ядро PGXP собрано только для arm64.
+хранятся отдельно. На тестовом устройстве Need for Speed: High Stakes с PGXP идёт примерно 50-60
+fps (Native 1x или Enhanced 2x), а PCSX-ReARMed по-прежнему держит 60 fps. Для максимального FPS с
+PGXP оставляйте внутреннее разрешение Native. Ядро PGXP собрано только для arm64.
 
 В игре нажмите кнопку меню слева сверху (или Back), чтобы поставить игру на паузу. В игровом меню
 есть Resume, Save states, Screen geometry, Auto-save и Exit game. Состояния сохраняются для каждой игры:
