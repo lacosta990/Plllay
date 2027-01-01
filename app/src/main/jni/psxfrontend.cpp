@@ -15,6 +15,7 @@
 #include <atomic>
 #include <chrono>
 #include <cmath>
+#include <condition_variable>
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
@@ -58,6 +59,9 @@ struct CoreApi {
     void (*retro_unload_game)(void) = nullptr;
     void (*retro_run)(void) = nullptr;
     void (*retro_set_controller_port_device)(unsigned, unsigned) = nullptr;
+    size_t (*retro_serialize_size)(void) = nullptr;
+    bool (*retro_serialize)(void*, size_t) = nullptr;
+    bool (*retro_unserialize)(const void*, size_t) = nullptr;
 };
 
 struct Frontend {
@@ -79,6 +83,21 @@ struct Frontend {
     std::atomic<float> analog[4]{};
     std::atomic<float> currentFps{0.0f};
     std::string lastError;
+
+    std::string autoSavePath;
+    std::atomic<bool> autoSaveEnabled{false};
+    std::atomic<int> autoSaveIntervalMs{0};
+    std::atomic<int64_t> lastAutoSaveMs{0};
+    std::atomic<int> geometryScale{100};
+    std::atomic<int> geometryOffsetX{0};
+    std::atomic<int> geometryOffsetY{0};
+
+    std::mutex commandMutex;
+    std::condition_variable commandCv;
+    int pendingCommand = 0; // 1 save, 2 load
+    std::string pendingCommandPath;
+    bool commandDone = false;
+    bool commandResult = false;
 
     pthread_t thread{};
     bool threadStarted = false;
@@ -580,9 +599,12 @@ static bool renderFrame(Frontend* f) {
                 vh = (int)((float)winW / aspect + 0.5f);
             }
         }
-        int vx = (winW - vw) / 2;
-        int vy = (winH - vh) / 2;
-        glViewport(vx, vy, vw, vh);
+        float geoScale = f->geometryScale.load(std::memory_order_relaxed) / 100.0f;
+        vw = (int)((float)vw * geoScale + 0.5f);
+        vh = (int)((float)vh * geoScale + 0.5f);
+        int vx = (winW - vw) / 2 + (int)((float)winW * f->geometryOffsetX.load(std::memory_order_relaxed) / 100.0f);
+        int vy = (winH - vh) / 2 + (int)((float)winH * f->geometryOffsetY.load(std::memory_order_relaxed) / 100.0f);
+        glViewport(vx, vy, std::max(1, vw), std::max(1, vh));
 
         static const GLfloat verts[] = {
             -1.0f, -1.0f, 0.0f, 1.0f,
@@ -655,6 +677,9 @@ static bool loadCore(Frontend* f) {
     ok &= loadSymbol(f->core.handle, "retro_unload_game", f->core.retro_unload_game);
     ok &= loadSymbol(f->core.handle, "retro_run", f->core.retro_run);
     ok &= loadSymbol(f->core.handle, "retro_set_controller_port_device", f->core.retro_set_controller_port_device);
+    ok &= loadSymbol(f->core.handle, "retro_serialize_size", f->core.retro_serialize_size);
+    ok &= loadSymbol(f->core.handle, "retro_serialize", f->core.retro_serialize);
+    ok &= loadSymbol(f->core.handle, "retro_unserialize", f->core.retro_unserialize);
     if (!ok) {
         f->lastError = "Missing libretro symbols";
         return false;
@@ -703,7 +728,13 @@ static bool loadCore(Frontend* f) {
     return true;
 }
 
+static bool saveStateToFile(Frontend* f, const std::string& path, const char* reason);
+
 static void cleanup(Frontend* f) {
+    if (f->coreInitialized && f->gameLoaded && f->autoSaveEnabled.load(std::memory_order_acquire) &&
+        !f->autoSavePath.empty()) {
+        saveStateToFile(f, f->autoSavePath, "exit");
+    }
     stopAudio(f);
     if (f->coreInitialized) {
         if (f->gameLoaded && f->core.retro_unload_game) f->core.retro_unload_game();
@@ -719,6 +750,92 @@ static void cleanup(Frontend* f) {
         ANativeWindow_release(f->window);
         f->window = nullptr;
     }
+}
+
+static int64_t nowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+static bool saveStateToFile(Frontend* f, const std::string& path, const char* reason) {
+    if (!f || path.empty() || !f->coreInitialized || !f->gameLoaded ||
+        !f->core.retro_serialize_size || !f->core.retro_serialize) return false;
+    size_t size = f->core.retro_serialize_size();
+    if (size == 0 || size > 128u * 1024u * 1024u) {
+        LOGW("SAVESTATE_ERROR size=%zu", size);
+        return false;
+    }
+    std::vector<uint8_t> data(size);
+    if (!f->core.retro_serialize(data.data(), size)) {
+        LOGW("SAVESTATE_ERROR serialize failed");
+        return false;
+    }
+    const std::string tmp = path + ".tmp";
+    FILE* fp = fopen(tmp.c_str(), "wb");
+    if (!fp) {
+        LOGW("SAVESTATE_ERROR open %s", tmp.c_str());
+        return false;
+    }
+    const size_t written = fwrite(data.data(), 1, data.size(), fp);
+    fflush(fp);
+    fsync(fileno(fp));
+    fclose(fp);
+    if (written != data.size() || rename(tmp.c_str(), path.c_str()) != 0) {
+        remove(tmp.c_str());
+        LOGW("SAVESTATE_ERROR write rename %s", path.c_str());
+        return false;
+    }
+    LOGD("SAVESTATE_SAVE reason=%s path=%s size=%zu", reason, path.c_str(), size);
+    return true;
+}
+
+static bool loadStateFromFile(Frontend* f, const std::string& path) {
+    if (!f || path.empty() || !f->coreInitialized || !f->gameLoaded ||
+        !f->core.retro_unserialize) return false;
+    FILE* fp = fopen(path.c_str(), "rb");
+    if (!fp) {
+        LOGW("SAVESTATE_ERROR open load %s", path.c_str());
+        return false;
+    }
+    fseek(fp, 0, SEEK_END);
+    long sz = ftell(fp);
+    fseek(fp, 0, SEEK_SET);
+    if (sz <= 0 || sz > 128L * 1024L * 1024L) {
+        fclose(fp);
+        LOGW("SAVESTATE_ERROR load size=%ld", sz);
+        return false;
+    }
+    std::vector<uint8_t> data((size_t)sz);
+    const size_t read = fread(data.data(), 1, data.size(), fp);
+    fclose(fp);
+    if (read != data.size()) {
+        LOGW("SAVESTATE_ERROR read %s", path.c_str());
+        return false;
+    }
+    const bool ok = f->core.retro_unserialize(data.data(), data.size());
+    LOGD("SAVESTATE_LOAD path=%s size=%zu result=%d", path.c_str(), data.size(), ok ? 1 : 0);
+    return ok;
+}
+
+static void processStateCommand(Frontend* f) {
+    int command = 0;
+    std::string path;
+    {
+        std::lock_guard<std::mutex> lock(f->commandMutex);
+        if (f->pendingCommand == 0) return;
+        command = f->pendingCommand;
+        path = f->pendingCommandPath;
+        f->pendingCommand = 0;
+    }
+    bool result = false;
+    if (command == 1) result = saveStateToFile(f, path, "manual");
+    else if (command == 2) result = loadStateFromFile(f, path);
+    {
+        std::lock_guard<std::mutex> lock(f->commandMutex);
+        f->commandResult = result;
+        f->commandDone = true;
+    }
+    f->commandCv.notify_all();
 }
 
 // ---------------------------------------------------------------------------
@@ -750,6 +867,7 @@ static void* threadMain(void* arg) {
         auto lastLog = nextFrame;
         uint64_t frames = 0;
         while (f->running.load(std::memory_order_acquire)) {
+            processStateCommand(f);
             if (f->paused.load(std::memory_order_acquire)) {
                 std::this_thread::sleep_for(std::chrono::milliseconds(10));
                 nextFrame = std::chrono::steady_clock::now();
@@ -762,6 +880,15 @@ static void* threadMain(void* arg) {
                 break;
             }
             frames++;
+            if (f->autoSaveEnabled.load(std::memory_order_acquire) && f->autoSaveIntervalMs.load() > 0 &&
+                !f->autoSavePath.empty()) {
+                const int64_t nowSave = nowMs();
+                if (nowSave - f->lastAutoSaveMs.load(std::memory_order_relaxed) >= f->autoSaveIntervalMs.load()) {
+                    if (saveStateToFile(f, f->autoSavePath, "auto")) {
+                        f->lastAutoSaveMs.store(nowSave, std::memory_order_relaxed);
+                    }
+                }
+            }
             const auto now = std::chrono::steady_clock::now();
             auto fpsDuration = std::chrono::duration_cast<std::chrono::milliseconds>(now - fpsStart);
             if (fpsDuration.count() >= 2000) {
@@ -904,6 +1031,55 @@ extern "C" JNIEXPORT jdouble JNICALL
 Java_com_example_joywithsollor_PsxNative_fps(JNIEnv* /*env*/, jclass) {
     Frontend* f = g_frontend;
     return f ? (jdouble)f->currentFps.load(std::memory_order_relaxed) : 0.0;
+}
+
+static jboolean requestStateCommand(JNIEnv* env, jclass, jstring path, int command) {
+    Frontend* f = g_frontend;
+    if (!f || !path) return JNI_FALSE;
+    std::string p = jstringToStd(env, path);
+    std::unique_lock<std::mutex> lock(f->commandMutex);
+    if (!f->running.load(std::memory_order_acquire) || !f->gameLoaded || f->pendingCommand != 0) {
+        return JNI_FALSE;
+    }
+    f->pendingCommand = command;
+    f->pendingCommandPath = p;
+    f->commandDone = false;
+    f->commandCv.notify_all();
+    bool done = f->commandCv.wait_for(lock, std::chrono::seconds(5),
+                                     [&]{ return f->commandDone; });
+    return (done && f->commandResult) ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_example_joywithsollor_PsxNative_saveState(JNIEnv* env, jclass, jstring path) {
+    return requestStateCommand(env, nullptr, path, 1);
+}
+
+extern "C" JNIEXPORT jboolean JNICALL
+Java_com_example_joywithsollor_PsxNative_loadState(JNIEnv* env, jclass, jstring path) {
+    return requestStateCommand(env, nullptr, path, 2);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_example_joywithsollor_PsxNative_setAutoSave(
+        JNIEnv* env, jclass, jstring path, jboolean enabled, jint intervalMs) {
+    Frontend* f = g_frontend;
+    if (!f) return;
+    f->autoSaveEnabled.store(false, std::memory_order_release);
+    f->autoSavePath = jstringToStd(env, path);
+    f->autoSaveIntervalMs.store(intervalMs, std::memory_order_relaxed);
+    f->lastAutoSaveMs.store(nowMs(), std::memory_order_relaxed);
+    f->autoSaveEnabled.store(enabled == JNI_TRUE, std::memory_order_release);
+}
+
+extern "C" JNIEXPORT void JNICALL
+Java_com_example_joywithsollor_PsxNative_setGeometry(
+        JNIEnv* /*env*/, jclass, jint scale, jint offsetX, jint offsetY) {
+    Frontend* f = g_frontend;
+    if (!f) return;
+    f->geometryScale.store(scale, std::memory_order_relaxed);
+    f->geometryOffsetX.store(offsetX, std::memory_order_relaxed);
+    f->geometryOffsetY.store(offsetY, std::memory_order_relaxed);
 }
 
 }  // namespace

@@ -2,6 +2,7 @@ package com.example.joywithsollor
 
 import android.content.Context
 import android.net.Uri
+import java.security.MessageDigest
 
 /** Shared helpers for PS1 disc images. */
 object GameFiles {
@@ -18,6 +19,13 @@ object GameFiles {
     fun titleFromName(mainName: String): String {
         val base = mainName.substringBeforeLast('.', mainName)
         return base.replace('_', ' ').trim().ifBlank { mainName }
+    }
+
+    fun gameKey(uris: List<String>, mainName: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+        val input = uris.sorted().joinToString("|") + "|" + mainName
+        val bytes = digest.digest(input.toByteArray(Charsets.UTF_8))
+        return bytes.joinToString("") { String.format("%02x", it) }
     }
 
     fun persistReadPermission(context: Context, uri: Uri) {

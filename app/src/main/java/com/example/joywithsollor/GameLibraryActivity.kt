@@ -99,6 +99,7 @@ class GameLibraryActivity : AppCompatActivity() {
             .setNegativeButton("Cancel", null)
             .setPositiveButton("Remove") { _, _ ->
                 GameLibraryStore.remove(this, entry.id)
+                GameSaves.dir(this, GameFiles.gameKey(entry.uris, entry.mainName)).deleteRecursively()
                 SLog.d("Sollor", "GAME_LIBRARY remove id=${entry.id}")
                 refresh()
             }

@@ -10,7 +10,12 @@ data class PsxOptions(
     val dithering: Boolean = false,
     val enhancedResolution: Boolean = false,
     val frameskip: Boolean = false,
-    val showFps: Boolean = false
+    val showFps: Boolean = false,
+    val autoSave: Boolean = true,
+    val autoSaveIntervalMinutes: Int = 3,
+    val geometryScale: Int = 100,
+    val geometryOffsetX: Int = 0,
+    val geometryOffsetY: Int = 0
 )
 
 object PsxSettingsStore {
@@ -21,6 +26,11 @@ object PsxSettingsStore {
     private const val KEY_ENHANCED = "enhanced_resolution"
     private const val KEY_FRAMESKIP = "frameskip"
     private const val KEY_SHOW_FPS = "show_fps"
+    private const val KEY_AUTO_SAVE = "auto_save"
+    private const val KEY_AUTO_SAVE_INTERVAL = "auto_save_interval_minutes"
+    private const val KEY_GEOMETRY_SCALE = "geometry_scale"
+    private const val KEY_GEOMETRY_X = "geometry_offset_x"
+    private const val KEY_GEOMETRY_Y = "geometry_offset_y"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -33,7 +43,12 @@ object PsxSettingsStore {
             dithering = p.getBoolean(KEY_DITHER, false),
             enhancedResolution = p.getBoolean(KEY_ENHANCED, false),
             frameskip = p.getBoolean(KEY_FRAMESKIP, false),
-            showFps = p.getBoolean(KEY_SHOW_FPS, false)
+            showFps = p.getBoolean(KEY_SHOW_FPS, false),
+            autoSave = p.getBoolean(KEY_AUTO_SAVE, true),
+            autoSaveIntervalMinutes = p.getInt(KEY_AUTO_SAVE_INTERVAL, 3),
+            geometryScale = p.getInt(KEY_GEOMETRY_SCALE, 100),
+            geometryOffsetX = p.getInt(KEY_GEOMETRY_X, 0),
+            geometryOffsetY = p.getInt(KEY_GEOMETRY_Y, 0)
         )
     }
 
@@ -45,6 +60,11 @@ object PsxSettingsStore {
             .putBoolean(KEY_ENHANCED, options.enhancedResolution)
             .putBoolean(KEY_FRAMESKIP, options.frameskip)
             .putBoolean(KEY_SHOW_FPS, options.showFps)
+            .putBoolean(KEY_AUTO_SAVE, options.autoSave)
+            .putInt(KEY_AUTO_SAVE_INTERVAL, options.autoSaveIntervalMinutes)
+            .putInt(KEY_GEOMETRY_SCALE, options.geometryScale)
+            .putInt(KEY_GEOMETRY_X, options.geometryOffsetX)
+            .putInt(KEY_GEOMETRY_Y, options.geometryOffsetY)
             .apply()
     }
 

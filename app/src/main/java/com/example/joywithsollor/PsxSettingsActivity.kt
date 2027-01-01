@@ -7,6 +7,7 @@ import android.view.ViewGroup
 import android.widget.ArrayAdapter
 import android.widget.ImageButton
 import android.widget.LinearLayout
+import android.widget.SeekBar
 import android.widget.Spinner
 import android.widget.TextView
 import android.widget.Toast
@@ -61,7 +62,7 @@ class PsxSettingsActivity : AppCompatActivity() {
         findViewById<MaterialButton>(R.id.settingsReset).setOnClickListener {
             AlertDialog.Builder(this)
                 .setTitle("Reset PS1 settings?")
-                .setMessage("Resolution, upscale filter, aspect, dithering, frameskip and FPS overlay return to defaults.")
+                .setMessage("Resolution, upscale filter, aspect, geometry, auto-save, dithering, frameskip and FPS overlay return to defaults.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Reset") { _, _ ->
                     options = PsxOptions()
@@ -107,6 +108,38 @@ class PsxSettingsActivity : AppCompatActivity() {
             "Show the current emulator frame rate at the bottom of the game screen.",
             options.showFps
         ) { checked -> options = options.copy(showFps = checked); save() }
+
+        addSwitch(
+            "Auto-save",
+            "Write a save state periodically and again when the game exits. The auto slot is separate from manual slots.",
+            options.autoSave
+        ) { checked -> options = options.copy(autoSave = checked); save() }
+        addSpinner(
+            "Auto-save interval",
+            "How often the auto-save slot is refreshed while the game is running.",
+            listOf("Every 1 minute", "Every 3 minutes", "Every 5 minutes", "Every 10 minutes"),
+            when (options.autoSaveIntervalMinutes) { 1 -> 0; 5 -> 2; 10 -> 3; else -> 1 }
+        ) { index ->
+            options = options.copy(autoSaveIntervalMinutes = listOf(1, 3, 5, 10)[index])
+            save()
+        }
+
+        addSectionTitle("Geometry")
+        addSeekBar(
+            "Scale",
+            "Adjust the game image size. Values above 100% crop the edges; below 100% shrink it.",
+            min = 80, max = 120, value = options.geometryScale, suffix = "%"
+        ) { value -> options = options.copy(geometryScale = value); save() }
+        addSeekBar(
+            "Horizontal offset",
+            "Move the image left or right; useful for overscan or notch compensation.",
+            min = -20, max = 20, value = options.geometryOffsetX, suffix = "%"
+        ) { value -> options = options.copy(geometryOffsetX = value); save() }
+        addSeekBar(
+            "Vertical offset",
+            "Move the image up or down; useful for overscan or notch compensation.",
+            min = -20, max = 20, value = options.geometryOffsetY, suffix = "%"
+        ) { value -> options = options.copy(geometryOffsetY = value); save() }
 
         addSectionTitle("BIOS")
         biosStatus = addStatus()
@@ -205,6 +238,41 @@ class PsxSettingsActivity : AppCompatActivity() {
             setPadding(0, dp(3), 0, 0)
         })
         return row
+    }
+
+    private fun addSeekBar(
+        title: String,
+        summary: String,
+        min: Int,
+        max: Int,
+        value: Int,
+        suffix: String,
+        onChange: (Int) -> Unit
+    ) {
+        val row = row(title, summary)
+        val valueLabel = TextView(this).apply {
+            text = "$value$suffix"
+            setTextColor(Color.parseColor("#C5C5CA"))
+            textSize = 13f
+            setPadding(0, dp(4), 0, 0)
+        }
+        val seek = SeekBar(this).apply {
+            this.max = max - min
+            progress = (value - min).coerceIn(0, max - min)
+        }
+        seek.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) {
+                val current = min + progress
+                valueLabel.text = "$current$suffix"
+                if (fromUser) onChange(current)
+            }
+            override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+            override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+        })
+        row.addView(seek)
+        row.addView(valueLabel)
+        container.addView(row)
+        addDivider()
     }
 
     private fun addStatus(): TextView {

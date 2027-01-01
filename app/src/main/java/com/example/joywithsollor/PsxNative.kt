@@ -41,5 +41,13 @@ class PsxNative {
         @JvmStatic external fun setPaused(paused: Boolean)
 
         @JvmStatic external fun fps(): Double
+
+        @JvmStatic external fun saveState(path: String): Boolean
+
+        @JvmStatic external fun loadState(path: String): Boolean
+
+        @JvmStatic external fun setAutoSave(path: String, enabled: Boolean, intervalMs: Int)
+
+        @JvmStatic external fun setGeometry(scale: Int, offsetX: Int, offsetY: Int)
     }
 }

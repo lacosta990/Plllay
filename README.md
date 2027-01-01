@@ -242,10 +242,19 @@ hot path. The default build packages arm64-v8a; a legacy 32-bit build can be mad
 `-PtargetAbi=armeabi-v7a`.
 
 The library's gear button opens PS1 settings: 2x Enhanced Resolution, aspect ratio, Linear/Nearest
-upscale filter, dithering, auto frameskip, FPS overlay and BIOS import. Changes are stored locally
-and applied on the next game start. The app does not bundle ROMs or BIOS files. Debug builds log
-the game lifecycle, core loading, resolution changes, settings and input events under the
-`Sollor` logcat tag.
+upscale filter, dithering, auto frameskip, FPS overlay, auto-save, geometry correction and BIOS
+import. Changes are stored locally and applied on the next game start.
+
+Inside a game, tap the menu button at the top-left (or press Back) to pause. The in-game menu has
+Resume, Save states, Geometry, Auto-save and Exit game. Save states are stored per game: an
+automatic slot and five manual slots. Each slot can be saved, loaded or deleted. The auto-save slot
+is refreshed at the configured interval and also when a game exits; auto-save can be turned off or
+set to 1/3/5/10 minutes. Geometry corrections (scale, horizontal and vertical offset) apply live
+from the menu and are also available in PS1 settings. Removing a library entry removes its save
+states.
+
+The app does not bundle ROMs or BIOS files. Debug builds log the game lifecycle, core loading,
+resolution changes, settings, save states and input events under the `Sollor` logcat tag.
 
 - Favorites sit at the top.
 - The list contains web tabs and local tabs; the active one is marked, the cross closes a tab.
