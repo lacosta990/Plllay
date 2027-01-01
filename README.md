@@ -227,10 +227,11 @@ Tabs are one screen for the web and local files.
 
 ## PS1 games
 
-The tabs screen has a gamepad button next to local files. Tap it to choose a PlayStation disc
-image: `.chd`/`.iso`, or `.cue` together with its `.bin` files. A single `.bin`/`.img` is wrapped in
-a generated cue sheet automatically. Long-press the gamepad button to import an optional PS1 BIOS
-file into the app's private system directory.
+The tabs screen has a gamepad button next to local files. It opens the PS1 library. Tap + to add a
+PlayStation disc image: `.chd`/`.iso`, or `.cue` together with its `.bin` files. A single
+`.bin`/`.img` is wrapped in a generated cue sheet automatically. Library entries keep their SAF
+permissions, can be launched with a tap, and can be removed from the trash button (or by long
+press). Long-press the gamepad button in the tabs screen to import an optional PS1 BIOS file.
 
 The game runs in a separate landscape player using the native PCSX-ReARMed libretro core. The
 on-screen controller is built with RetroTouch: D-pad, △○×□, L1/R1, L2/R2, Start/Select, with a
@@ -240,8 +241,11 @@ into a SurfaceView and audio goes through AAudio; no Java bitmap/canvas or JNA b
 hot path. The default build packages arm64-v8a; a legacy 32-bit build can be made with
 `-PtargetAbi=armeabi-v7a`.
 
-The app does not bundle ROMs or BIOS files. Debug builds log the game lifecycle, core loading,
-resolution changes and input events under the `Sollor` logcat tag.
+The library's gear button opens PS1 settings: 2x Enhanced Resolution, aspect ratio, Linear/Nearest
+upscale filter, dithering, auto frameskip, FPS overlay and BIOS import. Changes are stored locally
+and applied on the next game start. The app does not bundle ROMs or BIOS files. Debug builds log
+the game lifecycle, core loading, resolution changes, settings and input events under the
+`Sollor` logcat tag.
 
 - Favorites sit at the top.
 - The list contains web tabs and local tabs; the active one is marked, the cross closes a tab.

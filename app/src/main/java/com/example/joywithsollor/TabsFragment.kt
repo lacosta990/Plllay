@@ -65,30 +65,6 @@ class TabsFragment : Fragment() {
         }
         filesBtn.setOnClickListener { pickLocal.launch(arrayOf("video/*")) }
 
-        // Выбор образа игры PS1: можно выбрать .chd/.iso или .cue вместе с .bin.
-        val pickGame = registerForActivityResult(
-            androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()
-        ) { uris ->
-            if (!uris.isNullOrEmpty()) {
-                val names = ArrayList<String>()
-                for (uri in uris) {
-                    try {
-                        requireContext().contentResolver.takePersistableUriPermission(
-                            uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
-                    } catch (e: Throwable) {}
-                    names.add(LocalPlayerFragment.displayName(requireContext(), uri))
-                }
-                val main = names.firstOrNull { it.endsWith(".cue", true) }
-                    ?: names.firstOrNull { it.endsWith(".chd", true) }
-                    ?: names.firstOrNull { it.endsWith(".iso", true) }
-                    ?: names.firstOrNull { it.endsWith(".pbp", true) }
-                    ?: names.firstOrNull { it.endsWith(".bin", true) || it.endsWith(".img", true) }
-                    ?: names.firstOrNull().orEmpty()
-                SLog.d("Sollor", "GAME_PICK count=" + uris.size + " names=" + names + " main=" + main)
-                (requireActivity() as? MainActivity)?.sendVideoCommand("pause")
-                GameActivity.start(requireContext(), ArrayList(uris.map { it.toString() }), main)
-            }
-        }
         val pickBios = registerForActivityResult(
             androidx.activity.result.contract.ActivityResultContracts.OpenDocument()
         ) { uri ->
@@ -119,13 +95,9 @@ class TabsFragment : Fragment() {
         }
         view.findViewById<android.widget.ImageButton>(R.id.tabsGameButton).apply {
             setOnClickListener {
-                SLog.d("Sollor", "GAME_PICKER open")
-                android.widget.Toast.makeText(
-                    requireContext(),
-                    "Select .chd/.iso, or .cue together with its .bin files. Long-press: BIOS",
-                    android.widget.Toast.LENGTH_LONG
-                ).show()
-                pickGame.launch(arrayOf("*/*"))
+                SLog.d("Sollor", "GAME_LIBRARY open")
+                (requireActivity() as? MainActivity)?.sendVideoCommand("pause")
+                startActivity(android.content.Intent(requireContext(), GameLibraryActivity::class.java))
             }
             setOnLongClickListener {
                 SLog.d("Sollor", "BIOS_PICKER open")

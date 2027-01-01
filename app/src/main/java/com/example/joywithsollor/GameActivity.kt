@@ -5,6 +5,8 @@ import android.content.Intent
 import android.graphics.Color
 import android.net.Uri
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.SurfaceHolder
 import android.view.SurfaceView
@@ -32,6 +34,23 @@ class GameActivity : AppCompatActivity() {
     private lateinit var surfaceView: SurfaceView
     private lateinit var retroTouch: RetroTouchView
     private lateinit var status: TextView
+    private var fpsView: TextView? = null
+    private val fpsHandler = Handler(Looper.getMainLooper())
+    private val fpsRunnable = object : Runnable {
+        override fun run() {
+            val v = fpsView
+            if (v != null) {
+                val enabled = PsxSettingsStore.load(this@GameActivity).showFps
+                if (enabled && nativeStarted) {
+                    v.text = String.format(java.util.Locale.US, "%.1f FPS", PsxNative.fps())
+                    v.visibility = View.VISIBLE
+                } else {
+                    v.visibility = View.GONE
+                }
+            }
+            fpsHandler.postDelayed(this, 500)
+        }
+    }
     private var nativeStarted = false
     private var romFile: File? = null
     private var surfaceReady = false
@@ -84,6 +103,21 @@ class GameActivity : AppCompatActivity() {
         }
         root.addView(status)
 
+        fpsView = TextView(this).apply {
+            text = "0.0 FPS"
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            typeface = android.graphics.Typeface.MONOSPACE
+            setPadding(18, 8, 18, 8)
+            setBackgroundColor(Color.argb(150, 0, 0, 0))
+            layoutParams = FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            ).apply { bottomMargin = 28 }
+            visibility = View.GONE
+        }
+        root.addView(fpsView)
+
         retroTouch = RetroTouchView(this).apply {
             layoutParams = FrameLayout.LayoutParams(
                 ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT
@@ -93,6 +127,7 @@ class GameActivity : AppCompatActivity() {
         setContentView(root)
 
         setupTouchControls()
+        fpsHandler.post(fpsRunnable)
         surfaceView.holder.addCallback(object : SurfaceHolder.Callback {
             override fun surfaceCreated(holder: SurfaceHolder) {
                 SLog.d(TAG, "GAME_SURFACE created")
@@ -184,7 +219,8 @@ class GameActivity : AppCompatActivity() {
         val corePath = File(applicationInfo.nativeLibraryDir, "libpcsx_rearmed_libretro_android.so").absolutePath
         val systemDir = File(filesDir, "psx/system").apply { mkdirs() }
         val saveDir = File(filesDir, "psx/saves").apply { mkdirs() }
-        SLog.d(TAG, "GAME_START path=${file.absolutePath} core=$corePath backend=native")
+        val options = PsxSettingsStore.load(this)
+        SLog.d(TAG, "GAME_START path=${file.absolutePath} core=$corePath backend=native options=$options")
         nativeStarted = true
         val ok = PsxNative.start(
             surfaceView.holder.surface,
@@ -204,7 +240,13 @@ class GameActivity : AppCompatActivity() {
                         Toast.makeText(this@GameActivity, "Game started", Toast.LENGTH_SHORT).show()
                     }
                 }
-            })
+            },
+            options.aspectMode,
+            options.filterMode,
+            options.dithering,
+            options.enhancedResolution,
+            options.frameskip
+        )
         if (!ok) {
             nativeStarted = false
             showError("Native emulator failed to start")
@@ -292,6 +334,7 @@ class GameActivity : AppCompatActivity() {
 
     override fun onDestroy() {
         SLog.d(TAG, "GAME_ACTIVITY destroy")
+        fpsHandler.removeCallbacks(fpsRunnable)
         if (nativeStarted) {
             PsxNative.stop()
             nativeStarted = false

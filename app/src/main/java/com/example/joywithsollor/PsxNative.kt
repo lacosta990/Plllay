@@ -24,7 +24,12 @@ class PsxNative {
             romPath: String,
             systemDir: String,
             saveDir: String,
-            listener: Listener
+            listener: Listener,
+            aspectMode: Int,
+            filterMode: Int,
+            dithering: Boolean,
+            enhancedResolution: Boolean,
+            frameskip: Boolean
         ): Boolean
 
         @JvmStatic external fun stop()

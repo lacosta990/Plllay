@@ -102,6 +102,11 @@ struct Frontend {
     int pixelFormat = RETRO_PIXEL_FORMAT_RGB565;
     float aspectRatio = 4.0f / 3.0f;
     double targetFps = 60.0;
+    int aspectMode = 0;
+    int filterMode = 0;
+    bool dithering = false;
+    bool enhancedResolution = false;
+    bool frameskip = false;
 
     std::vector<uint8_t> frameBuf;
     std::vector<uint8_t> uploadBuf;
@@ -157,9 +162,11 @@ static void coreLog(enum retro_log_level level, const char* fmt, ...) {
     __android_log_print(priority, kTag, "CORE %s", buf);
 }
 
-static const char* variableOverride(const char* key) {
-    if (!key) return nullptr;
-    if (!strcmp(key, "pcsx_rearmed_dithering")) return "disabled";
+static const char* variableOverride(Frontend* f, const char* key) {
+    if (!key || !f) return nullptr;
+    if (!strcmp(key, "pcsx_rearmed_dithering")) return f->dithering ? "enabled" : "disabled";
+    if (!strcmp(key, "pcsx_rearmed_neon_enhancement_enable")) return f->enhancedResolution ? "enabled" : "disabled";
+    if (!strcmp(key, "pcsx_rearmed_frameskip_type")) return f->frameskip ? "auto" : "disabled";
     if (!strcmp(key, "pcsx_rearmed_drc")) return "enabled";
     if (!strcmp(key, "pcsx_rearmed_bios")) return "auto";
     return nullptr;
@@ -195,7 +202,7 @@ static bool environmentCallback(unsigned cmd, void* data) {
         case RETRO_ENVIRONMENT_GET_VARIABLE: {
             auto* var = (struct retro_variable*)data;
             if (!var || !var->key) return false;
-            const char* value = variableOverride(var->key);
+            const char* value = variableOverride(f, var->key);
             if (!value) return false;
             var->value = value;
             return true;
@@ -249,6 +256,9 @@ static void videoCallback(const void* data, unsigned width, unsigned height, siz
     const unsigned bpp = (f->pixelFormat == RETRO_PIXEL_FORMAT_XRGB8888) ? 4u : 2u;
     const size_t rowBytes = (size_t)width * bpp;
     if (rowBytes > pitch) return;
+    if (f->frameW != (int)width || f->frameH != (int)height) {
+        LOGD("VIDEO_RESIZE %ux%u pitch=%zu format=%d", width, height, pitch, f->pixelFormat);
+    }
     f->frameBuf.resize(rowBytes * (size_t)height);
     const uint8_t* src = (const uint8_t*)data;
     for (unsigned y = 0; y < height; y++) {
@@ -464,8 +474,9 @@ static bool initEgl(Frontend* f) {
     glPixelStorei(GL_UNPACK_ALIGNMENT, 1);
     glGenTextures(1, &f->texture);
     glBindTexture(GL_TEXTURE_2D, f->texture);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
-    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+    const GLint filter = (f->filterMode == 1) ? GL_NEAREST : GL_LINEAR;
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, filter);
+    glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, filter);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_S, GL_CLAMP_TO_EDGE);
     glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_WRAP_T, GL_CLAMP_TO_EDGE);
     LOGD("EGL initialized GLES2");
@@ -558,12 +569,16 @@ static bool renderFrame(Frontend* f) {
         uploadFrame(f);
         float aspect = f->aspectRatio;
         if (!(aspect > 0.01f)) aspect = (float)f->frameW / (float)f->frameH;
+        if (f->aspectMode == 1) aspect = 4.0f / 3.0f;
+        else if (f->aspectMode == 2) aspect = 16.0f / 9.0f;
         int vw = winW;
         int vh = winH;
-        if ((float)winW / (float)winH > aspect) {
-            vw = (int)((float)winH * aspect + 0.5f);
-        } else {
-            vh = (int)((float)winW / aspect + 0.5f);
+        if (f->aspectMode != 3) {
+            if ((float)winW / (float)winH > aspect) {
+                vw = (int)((float)winH * aspect + 0.5f);
+            } else {
+                vh = (int)((float)winW / aspect + 0.5f);
+            }
         }
         int vx = (winW - vw) / 2;
         int vy = (winH - vh) / 2;
@@ -786,7 +801,9 @@ extern "C" JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* /*reserved*/) {
 extern "C" JNIEXPORT jboolean JNICALL
 Java_com_example_joywithsollor_PsxNative_start(
         JNIEnv* env, jclass, jobject surface, jstring corePath, jstring romPath,
-        jstring systemDir, jstring saveDir, jobject listener) {
+        jstring systemDir, jstring saveDir, jobject listener,
+        jint aspectMode, jint filterMode, jboolean dithering,
+        jboolean enhancedResolution, jboolean frameskip) {
     std::lock_guard<std::mutex> lock(g_mutex);
     if (g_frontend) {
         LOGW("GAME_NATIVE start while already running");
@@ -805,6 +822,11 @@ Java_com_example_joywithsollor_PsxNative_start(
     f->romPath = jstringToStd(env, romPath);
     f->systemDir = jstringToStd(env, systemDir);
     f->saveDir = jstringToStd(env, saveDir);
+    f->aspectMode = aspectMode;
+    f->filterMode = filterMode;
+    f->dithering = dithering == JNI_TRUE;
+    f->enhancedResolution = enhancedResolution == JNI_TRUE;
+    f->frameskip = frameskip == JNI_TRUE;
     f->listener = env->NewGlobalRef(listener);
     jclass cls = env->GetObjectClass(listener);
     f->listenerClass = cls ? (jclass)env->NewGlobalRef(cls) : nullptr;
